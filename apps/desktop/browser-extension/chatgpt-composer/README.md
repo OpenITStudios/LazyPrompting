@@ -16,6 +16,15 @@ Normal append changes only newly excluded turns; structural replacement
 reconciles the mounted list. The three-exchange target may temporarily be
 exceeded for safety. No fixed 3,000-turn cutoff for history.
 
+## Initial load
+
+The shared manifest starts at document_start. The single observer processes
+structural history changes before the deferred toolbar starts at DOMContentLoaded.
+On the initial document load only, before user interaction, the first supported
+collapse skips the boundary layout read; subsequent changes retain scroll protection.
+SPA navigation uses the normal protected history path. No page blocking or network
+interception. React creation and parsing costs remain outside Companion control.
+
 ## Monitoring and controls
 
 - Context is the separately installed Usage Meter's rendered token estimate,

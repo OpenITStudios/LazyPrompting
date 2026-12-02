@@ -9,7 +9,7 @@
     for(const el of doc.querySelectorAll("."+CLASS))el.classList.remove(CLASS);
     boundary=null;parent=null;
   }
-  function apply(doc,{all=[],selection=null,activeElement=null}={}){
+  function apply(doc,{all=[],selection=null,activeElement=null,early=false}={}){
     const cutoff=all.length-KEEP;
     if(cutoff<=0){reset(doc);return {status:"ALL"};}
     const next=all[cutoff];
@@ -28,7 +28,7 @@
     const protectedTurn=el=>[activeElement,selection?.anchorNode,selection?.focusNode]
       .some(node=>node&&el.contains(node))||Boolean(el.querySelector("[data-start]"));
     // Never force scrolling. Defer while a reader or selection is in the prefix.
-    if(pending.length&&(next.getBoundingClientRect().top>0||pending.some(protectedTurn)))
+    if(pending.length&&((!early&&next.getBoundingClientRect().top>0)||pending.some(protectedTurn)))
       return {status:"DEFERRED"};
     if(!incremental){
       const old=new Set(all.slice(0,cutoff));

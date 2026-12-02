@@ -14,8 +14,11 @@
   globalThis.__lpCompanionActive=true;
   let current=null,bar=null,context=null,chats=null,status=null;
   let statusText=null,retryButton=null,lastRetryKey=null,newChatErrorFor=null;
-  let scheduled=null,lastScan=0,structureDirty=true;
+  let scheduled=null,lastScan=0;
   let latest=null,count=null,historyDeferred=false;
+  let historyChat=null,initialLoad=document.readyState==="loading";
+  let historyReady=false,structureDirty=false;
+  const initialHref=location.href;
   function el(tag,className,text){
     const item=document.createElement(tag);
     if(className)item.className=className;
@@ -191,42 +194,55 @@
   }
   function sync(){
     scheduled=null;lastScan=Date.now();
+    if(structureDirty){structureDirty=false;syncHistory();}
     const chat=C.safeChatId(location.href);
     if(chat!==current){
-      H.reset(document);historyDeferred=false;latest=null;count=null;
-      lastRetryKey=null;newChatErrorFor=null;current=chat;structureDirty=true;
+      lastRetryKey=null;newChatErrorFor=null;current=chat;
     }
     if(!chat){document.documentElement.classList.remove("lp-companion-has-meter");bar.remove();return;}
     const editor=document.querySelector('#prompt-textarea,[data-testid="composer-text-input"]');
     const anchor=editor?.closest("form")??editor?.parentElement;
     if(anchor?.parentNode&&bar.parentNode!==anchor.parentNode)anchor.before(bar);
-    if(!bar.isConnected){structureDirty=true;return;}
+    if(!bar.isConnected)return;
     const root=document.documentElement;
     const dark=root.classList.contains("dark")||root.dataset.theme==="dark"||
       (!(root.classList.contains("light")||root.dataset.theme==="light")&&
       globalThis.matchMedia?.("(prefers-color-scheme: dark)")?.matches===true);
     bar.classList.toggle("lp-dark",dark);
-    if(structureDirty){
-      structureDirty=false;const list=C.turns(document,Infinity);latest=list.at(-1)??null;count=chatCount(list);
-      const result=H.apply(document,{all:list,activeElement:document.activeElement,
-        selection:globalThis.getSelection?.()});
-      historyDeferred=result.status==="DEFERRED";
-    }
     refreshStatus();
   }
+  function syncHistory(){
+    const chat=C.safeChatId(location.href);
+    if(chat!==historyChat){H.reset(document);historyChat=chat;historyReady=false;latest=null;count=null;historyDeferred=false;}
+    if(!chat)return;
+    const list=C.turns(document,Infinity);latest=list.at(-1)??null;count=chatCount(list);
+    const result=H.apply(document,{all:list,activeElement:document.activeElement,
+      selection:globalThis.getSelection?.(),early:initialLoad&&!historyReady&&location.href===initialHref});
+    if(result.status==="ACTIVE")historyReady=true;
+    historyDeferred=result.status==="DEFERRED";
+  }
   function schedule(structure=false){
-    structureDirty ||= structure;
-    if(scheduled!==null)return;
+    if(structure){
+      if(!bar)syncHistory();
+      else structureDirty=true;
+    }
+    if(!bar||scheduled!==null)return;
     scheduled=setTimeout(sync,Math.max(50,850-(Date.now()-lastScan)));
   }
-  build();
   const observer=new MutationObserver(records=>{
-    const change=C.safeChatId(location.href)!==current?"structure":C.mutationKind(records);
+    const change=C.safeChatId(location.href)!==historyChat?"structure":C.mutationKind(records);
     if(change)schedule(change==="structure");
   });
-  observer.observe(document.documentElement,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["title","data-testid","aria-label","disabled","data-theme"]});
+  observer.observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["title","data-testid","aria-label","disabled","data-theme"]});
   document.addEventListener("scrollend",()=>{if(historyDeferred)schedule(true);},true);
   globalThis.addEventListener("popstate",()=>schedule(true));
   globalThis.addEventListener("hashchange",()=>schedule(true));
-  schedule(true);
+  // No toolbar construction or layout read is required for the early pass.
+  syncHistory();
+  function startToolbar(){initialLoad=false;build();schedule(true);}
+  if(document.readyState==="loading"){
+    document.addEventListener("DOMContentLoaded",startToolbar,{once:true});
+    for(const type of ["pointerdown","keydown","wheel","touchstart"])
+      document.addEventListener(type,()=>{initialLoad=false;},{once:true,capture:true,passive:true});
+  }else startToolbar();
 })();
