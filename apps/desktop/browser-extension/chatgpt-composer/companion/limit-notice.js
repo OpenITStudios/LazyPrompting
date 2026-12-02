@@ -23,8 +23,7 @@
     return null;
   }
   // A prior failed response must not trigger a retry after a later turn.
-  function observeLatestError(root){
-    const last=globalThis.__lpCompanionCore?.turns(root,1)?.[0];
+  function observeLatestError(root,last=globalThis.__lpCompanionCore?.turns(root,1)?.[0]){
     if(!last?.querySelectorAll)return false;
     for(const node of last.querySelectorAll(ERROR_MARKER)){
       if(visible(node))return true;
@@ -39,12 +38,11 @@
   }
   // Only a single enabled site-owned Regenerate/Retry control qualifies.
   // Send, Continue and old error cards are not substitute actions.
-  function retryControl(root){
+  function retryControl(root,latest=globalThis.__lpCompanionCore?.turns(root,1)?.[0]){
     if(!root?.querySelectorAll||isGenerating(root))return null;
     let buttons=Array.from(root.querySelectorAll(RETRY_CONTROLS)).filter(b=>
       visible(b)&&!b.closest?.("#lp-companion,#lp-companion-settings"));
     if(!buttons.length){
-      const latest=globalThis.__lpCompanionCore?.turns(root,1)?.[0];
       buttons=Array.from(latest?.querySelectorAll?.("button")??[]).filter(b=>
         visible(b)&&/^(?:retry|try again|regenerate(?: response)?|coba lagi|buat ulang)$/i.test(
           (b.textContent??"").trim()));

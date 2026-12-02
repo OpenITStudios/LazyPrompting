@@ -13,13 +13,9 @@
     for(const el of doc?.querySelectorAll?.("."+CLASS)??[])el.classList.remove(CLASS);
     if(reveal){reveal.remove();reveal=null;}
   }
-  function apply(doc,{enabled=false,visibleTurns=Infinity,expanded=false,
-    selection=null,activeElement=null,onReveal=null}={}){
-    if(!enabled||expanded||!Number.isSafeInteger(visibleTurns)||visibleTurns<2){
-      reset(doc);return {status:"ALL",hidden:0};
-    }
-    const all=C.turns(doc,MAX+1);
+  function apply(doc,{all=[],selection=null,activeElement=null,onReveal=null}={}){
     if(all.length>MAX){reset(doc);return {status:"BOUNDED_HOLD",hidden:0};}
+    const visibleTurns=6;
     const cutoff=Math.max(0,all.length-visibleTurns);
     if(cutoff===0){reset(doc);return {status:"ALL",hidden:0};}
     const focus=activeElement;
@@ -30,7 +26,16 @@
       (anchor&&el.contains?.(anchor))||
       (end&&el.contains?.(end))||
       Boolean(el.querySelector?.("[data-start]"));
-    const target=new Set(all.slice(0,cutoff).filter(el=>!isProtected(el)));
+    // One boundary measurement, never measure every old turn. If the
+    // reader is above the retained window, defer the collapse entirely.
+    const boundary=all[cutoff];
+    if(!boundary?.parentNode||all.some(el=>el.parentNode!==boundary.parentNode))
+      return {status:"UNSUPPORTED",hidden:0};
+    const old=all.slice(0,cutoff);
+    const pending=old.filter(el=>!el.classList.contains(CLASS));
+    if(pending.length&&(boundary.getBoundingClientRect().top>0||pending.some(isProtected)))
+      return {status:"DEFERRED",hidden:0};
+    const target=new Set(old);
     for(const el of doc.querySelectorAll("."+CLASS)){
       if(!target.has(el))el.classList.remove(CLASS);
     }

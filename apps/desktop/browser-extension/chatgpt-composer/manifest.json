@@ -2,10 +2,8 @@
   "manifest_version": 3,
   "name": "LazyPrompting Companion",
   "version": "0.1.0",
-  "description": "Inline context meter, settings and user-initiated New Chat navigation; old chats stay for reviewed manual cleanup.",
-  "permissions": [
-    "storage"
-  ],
+  "description": "Inline context monitoring, recent history and manual New Chat navigation.",
+  "permissions": [],
   "host_permissions": [
     "https://chatgpt.com/*"
   ],
@@ -16,11 +14,9 @@
       ],
       "js": [
         "companion/core.js",
-        "companion/compact-history.js",
         "companion/history-visibility.js",
         "companion/limit-notice.js",
         "companion/usage-meter-signal.js",
-        "companion/settings.js",
         "companion/new-chat.js",
         "companion/status-resolver.js",
         "companion/toolbar.js"

@@ -8,18 +8,16 @@ const source=JSON.parse(await read(canonical+"manifest.json"));
 const helium=heliumManifest(source);
 assert.deepEqual(helium,source);
 assert.equal(helium.name,"LazyPrompting Companion");
-assert.deepEqual(helium.permissions,["storage"]);
+assert.deepEqual(helium.permissions,[]);
 assert.deepEqual(helium.host_permissions,["https://chatgpt.com/*"]);
 assert.equal(helium.action,undefined);
 assert.equal(helium.options_page,undefined);
 assert.equal(helium.background,undefined);
 assert.deepEqual(helium.content_scripts[0].js,[
  "companion/core.js",
- "companion/compact-history.js",
  "companion/history-visibility.js",
  "companion/limit-notice.js",
  "companion/usage-meter-signal.js",
- "companion/settings.js",
  "companion/new-chat.js",
  "companion/status-resolver.js",
  "companion/toolbar.js"
@@ -34,17 +32,12 @@ assert.ok(packageSource.includes("return input;"));
 assert.ok(packageSource.includes("manifest.content_scripts[0].js"));
 assert.ok(!packageSource.includes("compact-controller.js"));
 assert.ok(!packageSource.includes("standalone-meter.js"));
-const settings=await read(canonical+"companion/settings.js");
 const toolbar=await read(canonical+"companion/toolbar.js");
 const visible=await read(canonical+"companion/history-visibility.js");
-assert.ok(settings.includes("3_600_000")&&settings.includes("4_000_000"));
-assert.ok(toolbar.includes("Context Warnings"));
-assert.ok(toolbar.includes("Compact History"));
-assert.ok(toolbar.includes("Settings"));
 assert.ok(toolbar.includes('button("",newChat,"New Chat")'));
 assert.ok(toolbar.includes("appIcon()"));
-assert.ok(toolbar.includes("chatMetric,statusSpacer,status,newButton,settingsButton"));
-assert.ok(toolbar.includes('C.mutationNeedsRefresh(records,"monitor")'));
+assert.ok(toolbar.includes("chatMetric,statusSpacer,status,newButton"));
+assert.ok(toolbar.includes('C.mutationKind(records)'));
 assert.ok((await read(canonical+"companion/new-chat.js")).includes('resultFor:()=>null'));
 
 assert.ok(toolbar.includes("const chatId=current;"));
@@ -60,7 +53,7 @@ const toolbarCss=await read(canonical+"companion/toolbar.css");
 assert.ok(toolbarCss.includes(".lp-new-chat"));
 assert.ok(toolbarCss.includes(".lp-metric"));
 assert.ok(toolbarCss.includes(".lp-brand svg"));
-assert.ok(toolbarCss.includes(".lp-settings-icon"));
+assert.ok(!toolbarCss.includes(".lp-settings-icon"));
 
 const statusSource=await read(canonical+"companion/status-resolver.js");
 assert.ok(statusSource.includes('status("limit","Limit hit"'));

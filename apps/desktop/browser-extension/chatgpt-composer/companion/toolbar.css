@@ -1,19 +1,15 @@
 /* Shared ChatGPT Companion layout for Helium and WebView2. */
-main .lp-compact-history-turn{
-  content-visibility:auto;
-  contain-intrinsic-size:auto var(--lp-compact-turn-height);
-}
 main .lp-history-hidden{display:none!important}
 #lp-history-reveal{display:flex;justify-content:center;margin:12px auto;padding:0 10px}
 #lp-history-reveal button{border:1px solid rgba(127,127,127,.23);
   border-radius:999px;padding:7px 12px;background:transparent;color:inherit;
   font:12px/1.3 system-ui,sans-serif;cursor:pointer}
 #lp-history-reveal button:hover{background:rgba(127,127,127,.08)}
-#lp-companion.lp-companion,#lp-companion-settings.lp-settings-panel{
+#lp-companion.lp-companion{
   --lp-bg:#f5f5f6;--lp-fg:#28282b;--lp-sub:#777780;--lp-line:rgba(0,0,0,.12);
   --lp-card:#fff;--lp-accent:#148967;--lp-warn:#a86c19;--lp-danger:#c54444;
   color:var(--lp-fg);font:12px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
-#lp-companion.lp-dark,#lp-companion-settings.lp-dark{
+#lp-companion.lp-dark{
   --lp-bg:#29292b;--lp-fg:#f0f0f0;--lp-sub:#aaaab2;
   --lp-line:rgba(255,255,255,.12);--lp-card:#242426;
   --lp-accent:#35d2a1;--lp-warn:#efb860;--lp-danger:#fa9292}
@@ -38,7 +34,6 @@ main .lp-history-hidden{display:none!important}
 #lp-companion .lp-status-spacer{flex:1 1 auto;min-width:4px}
 #lp-companion .lp-context-dot{width:6px;height:6px;border-radius:50%;
   background:var(--lp-accent);flex:0 0 auto}
-#lp-companion .lp-context-dot[data-level="soon"],
 #lp-companion .lp-context-dot[data-level="advisory"]{background:var(--lp-warn)}
 #lp-companion .lp-context-dot[data-level="switch"],
 #lp-companion .lp-context-dot[data-level="limit"]{background:var(--lp-danger)}
@@ -62,7 +57,7 @@ main .lp-history-hidden{display:none!important}
 #lp-companion .lp-status[data-level="limit"],
 #lp-companion .lp-status[data-level="switch"]{
   color:var(--lp-danger);background:color-mix(in srgb,var(--lp-danger) 12%,transparent)}
-#lp-companion .lp-status[hidden],#lp-companion-settings [hidden]{display:none!important}
+#lp-companion .lp-status[hidden]{display:none!important}
 #lp-companion .lp-new-chat{display:inline-flex;align-items:center;justify-content:center;
   gap:5px;height:26px;min-width:27px;padding:0 10px;margin-left:7px;flex:0 0 auto;
   border:1px solid var(--lp-line);border-radius:999px;
@@ -70,48 +65,7 @@ main .lp-history-hidden{display:none!important}
   cursor:pointer;font:650 11px/1 system-ui,sans-serif}
 #lp-companion .lp-new-chat svg{width:13px;height:13px;display:block}
 #lp-companion .lp-new-chat:hover{background:color-mix(in srgb,var(--lp-fg) 14%,transparent)}
-#lp-companion .lp-settings-icon{flex:0 0 26px;width:26px;height:26px;
-  display:grid;place-items:center;border:0;background:transparent;color:var(--lp-sub);
-  padding:0;border-radius:50%;cursor:pointer;font:18px/1 system-ui,sans-serif;margin-left:4px}
-#lp-companion .lp-settings-icon:hover{background:rgba(127,127,127,.13);color:var(--lp-fg)}
-#lp-companion-settings.lp-settings-panel{position:fixed;top:40px;left:8px;z-index:2147483000;
-  width:min(352px,calc(100vw - 16px));max-height:min(65vh,430px);
-  box-sizing:border-box;overflow:auto;background:var(--lp-card);
-  border:1px solid var(--lp-line);border-radius:12px;
-  padding:14px 15px;box-shadow:0 12px 32px rgba(0,0,0,.19)}
-#lp-companion-settings .lp-settings-head{display:flex;align-items:center;justify-content:space-between;
-  padding:0 0 12px;border-bottom:1px solid var(--lp-line);font-size:14px}
-#lp-companion-settings .lp-settings-head button{border:0;background:transparent;color:var(--lp-sub);
-  cursor:pointer;font-size:19px;border-radius:6px}
-#lp-companion-settings .lp-settings-section{padding:14px 0;border-bottom:1px solid var(--lp-line)}
-#lp-companion-settings .lp-row{display:flex;align-items:center;justify-content:space-between;
-  gap:12px;min-height:34px}
-#lp-companion-settings .lp-col{display:flex;flex-direction:column;gap:2px;min-width:0}
-#lp-companion-settings strong{font-weight:675;font-size:12.5px}
-#lp-companion-settings .lp-hint,#lp-companion-settings .lp-description{
-  font-size:11px;color:var(--lp-sub)}
-#lp-companion-settings .lp-description{margin:8px 0 0;line-height:1.5}
-#lp-companion-settings .lp-row-label{font-size:12px;color:var(--lp-fg)}
-#lp-companion-settings input[type="checkbox"]{width:34px;height:20px;
-  accent-color:var(--lp-accent);cursor:pointer}
-#lp-companion-settings select,#lp-companion-settings input[type="number"]{
-  background:var(--lp-bg);border:1px solid var(--lp-line);color:var(--lp-fg);
-  border-radius:8px;box-sizing:border-box;min-height:32px;font:12px system-ui,sans-serif;
-  padding:6px 8px}
-#lp-companion-settings select{width:150px}
-#lp-companion-settings input[type="number"]{width:92px;min-width:0}
-#lp-companion-settings .lp-warnings-summary,#lp-companion-settings .lp-warning-editor{padding-top:9px}
-#lp-companion-settings .lp-warnings-summary .lp-row{min-height:29px}
-#lp-companion-settings .lp-settings-footer{display:flex;align-items:center;
-  justify-content:space-between;gap:9px;padding:12px 0 0}
-#lp-companion-settings .lp-feedback{font-size:11px;color:var(--lp-danger);flex:1}
-#lp-companion-settings .lp-outline-button{border:1px solid var(--lp-line);
-  background:transparent;color:var(--lp-fg);border-radius:8px;padding:6px 9px;
-  cursor:pointer;font:11px/1.4 system-ui,sans-serif}
-#lp-companion-settings .lp-outline-button:hover{background:var(--lp-bg)}
-#lp-companion button:focus-visible,#lp-companion-settings button:focus-visible,
-#lp-companion-settings select:focus-visible,#lp-companion-settings input:focus-visible,
-#lp-history-reveal button:focus-visible{outline:2px solid var(--lp-accent);outline-offset:2px}
+#lp-companion button:focus-visible,#lp-history-reveal button:focus-visible{outline:2px solid var(--lp-accent);outline-offset:2px}
 @container(max-width:510px){
   #lp-companion .lp-metric{padding:0 7px;gap:4px}
   #lp-companion .lp-brand{margin-right:5px}
@@ -127,7 +81,7 @@ main .lp-history-hidden{display:none!important}
   #lp-companion .lp-status[data-level="error"] .lp-status-text{display:none}
   #lp-companion .lp-status[data-level="error"]:before{display:none}
 }
-@media(prefers-reduced-motion:reduce){#lp-companion *,#lp-companion-settings *{scroll-behavior:auto!important}}
+@media(prefers-reduced-motion:reduce){#lp-companion *{scroll-behavior:auto!important}}
 /* Hide the independently installed Usage Meter's duplicate strip only
  * while its current scalar estimate is readable. The original still owns
  * its network/data processing, which this extension never intercepts. */

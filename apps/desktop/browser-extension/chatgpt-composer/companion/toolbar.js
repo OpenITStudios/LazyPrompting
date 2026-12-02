@@ -5,22 +5,17 @@
   "use strict";
   if(globalThis.__lpCompanionActive)return;
   const C=globalThis.__lpCompanionCore;
-  const M=globalThis.__lpCompactHistory;
   const H=globalThis.__lpHistoryVisibility;
   const U=globalThis.__lpCompanionUsageSignal;
-  const S=globalThis.__lpCompanionSettings;
   const L=globalThis.__lpCompanionLimit;
   const R=globalThis.__lpCompanionNewChat;
   const P=globalThis.__lpCompanionStatusResolver;
-  if(!C||!M||!H||!U||!S||!L||!R||!P||!globalThis.chrome?.storage?.local)return;
+  if(!C||!H||!U||!L||!R||!P)return;
   globalThis.__lpCompanionActive=true;
-  const store=chrome.storage.local;
-  let state=S.normalize(),current=null,bar=null,panel=null,context=null,chats=null,status=null;
+  let current=null,bar=null,context=null,chats=null,status=null;
   let statusText=null,retryButton=null,lastRetryKey=null,newChatErrorFor=null;
-  let settingsButton=null,compactCheck=null,historySelect=null,customRow=null,customInput=null;
-  let soonLabel=null,switchLabel=null,editButton=null,editArea=null,editSoon=null,editSwitch=null;
-  let feedback=null,historyExpanded=false,editing=false,menuOpen=false;
-  let scheduled=null,lastScan=0,lastCompact=0,compactBatchTimer=null;
+  let historyExpanded=false,scheduled=null,lastScan=0,structureDirty=true;
+  let latest=null,count=null,historyDeferred=false;
   function el(tag,className,text){
     const item=document.createElement(tag);
     if(className)item.className=className;
@@ -79,7 +74,6 @@
     // script clicks cannot authorize navigation or native Work rollover.
     if(!event?.isTrusted||!current||
        C.safeChatId(location.href)!==current)return;
-    openMenu(false);
     const chatId=current;
     if(!await R.begin(chatId)){
       if(current===chatId){
@@ -89,32 +83,26 @@
     }else newChatErrorFor=null;
   }
   function responseErrorPresent(notice){
-    return L.observeLatestError(document)||notice?.status==="RESPONSE_ERROR_POSSIBLE";
+    return L.observeLatestError(document,latest)||notice?.status==="RESPONSE_ERROR_POSSIBLE";
   }
   function currentRetryKey(){
-    return current+"|"+(C.turnMarker(C.turns(document,1)[0])??"latest");
+    return current+"|"+(C.turnMarker(latest)??"latest");
   }
   function retryGeneration(event){
     // An actual user click invokes the site's own Regenerate once.
     // No automatic, background, or parallel prompt transport is created.
     if(!event?.isTrusted||!current||C.safeChatId(location.href)!==current)return;
     const notice=L.observe(document);
-    if(!responseErrorPresent(notice)||L.isGenerating(document)||
+    if(C.turns(document,1)[0]!==latest||!responseErrorPresent(notice)||
        ["USAGE_CAP_POSSIBLE","CHAT_LENGTH_POSSIBLE"].includes(notice?.status)||
        U.observe(document)?.limit)return;
-    const control=L.retryControl(document);
+    const control=L.retryControl(document,latest);
     const key=currentRetryKey();
     if(!control||lastRetryKey===key)return;
     lastRetryKey=key;retryButton.disabled=true;
     control.click();
     schedule();
   }
-  function itemRow(name,value){
-    const row=el("div","lp-row");
-    row.append(el("span","lp-row-label",name),value);
-    return row;
-  }
-  function message(value){if(feedback)feedback.textContent=value||"";}
   function build(){
     bar=el("div","lp-companion");
     bar.id="lp-companion";
@@ -147,182 +135,11 @@
     newButton.className="lp-new-chat";
     newButton.title="Open a new ChatGPT chat. Previous chat stays; use Work for reviewed rollover and cleanup.";
     newButton.append(plusIcon(),el("span","lp-new-chat-label","New Chat"));
-    settingsButton=button("⚙",()=>openMenu(!menuOpen),"Settings");
-    settingsButton.className="lp-settings-icon";
-    settingsButton.title="Settings";
     strip.append(appIcon(),el("span","lp-sep"),contextMetric,
-      el("span","lp-sep"),chatMetric,statusSpacer,status,newButton,settingsButton);
+      el("span","lp-sep"),chatMetric,statusSpacer,status,newButton);
     bar.append(strip);
-
-    // Settings are a portal, not an extra row or an extension action popup.
-    panel=el("section","lp-settings-panel");
-    panel.id="lp-companion-settings";
-    panel.setAttribute("aria-label","Companion settings");
-    panel.hidden=true;
-    const head=el("div","lp-settings-head");
-    head.append(el("strong","","Settings"),button("×",()=>openMenu(false),"Close settings"));
-    panel.append(head);
-    const compact=el("section","lp-settings-section");
-    const compactTitle=el("div","lp-row");
-    const compactText=el("div","lp-col");
-    compactText.append(el("strong","","Compact History"),
-      el("span","lp-hint","Optimize older messages"));
-    compactCheck=document.createElement("input");
-    compactCheck.type="checkbox";compactCheck.setAttribute("aria-label","Enable Compact History");
-    compactCheck.addEventListener("change",()=>void persist({compact:compactCheck.checked}));
-    compactTitle.append(compactText,compactCheck);
-    compact.append(compactTitle);
-    historySelect=document.createElement("select");
-    historySelect.setAttribute("aria-label","Keep visible recent history");
-    for(const [value,label] of [["1","Last 1"],["3","Last 3"],["5","Last 5"],
-      ["10","Last 10"],["25","Last 25"],["unlimited","Unlimited"],["custom","Custom…"]]){
-      const opt=document.createElement("option");
-      opt.value=value;opt.textContent=label;historySelect.append(opt);
-    }
-    historySelect.addEventListener("change",()=>void persist({history:historySelect.value}));
-    const historyRow=itemRow("Keep visible",historySelect);
-    historyRow.classList.add("lp-history-row");
-    compact.append(historyRow);
-    customInput=document.createElement("input");
-    customInput.type="number";customInput.min="1";customInput.max="1500";customInput.step="1";
-    customInput.setAttribute("aria-label","Custom visible exchanges");
-    customInput.addEventListener("change",()=>{
-      const value=Number(customInput.value);
-      if(!Number.isSafeInteger(value)||value<1||value>1500){
-        message("Enter a value from 1 to 1500.");return;
-      }
-      void persist({custom:value});
-    });
-    customRow=itemRow("Custom count",customInput);
-    customRow.classList.add("lp-custom-row");
-    compact.append(customRow);
-    compact.append(el("p","lp-description","Older messages stay accessible; nothing is deleted."));
-    panel.append(compact);
-
-    const warns=el("section","lp-settings-section");
-    const whead=el("div","lp-row");
-    const wtext=el("div","lp-col");
-    wtext.append(el("strong","","Context Warnings"),
-      el("span","lp-hint","Two inline warning levels"));
-    editButton=button("Edit",()=>void toggleEdit());
-    editButton.className="lp-outline-button";
-    whead.append(wtext,editButton);
-    warns.append(whead);
-    const summary=el("div","lp-warnings-summary");
-    soonLabel=el("span","","3.6M");
-    switchLabel=el("span","","4M");
-    const a=itemRow("New chat soon",soonLabel);
-    const b=itemRow("Switch chat",switchLabel);
-    summary.append(a,b);
-    warns.append(summary);
-    editArea=el("div","lp-warning-editor");
-    editArea.hidden=true;
-    editSoon=document.createElement("input");
-    editSwitch=document.createElement("input");
-    for(const input of [editSoon,editSwitch]){
-      input.type="number";input.step="0.1";input.min="0.1";input.max="100";
-      input.className="lp-warning-value";
-    }
-    editSoon.setAttribute("aria-label","New chat soon threshold in millions of tokens");
-    editSwitch.setAttribute("aria-label","Switch chat threshold in millions of tokens");
-    editArea.append(itemRow("New chat soon",editSoon),itemRow("Switch chat",editSwitch),
-      el("p","lp-description","Values in millions of estimated tokens."));
-    warns.append(editArea);
-    panel.append(warns);
-    const footer=el("footer","lp-settings-footer");
-    feedback=el("span","lp-feedback","");
-    const reset=button("Reset defaults",()=>void persist(S.DEFAULTS));
-    reset.className="lp-outline-button";
-    footer.append(feedback,reset);
-    panel.append(footer);
-    document.body?.append(panel);
-    refreshControls();
   }
-  function refreshControls(){
-    if(!panel)return;
-    compactCheck.checked=state.compact;
-    historySelect.value=state.history;
-    customRow.hidden=!state.compact||state.history!=="custom";
-    customInput.value=String(state.custom);
-    historySelect.disabled=!state.compact;
-    const row=historySelect.closest(".lp-history-row");
-    if(row)row.hidden=!state.compact;
-    soonLabel.textContent=S.millionText(state.soon)+"M";
-    switchLabel.textContent=S.millionText(state.switchAt)+"M";
-    if(!editing){
-      editSoon.value=S.millionText(state.soon);
-      editSwitch.value=S.millionText(state.switchAt);
-    }
-  }
-  function applySettings(next){
-    const historyChanged=next.compact!==state.compact||
-      next.history!==state.history||next.custom!==state.custom;
-    const warningsChanged=next.soon!==state.soon||next.switchAt!==state.switchAt;
-    if(!historyChanged&&!warningsChanged)return;
-    state=next;
-    refreshControls();
-    if(historyChanged){
-      historyExpanded=false;
-      if(state.compact)applyHistory(true);
-      else resetHistory();
-    }
-    if(warningsChanged)refreshStatus();
-  }
-  async function persist(patch){
-    const next=S.normalize({...state,...patch});
-    try{
-      await store.set({[S.KEY]:next});
-      applySettings(next);
-      if(historyExpanded){
-        historyExpanded=false;
-        applyHistory(true);
-      }
-      message("");
-    }catch{
-      refreshControls();message("Settings could not be saved.");
-    }
-  }
-  async function toggleEdit(){
-    if(!editing){
-      editing=true;editArea.hidden=false;editButton.textContent="Done";
-      editSoon.value=S.millionText(state.soon);
-      editSwitch.value=S.millionText(state.switchAt);
-      editSoon.focus();return;
-    }
-    const soon=S.fromMillions(editSoon.value);
-    const switchAt=S.fromMillions(editSwitch.value);
-    if(soon===null||switchAt===null||soon>=switchAt){
-      message("Switch chat must be greater than New chat soon.");return;
-    }
-    try{
-      const next=S.normalize({...state,soon,switchAt});
-      await store.set({[S.KEY]:next});
-      editing=false;editArea.hidden=true;editButton.textContent="Edit";
-      applySettings(next);
-      message("");
-    }catch{
-      message("Thresholds could not be saved.");
-    }
-  }
-  function positionMenu(){
-    if(!menuOpen||!panel||!settingsButton?.isConnected)return;
-    const buttonBox=settingsButton.getBoundingClientRect();
-    const width=panel.offsetWidth||352;
-    const height=panel.offsetHeight||360;
-    const left=Math.max(8,Math.min(buttonBox.right-width,window.innerWidth-width-8));
-    const top=Math.max(8,buttonBox.top-height-9);
-    panel.style.left=Math.round(left)+"px";
-    panel.style.top=Math.round(top)+"px";
-  }
-  function openMenu(open){
-    menuOpen=Boolean(open)&&Boolean(bar?.isConnected);
-    panel.hidden=!menuOpen;
-    settingsButton?.setAttribute("aria-expanded",String(menuOpen));
-    if(menuOpen){refreshControls();positionMenu();}
-    else {editing=false;editArea.hidden=true;editButton.textContent="Edit";message("");}
-  }
-  function chatCount(){
-    const list=C.turns(document,3001);
+  function chatCount(list){
     if(!list.length)return {label:"—",title:"No structural chat turns are currently loaded."};
     const numbers=list.map(n=>{
       const t=n.getAttribute?.("data-testid")??"";
@@ -344,20 +161,19 @@
     context.title=tokens===null?
       "Automatic token estimate unavailable. No chat content is read.":
       "Approximate chat tokens from the separately installed Usage Meter, not the official model context limit.";
-    const count=chatCount();
-    if(chats.textContent!==count.label)chats.textContent=count.label;
-    chats.title=count.title;
+    const countValue=count??chatCount([]);
+    if(chats.textContent!==countValue.label)chats.textContent=countValue.label;
+    chats.title=countValue.title;
     document.documentElement.classList.toggle("lp-companion-has-meter",tokens!==null);
     const notice=L.observe(document);
     const responseError=responseErrorPresent(notice);
     if(!responseError)lastRetryKey=null;
-    const canRetry=responseError&&!L.isGenerating(document)&&
-      Boolean(L.retryControl(document))&&lastRetryKey!==currentRetryKey();
+    const canRetry=responseError&&
+      Boolean(L.retryControl(document,latest))&&lastRetryKey!==currentRetryKey();
     const chosen=P.resolve({
       meterLimit:usage?.limit===true,responseError,notice:notice?.status??null,
-      retryAvailable:canRetry,tokens,soon:state.soon,switchAt:state.switchAt,
-      newChatUnavailable:newChatErrorFor===current,
-      cleanupStatus:R.resultFor(current)
+      retryAvailable:canRetry,tokens,
+      newChatUnavailable:newChatErrorFor===current
     });
     // Stable, bounded UI-only enum for the owned WebView2 readback.
     // Never put chat text, a prompt, authorization, or a host grant here.
@@ -373,101 +189,46 @@
     const dot=bar.querySelector(".lp-context-dot");
     if(dot&&dot.dataset.level!==chosen.level)dot.dataset.level=chosen.level;
   }
-  function resetHistory(){
-    clearTimeout(compactBatchTimer);
-    compactBatchTimer=null;
-    lastCompact=0;
-    M.reset(document);
-    H.reset(document);
-  }
-  function applyHistory(force=false){
-    if(!current||!state.compact)return;
-    const now=Date.now();
-    if(!force&&now-lastCompact<1500)return;
-    lastCompact=now;
-    const active=document.activeElement;
-    const selection=globalThis.getSelection?.()??null;
-    const opts={enabled:true,activeElement:active,selection};
-    // Hide old history before measuring visible turn heights: hidden turns
-    // must not cause forced layout reads in the rendering optimization.
-    H.apply(document,{...opts,visibleTurns:S.visibleTurns(state),
-      expanded:historyExpanded,
-      onReveal:()=>{historyExpanded=true;applyHistory(true);}});
-    const compact=M.apply(document,opts);
-    if(compact.pending>0&&compactBatchTimer===null){
-      const chat=current;
-      compactBatchTimer=setTimeout(()=>{
-        compactBatchTimer=null;
-        if(chat===current)applyHistory(true);
-      },150);
-    }
-  }
   function sync(){
     scheduled=null;lastScan=Date.now();
     const chat=C.safeChatId(location.href);
     if(chat!==current){
-      lastRetryKey=null;newChatErrorFor=null;
-      if(current&&state.compact)resetHistory();
-      historyExpanded=false;
-      current=chat;openMenu(false);
+      H.reset(document);historyExpanded=false;historyDeferred=false;latest=null;count=null;
+      lastRetryKey=null;newChatErrorFor=null;current=chat;structureDirty=true;
     }
-    // Keep the Settings entry on the ordinary homepage, but not on other pages.
-    const home=!chat&&location.origin==="https://chatgpt.com"&&
-      location.pathname==="/"&&!location.search;
-    if(!chat&&!home){
-      document.documentElement.classList.remove("lp-companion-has-meter");
-      openMenu(false);bar?.remove();return;
-    }
+    if(!chat){document.documentElement.classList.remove("lp-companion-has-meter");bar.remove();return;}
     const editor=document.querySelector('#prompt-textarea,[data-testid="composer-text-input"]');
     const anchor=editor?.closest("form")??editor?.parentElement;
     if(anchor?.parentNode&&bar.parentNode!==anchor.parentNode)anchor.before(bar);
-    if(!bar.isConnected){
-      document.documentElement.classList.remove("lp-companion-has-meter");
-      openMenu(false);return;
-    }
-    // Conversation-only metrics and actions must stay hidden on homepage.
-    for(const node of bar.querySelectorAll(".lp-metric,.lp-sep,.lp-status,.lp-new-chat"))
-      node.style.display=chat?"":"none";
-    if(!chat){
-      document.documentElement.classList.remove("lp-companion-has-meter");
-      bar.dataset.statusKind="none";
-    }
+    if(!bar.isConnected){structureDirty=true;return;}
     const root=document.documentElement;
     const dark=root.classList.contains("dark")||root.dataset.theme==="dark"||
       (!(root.classList.contains("light")||root.dataset.theme==="light")&&
       globalThis.matchMedia?.("(prefers-color-scheme: dark)")?.matches===true);
     bar.classList.toggle("lp-dark",dark);
-    panel.classList.toggle("lp-dark",dark);
-    if(chat){refreshStatus();applyHistory();}
-    if(menuOpen)positionMenu();
+    if(structureDirty){
+      structureDirty=false;const list=C.turns(document,3001);latest=list.at(-1)??null;count=chatCount(list);
+      if(!historyExpanded){
+        const result=H.apply(document,{all:list,activeElement:document.activeElement,
+          selection:globalThis.getSelection?.(),onReveal:()=>{historyExpanded=true;historyDeferred=false;H.reset(document);}});
+        historyDeferred=result.status==="DEFERRED";
+      }
+    }
+    refreshStatus();
   }
-  function schedule(){
+  function schedule(structure=false){
+    structureDirty ||= structure;
     if(scheduled!==null)return;
     scheduled=setTimeout(sync,Math.max(50,850-(Date.now()-lastScan)));
   }
   build();
-  void store.get(S.KEY).then(row=>{
-    applySettings(S.normalize(row?.[S.KEY]));
-  }).catch(()=>{message("Settings storage unavailable.");});
-  chrome.storage.onChanged?.addListener((changes,area)=>{
-    if(area!=="local"||!changes[S.KEY])return;
-    applySettings(S.normalize(changes[S.KEY].newValue));
-  });
-  document.addEventListener("lp-companion-new-chat-state",()=>refreshStatus());
-  document.addEventListener("pointerdown",event=>{
-    if(menuOpen&&!panel.contains(event.target)&&!settingsButton.contains(event.target))openMenu(false);
-  },true);
-  document.addEventListener("keydown",event=>{
-    if(menuOpen&&event.key==="Escape")openMenu(false);
-  },true);
-  globalThis.addEventListener("resize",positionMenu);
-  globalThis.addEventListener("scroll",positionMenu,true);
   const observer=new MutationObserver(records=>{
-    if(C.mutationNeedsRefresh(records,"monitor"))schedule();
+    const change=C.safeChatId(location.href)!==current?"structure":C.mutationKind(records);
+    if(change)schedule(change==="structure");
   });
-  observer.observe(document.documentElement,{subtree:true,childList:true});
-  globalThis.addEventListener("popstate",schedule);
-  globalThis.addEventListener("hashchange",schedule);
-  schedule();
+  observer.observe(document.documentElement,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["title","data-testid","aria-label","disabled","data-theme"]});
+  document.addEventListener("scrollend",()=>{if(historyDeferred)schedule(true);},true);
+  globalThis.addEventListener("popstate",()=>schedule(true));
+  globalThis.addEventListener("hashchange",()=>schedule(true));
+  schedule(true);
 })();
-

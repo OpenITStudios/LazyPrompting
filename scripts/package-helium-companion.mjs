@@ -9,8 +9,8 @@ const output=join(root,"artifacts/runtime/helium-companion");
 export function heliumManifest(input){
  if(input?.manifest_version!==3||input?.content_scripts?.length!==1||
     input?.host_permissions?.join()!=="https://chatgpt.com/*"||
-    input?.permissions?.join()!=="storage"||
-    !input.content_scripts[0].js?.includes("companion/settings.js")||
+    input?.permissions?.length!==0||
+    !input.content_scripts[0].js?.includes("companion/history-visibility.js")||
     !input.content_scripts[0].js?.includes("companion/toolbar.js")||
     input.action||input.options_page||input.background)
   throw Error("HELIUM_CANONICAL_MANIFEST_REQUIRED");
