@@ -242,12 +242,15 @@
   const observer=new MutationObserver(records=>{
     H.releaseDetached();
     if(latest&&!latest.isConnected){latest=null;count=null;structureDirty=true;dirty|=C.STRUCTURE|C.STATUS;}
-    const change=chatId()!==historyChat?C.ALL:C.mutationKind(records);
-    if(change||structureDirty)schedule(Boolean(change&C.STRUCTURE)||structureDirty,change);
+    const chat=chatId();
+    if(!chat&&!historyChat&&!current)return;
+    const change=chat!==historyChat?C.ALL:C.mutationKind(records);
+    if(change||structureDirty||bar&&!bar.isConnected&&chatId())
+      schedule(Boolean(change&C.STRUCTURE)||structureDirty,change|(bar&&!bar.isConnected?C.UI:0));
   });
   observer.observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeOldValue:true,attributeFilter:["title","data-testid","aria-label","disabled","data-theme"]});
   document.addEventListener("visibilitychange",()=>{
-    if(!document.hidden&&visualDirty){visualDirty=false;schedule(false,C.ALL);}
+    if(!document.hidden&&visualDirty){visualDirty=false;schedule(false,C.UI|C.METER_CHANGE);}
   });
   document.addEventListener("scrollend",()=>{if(historyDeferred)schedule(true);},true);
   globalThis.addEventListener("popstate",()=>schedule(true,C.ALL));

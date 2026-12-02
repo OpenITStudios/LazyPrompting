@@ -193,6 +193,8 @@ assert.ok(toolbar.includes("if(structureDirty){structureDirty=false;syncHistory(
 assert.ok(toolbar.includes("if(flags&C.METER_CHANGE)usage=U.observe(document)"));
 assert.ok(toolbar.includes("if(flags&(C.STATUS|C.STRUCTURE))"));
 assert.ok(toolbar.includes("cachedHref!==location.href"));
+assert.ok(toolbar.includes("if(!chat&&!historyChat&&!current)return;"));
+assert.ok(toolbar.includes("schedule(false,C.UI|C.METER_CHANGE)"));
 assert.ok(history.includes("function releaseDetached()"));
 assert.ok(toolbar.includes("H.releaseDetached()"));
 assert.ok(toolbar.includes('document.addEventListener("visibilitychange"'));
