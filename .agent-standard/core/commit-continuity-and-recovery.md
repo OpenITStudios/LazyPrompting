@@ -81,6 +81,8 @@ The optional offline `tools/commit-message-check.mjs` checks **syntax and, when 
 
 ## How to continue a task in another ChatGPT conversation
 
+For ordinary continuation with intact context, use the compact active-work record in `context-and-session-continuity.md`, confirm current authority and source identity, and act on the first unfinished unit. The deeper recovery procedure below is conditional on missing or conflicting material context, not a routine restart. A changed HEAD invalidates affected evidence only; reconcile before mutation.
+
 ```text
 User's current topic
        ↓
@@ -129,7 +131,7 @@ This procedure does not promise to detect the chat limit in advance, capture uns
 8. **Synchronize checkpoint.** Compare prior observed SHA (`Hprev`) with `H0`. If equal, still verify proof scope. If it is an ancestor, review affected intervening changes. If ancestry is unverified due to rebase, force-push, missing parent or partial compare, mark `RECOVERY_REF_DIVERGED` and re-anchor at current source; never replay an unacknowledged write. Re-pin branch HEAD before any authorized mutation.
 9. **Completeness gate.** Topic, exact ref/HEAD, current owner/holds, decisive history, decision freshness, current source/dependencies, revision/host-matched proof and user permission must each be `CONFIRMED`, not `UNKNOWN` or `CONFLICT`. Only then report `RECOVERY_READY_SOURCE_ONLY` and continue the **already authorized** source task. Otherwise return `RECOVERY_NEEDS_HISTORY`, `RECOVERY_AMBIGUOUS`, `RECOVERY_SOURCE_CONFLICT`, `RECOVERY_REF_DIVERGED` or `RECOVERY_PERMISSION_BLOCKED`, with the specific gap.
 
-Stop history loading when evidence is sufficient or a precise blocker is established, not solely when 30/50/100 is reached. For handoff reuse the existing status owner and preserve a compact **advisory** packet: `TOPIC | WORK_ID (OBSERVED/INFERRED) | REPO | BRANCH | HEAD | ACTIVE_OWNER | CURRENT_DECISIONS+EVIDENCE | SUPERSEDED/CONFLICTS | HOLDS | AUTHORIZATION | PROOF_AT_SHA | UNKNOWN | NEXT_SAFE_SOURCE_STEP`. Re-pin and reread current source on the next session. Do not introduce a second status store or claim native test PASS from recovery alone.
+Stop history loading when evidence is sufficient or a precise blocker is established, not solely when 30/50/100 is reached. For handoff reuse the existing status owner and preserve a compact **advisory** packet: defined in `context-and-session-continuity.md` (retain observed/inferred Work identity and decision provenance). Re-pin and reread current source on the next session. Do not introduce a second status store or claim native test PASS from recovery alone.
 
 ### REST API route (documentation, not an automatic network runner)
 

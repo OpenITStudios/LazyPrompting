@@ -10,7 +10,7 @@
 | `LIVE_TARGET_VERIFIED` | Actual connected target tested and observed; target identity and revision recorded | Transfer proof to a different host/version |
 | `NOT_EXECUTED` | Evidence unavailable, tool absent, or testing held | PASS, CERTIFIED or READY |
 
-Never invent an execution receipt, approval, performance number or claim of observed behavior. Source at one SHA and tests at another SHA are not a matched proof unless the equivalence is established.
+Never invent an execution receipt, approval, performance number or claim of observed behavior. Source at one SHA and tests at another SHA are not a matched proof unless the equivalence is established. For evidence dependent on external state, identify the relevant environment, dependency/version, configuration or observation time; invalidate affected claims when those conditions change or cannot be established.
 
 ## Surface and phase labels — never confused with test PASS
 
@@ -20,7 +20,7 @@ Never invent an execution receipt, approval, performance number or claim of obse
 - A source-only ChatGPT/GitHub run cannot claim local/native PASS even if a code sandbox, CI tool or uploaded transcript exists.
 
 ## Minimum evidence receipt
-`taskId; repository; branch/ref; headSHA; actor/host; mode; changedOwners; action; testCommandOrObservation; outcome; evidencePointer; limitations; unresolved; timestamp(if actually observed)`.
+`taskId; repository; branch/ref; headSHA; actor/host; changedOwners; action; testCommandOrObservation; outcome; evidencePointer; limitations; unresolved; timestamp(if actually observed)`.
 The receipt is a reporting schema, not a command to create a separate status database for every task.
 
 ## Quality gates
@@ -37,6 +37,8 @@ A completed source change may be `SOURCE_COMMITTED + NOT_EXECUTED`; that is a le
 For a **material source claim** retain the smallest decisive facts: `CLAIM | OBSERVED_SOURCE/RECEIPT | REVISION | COVERAGE | LIMIT`. Distinguish `OBSERVED` (actual GitHub/tool result), `INFERRED` (a plausible but not uniquely established explanation) and `UNKNOWN` (source/evidence unavailable). An assistant's assertion, commit message, passing text search or created test is not independent proof that the user's outcome works. Bounded known-owner fixes do not need a new report, database or ceremony.
 
 When the cause is non-obvious, compare expected versus observed behavior, name one plausible alternative, and inspect the **smallest discriminating source evidence** before calling a hypothesis the root cause. Inspect the first wrong owner and necessary affected consumers; avoid inventing a cross-system refactor on a guess. After mutation, re-read the exact branch HEAD/commit and changed owner before claiming `SOURCE_REVIEWED`; do not carry old evidence across materially changed revisions.
+
+For material verification, derive expected behavior from the authoritative contract and user acceptance, not solely from the implementation under review. Choose a discriminating counterexample or independent observation where feasible; tests sharing the implementation's unverified assumption cannot establish that assumption. Verify relevant postconditions and preservation, and distinguish a source-level check from unavailable runtime evidence. Do not require another reviewer or repeated review when existing independent evidence is sufficient.
 
 **Validation of validation:** checking `includes("STOP")`, required headings or counts verifies structural presence **only**, not policy direction or model behavior. For an existing material static gate, author a *small negative control* that keeps the label but removes or inverts the operative prohibition; a useful validator should reject it **when executed**. Include the unchanged positive case where relevant. Avoid duplicate checks with no additional decision value. Never use text/regex checks as a security enforcement boundary.
 
@@ -64,6 +66,6 @@ At the source proof ceiling, decide: **CONTINUE** only for an unmet material in-
 
 
 ## Context and recovery checkpoint
-Keep the smallest recoverable packet: `Goal | Task mode | Repo | selected branch | observed SHA | user-authorized effects | active holds | primary owner | accepted decisions | completed | remaining | proof tier | next safe action`. On recovery, re-pin HEAD and compare current source; do not replay a prior unconfirmed write.
+Use the compact active-work record and durable recovery requirements in `context-and-session-continuity.md`; do not maintain a separate checkpoint format here. On recovery, re-pin HEAD and compare current source; do not replay a prior unconfirmed write.
 
 Stop when the success condition is met; a required approval/permission is missing; a hold applies; the evidence ceiling prevents a claim; or retries do not reduce uncertainty. Make the blocker concrete, not a generic handoff request.

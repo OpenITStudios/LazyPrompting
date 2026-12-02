@@ -4,15 +4,11 @@
 
 ## Decision before action
 
-For a bounded task, infer only the smallest safe contract needed. For complex work, record:
+Use the goal and acceptance contract in `execution-sop.md`; retain decision-critical facts in the existing active-work record when needed. Work directly when requirements and authority are clear; no separate planning document or questionnaire is required.
 
-`GOAL | RESULT | MODE | SCOPE/NON-GOALS | SELECTED_REPO/REF/HEAD | CURRENT_HOLDS | PRIMARY_OWNER | MATERIAL_UNKNOWN | NEXT_SAFE_ACTION | REQUIRED_PROOF | STOP`
+Distinguish the requested outcome, proposed diagnosis or solution, mandatory constraints and unresolved design choices. For a material change, check the current target's intended use and whether it already satisfies acceptance; if so, report the verified no-op without a cosmetic commit. Do not substitute a different solution for an explicitly required design without resolving the material difference. Resolve conflicting acceptance requirements before the affected write; preserve explicit non-goals and applicable safety invariants.
 
-Do not turn this into a user-facing questionnaire or a mandatory planning document. The agent should work directly when requirements and authority are already clear.
-
-**Two independent axes:**
-- **Mode** = `INSPECT`, `PLAN`, `DEVELOP`, `MAINTAIN`, `VALIDATE`, `PRODUCE`, `RELEASE`. A request to review/audit/research is read-only, regardless of how many improvements are discovered. Validation is not permission for repair; production is not permission for system development.
-- **Complexity** = bounded / standard / complex. Use a fuller development brief only when ownership, acceptance, architecture or cross-component implications are genuinely ambiguous.
+Determine permitted actions directly from intent and permissions. Review, audit and research are read-only; validation does not authorize repair; production does not authorize system development. Use a fuller brief only when ownership, acceptance, architecture or cross-component implications are genuinely ambiguous.
 
 ## Intent and research readiness — mandatory decision, conditional depth
 
@@ -49,11 +45,11 @@ An implementation technology alone does not justify a new Skill. No separate Ski
 
 ## Methods are not Skills
 
-After identifying the **one primary semantic owner**, a material source change gets the **Karpathy + Ponytail single-pass** check from `.agent-standard/methods.json`. Use a conditional lens (Pstack, Harness², DeepSeek Harness, REA, UI UX Pro Max, or Matt Pocock) only for its positive trigger, and skip it on its negative trigger. A method is **not** a new installed Skill, agent, permission, mode or alternative project router.
+After identifying the **one primary semantic owner**, a material source change gets the **Minimal Complete Change (Karpathy + Ponytail, one pass)** check from `.agent-standard/methods.json`. Use a conditional lens (Pstack, Harness², DeepSeek Harness, REA, UI UX Pro Max, or Matt Pocock) only for its positive trigger, and skip it on its negative trigger. A method is **not** a new installed Skill, agent, permission, mode or alternative project router.
 
 ## Conditional skill selection
 
-1. Resolve mode and final output.
+1. Resolve authorized effects and final output.
 2. Determine the first wrong or necessary owner. A direct source/owner path may require **no** Skill for a bounded correction.
 3. Check positive and **negative** triggers. Select one primary Skill only where it contributes a real procedure or judgment.
 4. Read only its required source and direct references; supporting skills answer narrowly defined questions, not create parallel control planes.
@@ -61,7 +57,7 @@ After identifying the **one primary semantic owner**, a material source change g
 
 ## Activation decision table
 
-This is the **single canonical routing decision map**, not a new agent, Skill registry, or model-generated checklist. Apply it when the task's owner/Skill is non-obvious. Mode and permissions still come from root/profile. Evaluate positive and negative triggers; do not preload every Skill or method.
+This is the **single canonical routing decision map**, not a new agent, Skill registry, or model-generated checklist. Apply it when the task's owner/Skill is non-obvious. Permissions still come from current intent and root/profile. Evaluate positive and negative triggers; do not preload every Skill or method.
 
 | Route ID | Positive trigger | Primary selection | Negative trigger / abstain |
 | --- | --- | --- | --- |
@@ -73,7 +69,7 @@ This is the **single canonical routing decision map**, not a new agent, Skill re
 | validation-only | User asks to validate or explain evidence without authorizing repair | `NONE` | Do not mutate the target or claim executed tests from source review; use a domain validation Skill only if genuinely available and relevant |
 | release-intent | User explicitly requests an authorized release or publication workflow | `NONE` | A draft, version discussion or review alone is not release approval; follow repository release/permission gates |
 
-`NONE` is **deliberate Skill abstention**, not omission of applicable root safety, communication or proof rules. `DOMAIN_LOCAL` selects the existing product Skill under its actual host discovery and permissions; never shadow it with a central meta Skill. For material code, apply Karpathy + Ponytail as **one adapted method pass**, separate from the primary Skill or no-Skill decision. Optional methods require positive and negative checks of `.agent-standard/methods.json`.
+`NONE` is **deliberate Skill abstention**, not omission of applicable root safety, communication or proof rules. `DOMAIN_LOCAL` selects the existing product Skill under its actual host discovery and permissions; never shadow it with a central meta Skill. For material code, apply Minimal Complete Change (Karpathy + Ponytail) as **one adapted method pass**, separate from the primary Skill or no-Skill decision. Optional methods require positive and negative checks of `.agent-standard/methods.json`.
 
 **Activation evidence:** identify candidate → exclude negative matches/collisions → verify actual advertised Skill ID/source and host permission → load only the selected procedure → perform the authorized task → verify the outcome. When host discovery/load is inaccessible, use the applicable source-owned procedure if available but label the Skill itself `NOT_VERIFIED`. A registry URL or repo file is not proof of activation. An explicit Skill request cannot grant missing host access or override a hold.
 

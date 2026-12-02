@@ -32,13 +32,13 @@ Each transfer should carry:
 
 Every stage must name its input identity, accepted output, required proof and outstanding unknowns. Product-specific stage naming remains local. A quality or readiness label is valid only for the stage and revision actually observed; a geometry stage may pass without texturing/animation being ready.
 
-**Mutation invalidation:** if a source/target revision changes, invalidate affected downstream evidence. Do not retain an earlier visual/native ACCEPTED label for a materially changed artifact. Prefer targeted revalidation over repeating every historical check.
+**Mutation invalidation:** if a source/target revision changes, invalidate affected downstream evidence. Do not retain an earlier visual/native ACCEPTED label for a materially changed artifact. Prefer targeted revalidation over repeating every historical check. When a shared contract changes, reconcile all affected unit assumptions and dependent receipts before final integration; individually accepted stages do not establish end-to-end acceptance.
 
 **Correction convergence:** `Observed mismatch → owning stage → bounded correction → necessary dependent checks → updated receipt`. Count only verified changes toward progress; tool calls or reported completion alone do not prove convergence.
 
 ## Scoped history for durable handoff
 
-Commit one coherent change with enough context for its risk: TRIVIAL subject-only requires a reviewed diff; new NORMAL needs `Surface / Goal / Work / State / Proof / Next`; CRITICAL also retains `Decision / Unresolved`. Older messages without `Surface` have an unrecorded environment, not implicit local proof. The stable `Work` topic indexes history, while the actual source and current project status own the present truth. A past `Next` never authorizes localtest, CI, merge or deployment. For cross-chat recovery follow `commit-continuity-and-recovery.md`, and do not open an unrelated latest workstream.
+Use the commit tiers and branch-scoped recovery in `commit-continuity-and-recovery.md`. Git history indexes the work; current source and status own present truth. Historical `Next` never grants permission.
 
 ## Persisted checkpoints and unsaved handoffs
 
@@ -53,7 +53,7 @@ A checkpoint is an **advisory pointer** to canonical evidence, not a source of n
 
 **For a lost acknowledgment or concurrent update, reread the actual remote state before any retry; do not force-push or blindly overwrite.** A committed checkpoint may record a previously observed branch SHA: its own commit advances HEAD, and the read-back/commit receipt identifies the persisted state without another bookkeeping commit. Copyable handoffs and chat messages alone are **UNSAVED**, not durable proof.
 
-Keep the packet minimal: `TOPIC | WORK_ID | GOAL+ACCEPTANCE | SOURCE_REF+LAST_OBSERVED_HEAD | CURRENT_DECISIONS+ORIGIN | SUPERSEDED/CONFLICTS | HOLDS+PERMISSION | COMPLETED_PROOF | UNKNOWN_OUTCOMES | NEXT_SAFE_STEP | SAVE_STATE`. Do not duplicate sensitive project content in a public standard. This is a *description of what to capture*, not a requirement to create a new owner or to write without permission.
+Use the active-work record and durable recovery requirements in `context-and-session-continuity.md`, including decision origin and SAVE_STATE. Do not duplicate sensitive project content in a public standard. This is a *description of what to capture*, not a requirement to create a new owner or to write without permission.
 
 ## Interrupted or ambiguous side effects
 

@@ -60,7 +60,7 @@ A user may end a session before full source scope completes; report the current 
 
 In ChatGPT/GitHub replies write a brief status only when material:
 
-`Surface: CHATGPT_GITHUB | Task mode: DEVELOPMENT | Source: repo/ref@SHA | Architecture: IN_PROGRESS/INTEGRATED/SOURCE_READY_FOR_LOCAL | Proof: SOURCE_REVIEWED/SOURCE_COMMITTED/TEST_AUTHORED_NOT_RUN | Localtest: DEFERRED, NOT REQUESTED | CI/cloud: NOT USED`.
+`Surface: CHATGPT_GITHUB | Source: repo/ref@SHA | Architecture: IN_PROGRESS/INTEGRATED/SOURCE_READY_FOR_LOCAL | Proof: SOURCE_REVIEWED/SOURCE_COMMITTED/TEST_AUTHORED_NOT_RUN | Localtest: DEFERRED, NOT REQUESTED | CI/cloud: NOT USED`.
 
 In local-PC replies:
 
