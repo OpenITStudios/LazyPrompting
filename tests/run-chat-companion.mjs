@@ -177,6 +177,11 @@ assert.ok(toolbar.includes("if(structureDirty){structureDirty=false;syncHistory(
 assert.ok(toolbar.includes("if(flags&C.METER_CHANGE)usage=U.observe(document)"));
 assert.ok(toolbar.includes("if(flags&(C.STATUS|C.STRUCTURE))"));
 assert.ok(toolbar.includes("cachedHref!==location.href"));
+assert.ok(history.includes("function releaseDetached()"));
+assert.ok(toolbar.includes("H.releaseDetached()"));
+assert.ok(toolbar.includes('document.addEventListener("visibilitychange"'));
+assert.ok(toolbar.includes("if(!document.hidden)"));
+assert.ok(toolbar.includes("bar.dataset.statusKind=chosen.id"));
 assert.ok(toolbar.includes("observer.observe(document,"));
 assert.ok(toolbar.includes("DOMContentLoaded"));
 assert.ok(history.includes("!early&&next.getBoundingClientRect().top>0"));

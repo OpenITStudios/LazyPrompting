@@ -41,6 +41,14 @@ alert signals. Meter-only updates reuse the last error state; URL validation is 
 text does not trigger a history pass. No settings persistence or history timer.
 The independent Usage Meter remains outside this extension's processing.
 
+## Background workload
+
+When the document is hidden, defer metric text and theme updates while preserving
+history processing and the native-readable status. Resume visual updates once
+on visibility restoration. Detached history boundary and latest-turn references
+are released on mutation delivery. No additional observer, polling or cache of
+message content. This does not stop ChatGPT or the independent meter's own work.
+
 ## Setup and authority
 
 The existing Helium packaging script and WebView2 opt-in loader

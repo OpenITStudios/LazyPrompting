@@ -18,6 +18,7 @@
   let latest=null,count=null,historyDeferred=false;
   let historyChat=null,initialLoad=document.readyState==="loading";
   let historyReady=false,structureDirty=false;
+  let visualDirty=false;
   let dirty=C.ALL,usage=null,notice=null,responseError=false,canRetry=false;
   let cachedHref=null,cachedChat=null;
   function chatId(){if(cachedHref!==location.href){cachedHref=location.href;cachedChat=C.safeChatId(cachedHref);}return cachedChat;}
@@ -162,6 +163,7 @@
     if(!bar?.isConnected)return;
     if(flags&C.METER_CHANGE)usage=U.observe(document);
     const tokens=usage?.tokens??null;
+    if(!document.hidden){
     const tokenText=U.format(tokens);
     if(context.textContent!==tokenText)context.textContent=tokenText;
     const contextTitle=tokens===null?
@@ -172,6 +174,7 @@
     if(chats.textContent!==countValue.label)chats.textContent=countValue.label;
     if(chats.title!==countValue.title)chats.title=countValue.title;
     document.documentElement.classList.toggle("lp-companion-has-meter",tokens!==null);
+    }else visualDirty=true;
     if(flags&(C.STATUS|C.STRUCTURE)){
       notice=L.observe(document);responseError=responseErrorPresent(notice);
       if(!responseError)lastRetryKey=null;
@@ -206,7 +209,7 @@
     }
     if(!chat){document.documentElement.classList.remove("lp-companion-has-meter");bar.remove();return;}
     const wasConnected=bar.isConnected;
-    if((flags&C.UI)||!wasConnected){
+    if(!wasConnected||((flags&C.UI)&&!document.hidden)){
     const editor=document.querySelector('#prompt-textarea,[data-testid="composer-text-input"]');
     const anchor=editor?.closest("form")??editor?.parentElement;
     if(anchor?.parentNode&&bar.parentNode!==anchor.parentNode)anchor.before(bar);
@@ -218,6 +221,7 @@
     bar.classList.toggle("lp-dark",dark);
     if(!wasConnected)flags|=C.ALL;
     }
+    if(document.hidden&&(flags&C.UI))visualDirty=true;
     refreshStatus(flags);
   }
   function syncHistory(){
@@ -240,10 +244,15 @@
     scheduled=setTimeout(sync,Math.max(50,850-(Date.now()-lastScan)));
   }
   const observer=new MutationObserver(records=>{
+    H.releaseDetached();
+    if(latest&&!latest.isConnected){latest=null;count=null;structureDirty=true;dirty|=C.STRUCTURE|C.STATUS;}
     const change=chatId()!==historyChat?C.ALL:C.mutationKind(records);
-    if(change)schedule(Boolean(change&C.STRUCTURE),change);
+    if(change||structureDirty)schedule(Boolean(change&C.STRUCTURE)||structureDirty,change);
   });
   observer.observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeOldValue:true,attributeFilter:["title","data-testid","aria-label","disabled","data-theme"]});
+  document.addEventListener("visibilitychange",()=>{
+    if(!document.hidden&&visualDirty){visualDirty=false;schedule(false,C.ALL);}
+  });
   document.addEventListener("scrollend",()=>{if(historyDeferred)schedule(true);},true);
   globalThis.addEventListener("popstate",()=>schedule(true,C.ALL));
   globalThis.addEventListener("hashchange",()=>schedule(true,C.ALL));
