@@ -18,6 +18,9 @@
   let latest=null,count=null,historyDeferred=false;
   let historyChat=null,initialLoad=document.readyState==="loading";
   let historyReady=false,structureDirty=false;
+  let dirty=C.ALL,usage=null,notice=null,responseError=false,canRetry=false;
+  let cachedHref=null,cachedChat=null;
+  function chatId(){if(cachedHref!==location.href){cachedHref=location.href;cachedChat=C.safeChatId(cachedHref);}return cachedChat;}
   const initialHref=location.href;
   function el(tag,className,text){
     const item=document.createElement(tag);
@@ -102,7 +105,7 @@
     const control=L.retryControl(document,latest);
     const key=currentRetryKey();
     if(!control||lastRetryKey===key)return;
-    lastRetryKey=key;retryButton.disabled=true;
+    lastRetryKey=key;canRetry=false;retryButton.disabled=true;
     control.click();
     schedule();
   }
@@ -155,24 +158,25 @@
       {label:list.length+"x",title:list.length+" contiguous indexed messages loaded from the start of this chat."}:
       {label:"—",title:list.length+" messages currently loaded, but complete message count is not verified."};
   }
-  function refreshStatus(){
+  function refreshStatus(flags=C.ALL){
     if(!bar?.isConnected)return;
-    const usage=U.observe(document);
+    if(flags&C.METER_CHANGE)usage=U.observe(document);
     const tokens=usage?.tokens??null;
     const tokenText=U.format(tokens);
     if(context.textContent!==tokenText)context.textContent=tokenText;
-    context.title=tokens===null?
+    const contextTitle=tokens===null?
       "Automatic token estimate unavailable. No chat content is read.":
       "Approximate chat tokens from the separately installed Usage Meter, not the official model context limit.";
+    if(context.title!==contextTitle)context.title=contextTitle;
     const countValue=count??chatCount([]);
     if(chats.textContent!==countValue.label)chats.textContent=countValue.label;
-    chats.title=countValue.title;
+    if(chats.title!==countValue.title)chats.title=countValue.title;
     document.documentElement.classList.toggle("lp-companion-has-meter",tokens!==null);
-    const notice=L.observe(document);
-    const responseError=responseErrorPresent(notice);
-    if(!responseError)lastRetryKey=null;
-    const canRetry=responseError&&
-      Boolean(L.retryControl(document,latest))&&lastRetryKey!==currentRetryKey();
+    if(flags&(C.STATUS|C.STRUCTURE)){
+      notice=L.observe(document);responseError=responseErrorPresent(notice);
+      if(!responseError)lastRetryKey=null;
+      canRetry=responseError&&Boolean(L.retryControl(document,latest))&&lastRetryKey!==currentRetryKey();
+    }
     const chosen=P.resolve({
       meterLimit:usage?.limit===true,responseError,notice:notice?.status??null,
       retryAvailable:canRetry,tokens,
@@ -194,12 +198,15 @@
   }
   function sync(){
     scheduled=null;lastScan=Date.now();
-    if(structureDirty){structureDirty=false;syncHistory();}
-    const chat=C.safeChatId(location.href);
+    let flags=dirty;dirty=0;
+    if(structureDirty){structureDirty=false;syncHistory();flags|=C.STRUCTURE|C.STATUS;}
+    const chat=chatId();
     if(chat!==current){
-      lastRetryKey=null;newChatErrorFor=null;current=chat;
+      lastRetryKey=null;newChatErrorFor=null;current=chat;flags=C.ALL;usage=null;notice=null;responseError=false;canRetry=false;
     }
     if(!chat){document.documentElement.classList.remove("lp-companion-has-meter");bar.remove();return;}
+    const wasConnected=bar.isConnected;
+    if((flags&C.UI)||!wasConnected){
     const editor=document.querySelector('#prompt-textarea,[data-testid="composer-text-input"]');
     const anchor=editor?.closest("form")??editor?.parentElement;
     if(anchor?.parentNode&&bar.parentNode!==anchor.parentNode)anchor.before(bar);
@@ -209,10 +216,12 @@
       (!(root.classList.contains("light")||root.dataset.theme==="light")&&
       globalThis.matchMedia?.("(prefers-color-scheme: dark)")?.matches===true);
     bar.classList.toggle("lp-dark",dark);
-    refreshStatus();
+    if(!wasConnected)flags|=C.ALL;
+    }
+    refreshStatus(flags);
   }
   function syncHistory(){
-    const chat=C.safeChatId(location.href);
+    const chat=chatId();
     if(chat!==historyChat){H.reset(document);historyChat=chat;historyReady=false;latest=null;count=null;historyDeferred=false;}
     if(!chat)return;
     const list=C.turns(document,Infinity);latest=list.at(-1)??null;count=chatCount(list);
@@ -221,7 +230,8 @@
     if(result.status==="ACTIVE")historyReady=true;
     historyDeferred=result.status==="DEFERRED";
   }
-  function schedule(structure=false){
+  function schedule(structure=false,flags=C.STATUS){
+    dirty|=flags;
     if(structure){
       if(!bar)syncHistory();
       else structureDirty=true;
@@ -230,16 +240,16 @@
     scheduled=setTimeout(sync,Math.max(50,850-(Date.now()-lastScan)));
   }
   const observer=new MutationObserver(records=>{
-    const change=C.safeChatId(location.href)!==historyChat?"structure":C.mutationKind(records);
-    if(change)schedule(change==="structure");
+    const change=chatId()!==historyChat?C.ALL:C.mutationKind(records);
+    if(change)schedule(Boolean(change&C.STRUCTURE),change);
   });
-  observer.observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["title","data-testid","aria-label","disabled","data-theme"]});
+  observer.observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeOldValue:true,attributeFilter:["title","data-testid","aria-label","disabled","data-theme"]});
   document.addEventListener("scrollend",()=>{if(historyDeferred)schedule(true);},true);
-  globalThis.addEventListener("popstate",()=>schedule(true));
-  globalThis.addEventListener("hashchange",()=>schedule(true));
+  globalThis.addEventListener("popstate",()=>schedule(true,C.ALL));
+  globalThis.addEventListener("hashchange",()=>schedule(true,C.ALL));
   // No toolbar construction or layout read is required for the early pass.
   syncHistory();
-  function startToolbar(){initialLoad=false;build();schedule(true);}
+  function startToolbar(){initialLoad=false;build();schedule(true,C.ALL);}
   if(document.readyState==="loading"){
     document.addEventListener("DOMContentLoaded",startToolbar,{once:true});
     for(const type of ["pointerdown","keydown","wheel","touchstart"])

@@ -37,7 +37,7 @@ interception. React creation and parsing costs remain outside Companion control.
 - New Chat is manual navigation only; previous chats stay intact.
 
 A single coalesced observer separates structural turn changes from meter and
-alert signals. History and counter share one structural read; ordinary streamed
+alert signals. Meter-only updates reuse the last error state; URL validation is cached until navigation. History and counter share one structural read; ordinary streamed
 text does not trigger a history pass. No settings persistence or history timer.
 The independent Usage Meter remains outside this extension's processing.
 

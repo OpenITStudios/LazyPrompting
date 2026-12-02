@@ -34,24 +34,36 @@
     el?.getAttribute?.("data-turn")||null;
   const OWNED="#lp-companion";
   const TURN='[data-testid^="conversation-turn-"],[data-testid="conversation-turn"],section[data-turn],article[data-turn]';
-  const SIGNAL='#chatgpt-usage-overlay,[role="alert"],[role="alertdialog"],[data-sonner-toast],[data-testid="conversation-turn-error"],[data-testid="response-error"]';
+  const METER="#chatgpt-usage-overlay";
+  const SIGNAL='[role="alert"],[role="alertdialog"],[data-sonner-toast],[data-testid="conversation-turn-error"],[data-testid="response-error"],button[data-testid="stop-button"],button[data-testid*="retry"],button[data-testid*="regenerate"],button[aria-label="Stop generating"],button[aria-label="Stop response"],button[aria-label="Retry"],button[aria-label="Regenerate"],button[aria-label="Regenerate response"],button[aria-label="Try again"],button[aria-label="Coba lagi"],button[aria-label="Buat ulang"],button[aria-label="Stop"]';
+  const STRUCTURE=1,METER_CHANGE=2,STATUS=4,UI=8,ALL=15;
   function mutationKind(records){
-    let signal=false;
+    let flags=0;
     for(const record of records){
       const target=record.target?.nodeType===1?record.target:record.target?.parentElement;
       if(!target?.closest||target.closest(OWNED))continue;
-      if(target.closest(SIGNAL)){signal=true;continue;}
-      if(record.type!=="childList"){
-        if(record.type==="attributes"&&record.attributeName==="data-testid"&&target.matches(TURN))return "structure";
-        if(record.type==="attributes"&&(record.attributeName==="data-theme"||target.matches("button")))signal=true;
+      if(target.closest(METER)){flags|=METER_CHANGE;continue;}
+      if(target.closest(SIGNAL)){flags|=STATUS;continue;}
+      if(record.type==="characterData")continue;
+      if(record.type==="attributes"){
+        if(record.attributeName==="data-testid"&&(target.matches(TURN)||record.oldValue?.startsWith("conversation-turn")))flags|=STRUCTURE;
+        else if(record.attributeName==="data-theme")flags|=UI;
+        else if(target.matches("button")&&["data-testid","aria-label","disabled"].includes(record.attributeName))flags|=STATUS;
         continue;
       }
-      const nodes=[...record.addedNodes,...record.removedNodes].filter(n=>n.nodeType===1&&!n.matches(OWNED));
-      if(!target.closest(TURN)&&nodes.some(n=>n.matches(TURN)||n.querySelector(TURN)))return "structure";
-      if(nodes.some(n=>n.matches(SIGNAL)||n.querySelector(SIGNAL)))signal=true;
-      if(!target.closest(TURN)&&nodes.length)signal=true;
+      const insideTurn=Boolean(target.closest(TURN));
+      for(const nodes of [record.addedNodes,record.removedNodes]){
+        for(const node of nodes??[]){
+          if(node.nodeType!==1||node.matches(OWNED))continue;
+          if(!insideTurn&&(node.matches(TURN)||node.querySelector(TURN)))flags|=STRUCTURE;
+          if(!insideTurn&&(node.matches(METER)||node.querySelector(METER)))flags|=METER_CHANGE;
+          if(node.matches(SIGNAL)||node.querySelector(SIGNAL))flags|=STATUS;
+          if(!insideTurn)flags|=UI;
+        }
+      }
+      if(flags===ALL)break;
     }
-    return signal?"signal":null;
+    return flags;
   }
-  globalThis.__lpCompanionCore=Object.freeze({safeChatId,turns,turnMarker,mutationKind});
+  globalThis.__lpCompanionCore=Object.freeze({safeChatId,turns,turnMarker,mutationKind,STRUCTURE,METER_CHANGE,STATUS,UI,ALL});
 })();
