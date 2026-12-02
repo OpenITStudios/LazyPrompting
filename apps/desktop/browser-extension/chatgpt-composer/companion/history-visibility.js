@@ -6,6 +6,7 @@
   const CLASS="lp-history-hidden", OWNER="lp-verified-history";
   const KEEP=6;
   const TURN=':is(article,section)[data-turn="user"],:is(article,section)[data-turn="assistant"]';
+  const NATIVE=Boolean(globalThis.CSS?.supports?.('selector(:nth-last-child(7 of article))'));
   let parent=null;
   function reset(doc){
     parent?.classList.remove(OWNER);parent=null;
@@ -17,7 +18,7 @@
   function apply(doc,{all=[]}={}){
     releaseDetached();
     const owner=all[0]?.parentElement;
-    const native=owner&&globalThis.CSS?.supports?.('selector(:nth-last-child(7 of article))')&&
+    const native=owner&&NATIVE&&
       all.every(el=>el.parentElement===owner&&el.matches(TURN))&&
       owner.querySelectorAll(":scope > :is(article,section)[data-turn]").length===all.length;
     if(native){

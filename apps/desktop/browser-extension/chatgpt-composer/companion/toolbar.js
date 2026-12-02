@@ -17,8 +17,6 @@
   let scheduled=null,lastScan=0;
   let timerBox=null,timerText=null,timerIcon=null,timerTick=null,startedAt=null,elapsed=null,timerState="idle";
   let latest=null,count=null;
-  let historyChat=null;
-  let structureDirty=false;
   let visualDirty=false;
   let dirty=C.ALL,usage=null,notice=null,responseError=false,canRetry=false;
   let cachedHref=null,cachedChat=null;
@@ -243,11 +241,8 @@
   function sync(){
     scheduled=null;lastScan=Date.now();
     let flags=dirty;dirty=0;
-    if(structureDirty){structureDirty=false;syncHistory();flags|=C.STRUCTURE|C.STATUS;}
     const chat=chatId();
-    if(chat!==current){
-      resetTimer();lastRetryKey=null;newChatErrorFor=null;current=chat;flags=C.ALL;usage=null;notice=null;responseError=false;canRetry=false;
-    }
+    if(reconcileChat(chat)){syncHistory();flags=C.ALL;}
     if(!chat){document.documentElement.classList.remove("lp-companion-has-meter");bar.remove();return;}
     const wasConnected=bar.isConnected;
     if(!wasConnected||((flags&C.UI)&&!document.hidden)){
@@ -266,45 +261,50 @@
     refreshStatus(flags);
     if(flags&(C.STATUS|C.STRUCTURE|C.UI))paintTimer();
   }
+  function reconcileChat(chat){
+    if(chat===current)return false;
+    H.reset(document);resetTimer();
+    current=chat;latest=null;count=null;lastRetryKey=null;newChatErrorFor=null;
+    usage=null;notice=null;responseError=false;canRetry=false;visualDirty=false;
+    document.documentElement?.classList.remove("lp-companion-has-meter");
+    if(bar){bar.dataset.statusKind="none";bar.remove();}
+    return true;
+  }
   function syncHistory(){
-    const chat=chatId();
-    if(chat!==historyChat){H.reset(document);historyChat=chat;latest=null;count=null;}
-    if(!chat)return;
+    if(!current)return;
     const list=C.turns(document,Infinity);latest=list.at(-1)??null;count=chatCount(list);
     H.apply(document,{all:list});
   }
   function schedule(structure=false,flags=C.STATUS){
+    if(reconcileChat(chatId())){structure=true;flags=C.ALL;}
     dirty|=flags;
     if(structure){
       syncHistory();
-      structureDirty=false;
       dirty|=C.STRUCTURE|C.STATUS;
     }
     if(!bar||scheduled!==null)return;
     scheduled=setTimeout(sync,Math.max(50,850-(Date.now()-lastScan)));
   }
   const observer=new MutationObserver(records=>{
-    H.releaseDetached();
-    if(latest&&!latest.isConnected){latest=null;count=null;structureDirty=true;dirty|=C.STRUCTURE|C.STATUS;}
     const chat=chatId();
-    if(chat!==current&&timerState!=="idle")resetTimer();
-    if(bar&&!bar.isConnected)cancelTimerTick();
-    if(!chat&&!historyChat&&!current)return;
-    const change=chat!==historyChat?C.ALL:C.mutationKind(records);
-    if(change||structureDirty||bar&&!bar.isConnected&&chatId())
-      schedule(Boolean(change&C.STRUCTURE)||structureDirty,change|(bar&&!bar.isConnected?C.UI:0));
+    if(!chat&&!current)return;
+    if(chat!==current){schedule(true,C.ALL);return;}
+    H.releaseDetached();
+    let change=C.mutationKind(records);
+    if(latest&&!latest.isConnected){latest=null;count=null;change|=C.STRUCTURE|C.STATUS;}
+    if(bar&&!bar.isConnected){cancelTimerTick();change|=C.UI;}
+    if(change)schedule(Boolean(change&C.STRUCTURE),change);
   });
   observer.observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeOldValue:true,attributeFilter:["title","data-testid","aria-label","disabled","data-theme"]});
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden)cancelTimerTick();
-    else schedule(false,C.STATUS);
-    if(!document.hidden&&visualDirty){visualDirty=false;schedule(false,C.UI|C.METER_CHANGE);}
+    else {const flags=C.STATUS|(visualDirty?C.UI|C.METER_CHANGE:0);visualDirty=false;schedule(false,flags);}
   });
   globalThis.addEventListener("popstate",()=>schedule(true,C.ALL));
   globalThis.addEventListener("hashchange",()=>schedule(true,C.ALL));
   // No toolbar construction or layout read is required for the early pass.
-  syncHistory();
-  function startToolbar(){build();schedule(true,C.ALL);}
+  reconcileChat(chatId());syncHistory();
+  function startToolbar(){build();schedule(false,C.ALL);}
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",startToolbar,{once:true});
   else startToolbar();
 })();
