@@ -15,6 +15,7 @@
   let current=null,bar=null,context=null,chats=null,status=null;
   let statusText=null,retryButton=null,lastRetryKey=null,newChatErrorFor=null;
   let scheduled=null,lastScan=0;
+  let timerBox=null,timerText=null,timerIcon=null,timerTick=null,startedAt=null,elapsed=null,timerState="idle";
   let latest=null,count=null;
   let historyChat=null;
   let structureDirty=false;
@@ -109,6 +110,38 @@
     control.click();
     schedule();
   }
+  function cancelTimerTick(){
+    if(timerTick!==null){clearTimeout(timerTick);timerTick=null;}
+  }
+  function paintTimer(){
+    cancelTimerTick();
+    if(!timerBox||document.hidden)return;
+    timerBox.hidden=timerState==="idle";
+    if(timerState==="idle")return;
+    const seconds=Math.floor((startedAt===null?elapsed:performance.now()-startedAt)/1000);
+    const value=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
+    if(timerText.textContent!==value)timerText.textContent=value;
+    if(timerBox.dataset.state!==timerState){
+      timerBox.dataset.state=timerState;
+      timerIcon.textContent=timerState==="active"?"◷":timerState==="error"?"!":"■";
+      timerBox.title=timerState==="active"?"Elapsed time since generation detected":timerState==="error"?"Response error; observed elapsed time":"Generation ended; observed elapsed time";
+    }
+    if(startedAt!==null&&bar.isConnected)
+      timerTick=setTimeout(paintTimer,1000);
+  }
+  function resetTimer(){
+    cancelTimerTick();startedAt=null;elapsed=null;timerState="idle";
+    if(timerBox)timerBox.hidden=true;
+  }
+  function observeTimer(generating,failed){
+    if(generating&&startedAt===null){
+      startedAt=performance.now();elapsed=null;timerState="active";paintTimer();
+    }else if(!generating&&startedAt!==null){
+      elapsed=performance.now()-startedAt;startedAt=null;timerState=failed?"error":"ended";paintTimer();
+    }else if(!generating&&failed&&timerState==="ended"){
+      timerState="error";paintTimer();
+    }
+  }
   function build(){
     bar=el("div","lp-companion");
     bar.id="lp-companion";
@@ -143,7 +176,11 @@
     newButton.append(plusIcon(),el("span","lp-new-chat-label","New Chat"));
     strip.append(appIcon(),el("span","lp-sep"),contextMetric,
       el("span","lp-sep"),chatMetric,statusSpacer,status,newButton);
-    bar.append(strip);
+    timerBox=el("span","lp-response-timer");timerBox.hidden=true;
+    timerIcon=el("span","lp-timer-icon");timerIcon.setAttribute("aria-hidden","true");
+    timerText=el("strong","lp-timer-value","00:00");
+    timerBox.append(timerIcon,timerText);
+    bar.append(strip,timerBox);
   }
   function chatCount(list){
     if(!list.length)return {label:"—",title:"No structural chat turns are currently loaded."};
@@ -172,6 +209,7 @@
     }else if(document.hidden)visualDirty=true;
     if(flags&(C.STATUS|C.STRUCTURE)){
       notice=L.observe(document);responseError=responseErrorPresent(notice);
+      observeTimer(L.isGenerating(document),responseError);
       if(!responseError)lastRetryKey=null;
       canRetry=responseError&&Boolean(L.retryControl(document,latest))&&lastRetryKey!==currentRetryKey();
     }
@@ -200,7 +238,7 @@
     if(structureDirty){structureDirty=false;syncHistory();flags|=C.STRUCTURE|C.STATUS;}
     const chat=chatId();
     if(chat!==current){
-      lastRetryKey=null;newChatErrorFor=null;current=chat;flags=C.ALL;usage=null;notice=null;responseError=false;canRetry=false;
+      resetTimer();lastRetryKey=null;newChatErrorFor=null;current=chat;flags=C.ALL;usage=null;notice=null;responseError=false;canRetry=false;
     }
     if(!chat){document.documentElement.classList.remove("lp-companion-has-meter");bar.remove();return;}
     const wasConnected=bar.isConnected;
@@ -240,6 +278,7 @@
     H.releaseDetached();
     if(latest&&!latest.isConnected){latest=null;count=null;structureDirty=true;dirty|=C.STRUCTURE|C.STATUS;}
     const chat=chatId();
+    if(chat!==current&&startedAt!==null)resetTimer();
     if(!chat&&!historyChat&&!current)return;
     const change=chat!==historyChat?C.ALL:C.mutationKind(records);
     if(change||structureDirty||bar&&!bar.isConnected&&chatId())
@@ -247,6 +286,8 @@
   });
   observer.observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeOldValue:true,attributeFilter:["title","data-testid","aria-label","disabled","data-theme"]});
   document.addEventListener("visibilitychange",()=>{
+    if(document.hidden)cancelTimerTick();
+    else {paintTimer();schedule(false,C.STATUS);}
     if(!document.hidden&&visualDirty){visualDirty=false;schedule(false,C.UI|C.METER_CHANGE);}
   });
   globalThis.addEventListener("popstate",()=>schedule(true,C.ALL));

@@ -268,3 +268,9 @@ assert.ok(css.includes(':not([data-testid="stop-button"])'));
 assert.ok(css.includes("nth-last-child(n+7 of"));
 assert.ok(!history.includes("getBoundingClientRect"));
 assert.ok(!toolbar.includes("scrollend"));
+
+assert.ok(toolbar.includes("performance.now()-startedAt"));
+assert.ok(toolbar.includes("timerTick=setTimeout(paintTimer,1000)"));
+assert.ok(toolbar.includes("if(document.hidden)cancelTimerTick()"));
+assert.ok(toolbar.includes("observeTimer(L.isGenerating(document),responseError)"));
+assert.ok(css.includes(".lp-response-timer[hidden]"));

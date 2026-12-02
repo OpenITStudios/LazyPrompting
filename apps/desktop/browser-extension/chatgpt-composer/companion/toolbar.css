@@ -98,3 +98,12 @@ main article[data-turn="assistant"] > div.relative.my-1.min-h-6 > span.text-toke
 main :is(article,section)[data-turn="assistant"] :is(.turn-action-controls,[data-testid$="-action-buttons"]):has(button[data-testid="copy-turn-action-button"]) button:not([data-testid="copy-turn-action-button"]):not([data-testid="retry-button"]):not([data-testid="regenerate-button"]):not([data-testid="regenerate-response-button"]):not([data-testid="stop-button"]):not([aria-label="Retry"]):not([aria-label="Try again"]):not([aria-label="Regenerate"]):not([aria-label="Regenerate response"]):not([aria-label="Stop generating"]):not([aria-label="Stop response"]):not([aria-label="Stop"]){
   display:none!important
 }
+
+/* Compact side indicator; no animation or layout reads on timer ticks. */
+#lp-companion.lp-companion{display:flex;align-items:stretch;gap:6px;max-width:760px}
+#lp-companion .lp-strip{flex:1 1 auto;width:auto;min-width:0;border-radius:10px}
+#lp-companion .lp-response-timer{display:flex;align-items:center;justify-content:center;gap:5px;flex:0 0 86px;box-sizing:border-box;border:1px solid var(--lp-line);border-radius:10px;background:var(--lp-bg);color:var(--lp-fg);font-variant-numeric:tabular-nums;white-space:nowrap}
+#lp-companion .lp-response-timer[hidden]{display:none!important}
+#lp-companion .lp-timer-icon{color:var(--lp-sub);font-size:14px}
+#lp-companion .lp-response-timer[data-state="error"]{color:var(--lp-danger)}
+#lp-companion .lp-timer-value{font-size:13px;font-weight:650}
