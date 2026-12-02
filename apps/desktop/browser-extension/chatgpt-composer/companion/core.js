@@ -20,20 +20,20 @@
     // for the latest 500 in a very long conversation.
     const limit=max===Infinity?Infinity:Number.isSafeInteger(max)?Math.max(1,Math.min(3001,max)):500;
     for(const selector of [
-      'main [data-testid^="conversation-turn-"]',
+      'main [data-testid^="conversation-turn-"]:not([data-testid="conversation-turn-error"])',
       'main [data-testid="conversation-turn"]',
       'main section[data-turn]',
       'main article[data-turn]'
     ]){
       const nodes=root.querySelectorAll(selector);
-      if(nodes.length)return limit===Infinity?Array.from(nodes):Array.from(nodes).slice(-limit);
+      if(nodes.length)return limit===Infinity?Array.from(nodes):Array.from({length:Math.min(limit,nodes.length)},(_,i)=>nodes[nodes.length-Math.min(limit,nodes.length)+i]);
     }
     return [];
   };
   const turnMarker=(el)=>el?.getAttribute?.("data-testid")||
     el?.getAttribute?.("data-turn")||null;
   const OWNED="#lp-companion";
-  const TURN='[data-testid^="conversation-turn-"],[data-testid="conversation-turn"],section[data-turn],article[data-turn]';
+  const TURN='[data-testid^="conversation-turn-"]:not([data-testid="conversation-turn-error"]),[data-testid="conversation-turn"],section[data-turn],article[data-turn]';
   const METER="#chatgpt-usage-overlay";
   const SIGNAL='[role="alert"],[role="alertdialog"],[data-sonner-toast],[data-testid="conversation-turn-error"],[data-testid="response-error"],button[data-testid="stop-button"],button[data-testid*="retry"],button[data-testid*="regenerate"],button[aria-label="Stop generating"],button[aria-label="Stop response"],button[aria-label="Retry"],button[aria-label="Regenerate"],button[aria-label="Regenerate response"],button[aria-label="Try again"],button[aria-label="Coba lagi"],button[aria-label="Buat ulang"],button[aria-label="Stop"]';
   const STRUCTURE=1,METER_CHANGE=2,STATUS=4,UI=8,ALL=15;
@@ -42,6 +42,7 @@
     for(const record of records){
       const target=record.target?.nodeType===1?record.target:record.target?.parentElement;
       if(!target?.closest||target.closest(OWNED))continue;
+      if(record.type==="characterData"&&!target.closest(METER+","+SIGNAL))continue;
       if(target.closest(METER)){flags|=METER_CHANGE;continue;}
       if(target.closest(SIGNAL)){flags|=STATUS;continue;}
       if(record.type==="characterData")continue;
@@ -54,11 +55,12 @@
       const insideTurn=Boolean(target.closest(TURN));
       for(const nodes of [record.addedNodes,record.removedNodes]){
         for(const node of nodes??[]){
-          if(node.nodeType!==1||node.matches(OWNED))continue;
+          if(node.nodeType!==1)continue;
+          if(node.matches(OWNED)){if(nodes===record.removedNodes)flags|=UI;continue;}
           if(!insideTurn&&(node.matches(TURN)||node.querySelector(TURN)))flags|=STRUCTURE;
           if(!insideTurn&&(node.matches(METER)||node.querySelector(METER)))flags|=METER_CHANGE;
           if(node.matches(SIGNAL)||node.querySelector(SIGNAL))flags|=STATUS;
-          if(!insideTurn)flags|=UI;
+          if(!insideTurn&&(node.matches('#prompt-textarea,form,[data-testid="composer-text-input"]')||node.querySelector('#prompt-textarea,form,[data-testid="composer-text-input"]')))flags|=UI;
         }
       }
       if(flags===ALL)break;

@@ -148,13 +148,9 @@
   }
   function chatCount(list){
     if(!list.length)return {label:"—",title:"No structural chat turns are currently loaded."};
-    const numbers=list.map(n=>{
-      const t=n.getAttribute?.("data-testid")??"";
-      const m=/^conversation-turn-(\d+)$/.exec(t);
-      return m?Number(m[1]):null;
-    });
-    const first=numbers[0];
-    const complete=(first===0||first===1)&&numbers.every((n,i)=>n===i+first);
+    const index=n=>{const m=/^conversation-turn-(\d+)$/.exec(n.getAttribute?.("data-testid")??"");return m?Number(m[1]):null;};
+    const first=index(list[0]);
+    const complete=(first===0||first===1)&&list.every((n,i)=>index(n)===i+first);
     return complete?
       {label:list.length+"x",title:list.length+" contiguous indexed messages loaded from the start of this chat."}:
       {label:"—",title:list.length+" messages currently loaded, but complete message count is not verified."};
@@ -163,7 +159,7 @@
     if(!bar?.isConnected)return;
     if(flags&C.METER_CHANGE)usage=U.observe(document);
     const tokens=usage?.tokens??null;
-    if(!document.hidden){
+    if(!document.hidden&&(flags&(C.METER_CHANGE|C.STRUCTURE|C.UI))){
     const tokenText=U.format(tokens);
     if(context.textContent!==tokenText)context.textContent=tokenText;
     const contextTitle=tokens===null?
@@ -174,7 +170,7 @@
     if(chats.textContent!==countValue.label)chats.textContent=countValue.label;
     if(chats.title!==countValue.title)chats.title=countValue.title;
     document.documentElement.classList.toggle("lp-companion-has-meter",tokens!==null);
-    }else visualDirty=true;
+    }else if(document.hidden)visualDirty=true;
     if(flags&(C.STATUS|C.STRUCTURE)){
       notice=L.observe(document);responseError=responseErrorPresent(notice);
       if(!responseError)lastRetryKey=null;
@@ -231,7 +227,7 @@
     const list=C.turns(document,Infinity);latest=list.at(-1)??null;count=chatCount(list);
     const result=H.apply(document,{all:list,activeElement:document.activeElement,
       selection:globalThis.getSelection?.(),early:initialLoad&&!historyReady&&location.href===initialHref});
-    if(result.status==="ACTIVE")historyReady=true;
+    if(result.status==="ACTIVE"){historyReady=true;initialLoad=false;}
     historyDeferred=result.status==="DEFERRED";
   }
   function schedule(structure=false,flags=C.STATUS){
@@ -258,10 +254,9 @@
   globalThis.addEventListener("hashchange",()=>schedule(true,C.ALL));
   // No toolbar construction or layout read is required for the early pass.
   syncHistory();
-  function startToolbar(){initialLoad=false;build();schedule(true,C.ALL);}
-  if(document.readyState==="loading"){
-    document.addEventListener("DOMContentLoaded",startToolbar,{once:true});
-    for(const type of ["pointerdown","keydown","wheel","touchstart"])
-      document.addEventListener(type,()=>{initialLoad=false;},{once:true,capture:true,passive:true});
-  }else startToolbar();
+  function startToolbar(){build();schedule(true,C.ALL);}
+  for(const type of ["pointerdown","keydown","wheel","touchstart"])
+    document.addEventListener(type,()=>{initialLoad=false;},{once:true,capture:true,passive:true});
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",startToolbar,{once:true});
+  else startToolbar();
 })();

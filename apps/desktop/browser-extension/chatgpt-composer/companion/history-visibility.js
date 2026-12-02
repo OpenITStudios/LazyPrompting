@@ -31,14 +31,14 @@
       .filter(el=>!el.classList.contains(CLASS));
     const protectedTurn=el=>[activeElement,selection?.anchorNode,selection?.focusNode]
       .some(node=>node&&el.contains(node))||Boolean(el.querySelector("[data-start]"));
-    // Never force scrolling. Defer while a reader or selection is in the prefix.
-    if(pending.length&&((!early&&next.getBoundingClientRect().top>0)||pending.some(protectedTurn)))
-      return {status:"DEFERRED"};
     if(!incremental){
       const old=new Set(all.slice(0,cutoff));
       for(const el of doc.querySelectorAll("."+CLASS))
         if(!old.has(el))el.classList.remove(CLASS);
     }
+    // Restore recent turns before deferring any further collapse.
+    if(pending.length&&((!early&&next.getBoundingClientRect().top>0)||pending.some(protectedTurn)))
+      return {status:"DEFERRED"};
     for(const el of pending)el.classList.add(CLASS);
     boundary=next;parent=owner;
     return {status:"ACTIVE"};
