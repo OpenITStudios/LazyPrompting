@@ -18,7 +18,7 @@
     // Only mounted DOM, NOT the entire chat. Choose the newest loaded
     // turns so navigation and compact mode never mistake the first 500
     // for the latest 500 in a very long conversation.
-    const limit=Number.isSafeInteger(max)?Math.max(1,Math.min(3001,max)):500;
+    const limit=max===Infinity?Infinity:Number.isSafeInteger(max)?Math.max(1,Math.min(3001,max)):500;
     for(const selector of [
       'main [data-testid^="conversation-turn-"]',
       'main [data-testid="conversation-turn"]',
@@ -26,13 +26,13 @@
       'main article[data-turn]'
     ]){
       const nodes=root.querySelectorAll(selector);
-      if(nodes.length)return Array.from(nodes).slice(-limit);
+      if(nodes.length)return limit===Infinity?Array.from(nodes):Array.from(nodes).slice(-limit);
     }
     return [];
   };
   const turnMarker=(el)=>el?.getAttribute?.("data-testid")||
     el?.getAttribute?.("data-turn")||null;
-  const OWNED="#lp-companion,#lp-history-reveal";
+  const OWNED="#lp-companion";
   const TURN='[data-testid^="conversation-turn-"],[data-testid="conversation-turn"],section[data-turn],article[data-turn]';
   const SIGNAL='#chatgpt-usage-overlay,[role="alert"],[role="alertdialog"],[data-sonner-toast],[data-testid="conversation-turn-error"],[data-testid="response-error"]';
   function mutationKind(records){

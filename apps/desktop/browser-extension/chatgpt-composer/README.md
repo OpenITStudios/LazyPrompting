@@ -7,14 +7,14 @@ background worker or periodic polling. Both browser surfaces use the same source
 
 Keep the latest six mounted structural turns (approximately three exchanges).
 Older turns are hidden reversibly using CSS; no chat content is removed or fetched.
-Show earlier messages restores mounted history for the current conversation.
-The next conversation resets the visibility policy. Preserve focus, selection
-and active streaming; defer collapse if the retained boundary is below the
-viewport top or the structure is unsupported. A deferred collapse may retry
-on scrollend. Native browser scroll anchoring remains in charge; no forced
-scroll, per-turn height measurement or batch timer. Above 3,000 mounted turns
-the visibility feature fails open. The three-exchange target may temporarily
-be exceeded for safety.
+There is no history reveal control. Disable the extension and reload to use
+the original full history. Preserve focus, selection and active streaming;
+defer collapse when the retained boundary is below the viewport top.
+A deferred collapse may retry on scrollend. Native browser scroll anchoring
+remains in charge; no forced scroll, per-turn height measurement or batch timer.
+Normal append changes only newly excluded turns; structural replacement
+reconciles the mounted list. The three-exchange target may temporarily be
+exceeded for safety. No fixed 3,000-turn cutoff for history.
 
 ## Monitoring and controls
 

@@ -64,7 +64,7 @@ assert.ok(!toolbar.includes("window.postMessage("));
 assert.ok(toolbar.includes("control.click()"));
 const notice=await read(canonical+"companion/limit-notice.js");
 assert.ok(notice.includes("observeLatestError,isGenerating,retryControl"));
-assert.ok(visible.includes("Show earlier messages"));
+assert.ok(!visible.includes("Show earlier messages"));
 assert.ok(!toolbar.includes("Bookmark"));
 console.log("Helium shares the canonical WebView2 extension source (source-only assertion).");
 

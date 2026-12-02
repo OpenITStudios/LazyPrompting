@@ -23,7 +23,7 @@ LazyPrompting app-mark (not the temporary LP letters) and displays:
 - **Chat Nx**: an exact count only if structural turn indexes from the
   beginning of the chat are complete and contiguous; otherwise **Chat —**.
 - **Switch chat** at 4M estimated tokens; **Limit hit**, **Error · Retry**, or **Possible limit** use one status slot. New Chat is manual navigation only and retains the previous chat.
-- History shows approximately three exchanges (six structural turns), with reversible Show earlier messages and deferred collapse to protect reading position. No Settings or storage permission.
+- History shows approximately three exchanges (six structural turns), with no reveal control and deferred collapse to protect reading position. No Settings or storage permission.
 
 The independent Usage Meter is not bundled. Native Work remains read-only for Companion status; no automatic deletion or sending.
 

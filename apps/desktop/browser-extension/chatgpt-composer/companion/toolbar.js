@@ -14,7 +14,7 @@
   globalThis.__lpCompanionActive=true;
   let current=null,bar=null,context=null,chats=null,status=null;
   let statusText=null,retryButton=null,lastRetryKey=null,newChatErrorFor=null;
-  let historyExpanded=false,scheduled=null,lastScan=0,structureDirty=true;
+  let scheduled=null,lastScan=0,structureDirty=true;
   let latest=null,count=null,historyDeferred=false;
   function el(tag,className,text){
     const item=document.createElement(tag);
@@ -193,7 +193,7 @@
     scheduled=null;lastScan=Date.now();
     const chat=C.safeChatId(location.href);
     if(chat!==current){
-      H.reset(document);historyExpanded=false;historyDeferred=false;latest=null;count=null;
+      H.reset(document);historyDeferred=false;latest=null;count=null;
       lastRetryKey=null;newChatErrorFor=null;current=chat;structureDirty=true;
     }
     if(!chat){document.documentElement.classList.remove("lp-companion-has-meter");bar.remove();return;}
@@ -207,12 +207,10 @@
       globalThis.matchMedia?.("(prefers-color-scheme: dark)")?.matches===true);
     bar.classList.toggle("lp-dark",dark);
     if(structureDirty){
-      structureDirty=false;const list=C.turns(document,3001);latest=list.at(-1)??null;count=chatCount(list);
-      if(!historyExpanded){
-        const result=H.apply(document,{all:list,activeElement:document.activeElement,
-          selection:globalThis.getSelection?.(),onReveal:()=>{historyExpanded=true;historyDeferred=false;H.reset(document);}});
-        historyDeferred=result.status==="DEFERRED";
-      }
+      structureDirty=false;const list=C.turns(document,Infinity);latest=list.at(-1)??null;count=chatCount(list);
+      const result=H.apply(document,{all:list,activeElement:document.activeElement,
+        selection:globalThis.getSelection?.()});
+      historyDeferred=result.status==="DEFERRED";
     }
     refreshStatus();
   }
