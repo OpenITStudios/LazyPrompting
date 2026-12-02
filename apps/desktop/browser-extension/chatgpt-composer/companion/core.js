@@ -42,7 +42,6 @@
     for(const record of records){
       const target=record.target?.nodeType===1?record.target:record.target?.parentElement;
       if(!target?.closest||target.closest(OWNED))continue;
-      if(record.type==="characterData"&&!target.closest(METER+","+SIGNAL))continue;
       if(target.closest(METER)){flags|=METER_CHANGE;continue;}
       if(target.closest(SIGNAL)){flags|=STATUS;continue;}
       if(record.type==="characterData")continue;

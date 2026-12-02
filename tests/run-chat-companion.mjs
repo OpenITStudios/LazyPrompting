@@ -113,6 +113,10 @@ const target=(kind)=>({nodeType:1,closest:s=>kind==="turn"&&s.includes("conversa
 const change=(kind)=>({type:"characterData",target:target(kind)});
 assert.equal(C.mutationKind([change("turn")]),0);
 assert.equal(C.mutationKind([change("meter")]),C.METER_CHANGE);
+let lookups=0;
+const plainText={nodeType:1,closest:()=>{lookups++;return null;}};
+assert.equal(C.mutationKind([{type:"characterData",target:plainText}]),0);
+assert.equal(lookups,3);
 const V=sandbox.__lpHistoryVisibility;
 // A replacement that makes a hidden turn recent must restore it even if collapse defers.
 const owner={isConnected:true};

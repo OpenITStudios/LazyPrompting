@@ -24,11 +24,13 @@
     // Normal append: only the previously visible prefix crosses the boundary.
     // Replacements, truncation and reorder reconcile against current structure.
     const start=parent===owner&&boundary?all.indexOf(boundary):-1;
-    const incremental=start>=0&&start<=cutoff&&
-      all.slice(0,start).every(el=>el.classList.contains(CLASS))&&
-      all.slice(start).every(el=>!el.classList.contains(CLASS));
-    const pending=all.slice(incremental?start:0,cutoff)
-      .filter(el=>!el.classList.contains(CLASS));
+    let incremental=start>=0&&start<=cutoff;
+    const pending=[];
+    for(let i=0;i<all.length;i++){
+      const hidden=all[i].classList.contains(CLASS);
+      if(incremental&&hidden!==(i<start))incremental=false;
+      if(i<cutoff&&!hidden)pending.push(all[i]);
+    }
     const protectedTurn=el=>[activeElement,selection?.anchorNode,selection?.focusNode]
       .some(node=>node&&el.contains(node))||Boolean(el.querySelector("[data-start]"));
     if(!incremental){
