@@ -65,3 +65,7 @@ Source-only review and authored regression assertions; runtime scroll, rendering
 CPU/RAM, live selectors, Helium and WebView2 acceptance NOT_EXECUTED.
 Hiding mounted DOM reduces potential rendering work, not model context or
 guaranteed memory use.
+
+## Decorative rendering
+
+CSS-only rules hide the known thread disclaimer, documented assistant thinking label and non-Copy response action buttons in recognized Copy-bearing action rows. Native retry and stop controls are excluded. Unknown markup remains visible; no text matching, additional observer or network changes. Community selector references: [Capsula](https://github.com/sevenevesai/capsula/blob/main/docs/chatgpt-dom-structure.md) and [AI-UX-Customizer](https://greasyfork.org/ja/scripts/570496-ai-ux-customizer/code). Live activity label variants and current browser behavior remain NOT_EXECUTED. The disclaimer's underlying caution still applies.

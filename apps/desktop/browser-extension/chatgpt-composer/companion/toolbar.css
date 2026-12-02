@@ -85,3 +85,15 @@ html.lp-companion-has-meter #chatgpt-usage-overlay{
   width:760px!important;max-width:760px!important;visibility:hidden!important;
   pointer-events:none!important}
 
+
+/* Optional site chrome: narrow structural hooks only. Unknown markup stays visible.
+ * Thinking label structure: Capsula DOM reference (2025-11).
+ * Disclaimer and action row hooks: AI-UX-Customizer DOM reference.
+ * Never match answer text, generic status roles, or composer controls. */
+main [data-testid="thread-disclaimer"]{display:none!important}
+main article[data-turn="assistant"] > div.relative.my-1.min-h-6 > span.text-token-text-secondary{
+  display:none!important
+}
+main :is(article,section)[data-turn="assistant"] :is(.turn-action-controls,[data-testid$="-action-buttons"]):has(button[data-testid="copy-turn-action-button"]) button:not([data-testid="copy-turn-action-button"]):not([data-testid="retry-button"]):not([data-testid="regenerate-button"]):not([data-testid="regenerate-response-button"]):not([data-testid="stop-button"]):not([aria-label="Retry"]):not([aria-label="Try again"]):not([aria-label="Regenerate"]):not([aria-label="Regenerate response"]):not([aria-label="Stop generating"]):not([aria-label="Stop response"]):not([aria-label="Stop"]){
+  display:none!important
+}

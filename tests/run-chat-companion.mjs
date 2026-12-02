@@ -247,3 +247,10 @@ assert.ok(pipe.includes('value["chatRolloverAction"]'));
 assert.ok(pipe.includes("rollover_status_for_mcp"));
 assert.ok(!pipe.includes("APPROVE_CHAT_ROLLOVER"));
 console.log("Companion source-contract assertions passed (not Windows/WebView2 or ChatGPT QA)");
+
+// Decorative CSS stays narrowly scoped; unknown site markup remains visible.
+assert.ok(css.includes('main [data-testid="thread-disclaimer"]'));
+assert.ok(css.includes('article[data-turn="assistant"] > div.relative.my-1.min-h-6 > span.text-token-text-secondary'));
+assert.ok(css.includes(':has(button[data-testid="copy-turn-action-button"])'));
+assert.ok(css.includes(':not([data-testid="copy-turn-action-button"])'));
+assert.ok(css.includes(':not([data-testid="stop-button"])'));
