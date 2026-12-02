@@ -113,21 +113,28 @@
   function cancelTimerTick(){
     if(timerTick!==null){clearTimeout(timerTick);timerTick=null;}
   }
-  function paintTimer(){
-    cancelTimerTick();
-    if(!timerBox||document.hidden)return;
-    timerBox.hidden=timerState==="idle";
-    if(timerState==="idle")return;
+  function updateTimerNumber(){
     const seconds=Math.floor((startedAt===null?elapsed:performance.now()-startedAt)/1000);
     const value=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
     if(timerText.textContent!==value)timerText.textContent=value;
+  }
+  function tickTimer(){
+    timerTick=null;
+    if(startedAt===null||document.hidden||!bar.isConnected)return;
+    updateTimerNumber();
+    timerTick=setTimeout(tickTimer,1000);
+  }
+  function paintTimer(){
+    if(!timerBox||document.hidden||!bar.isConnected){cancelTimerTick();return;}
+    timerBox.hidden=timerState==="idle";
+    if(timerState==="idle"){cancelTimerTick();return;}
     if(timerBox.dataset.state!==timerState){
       timerBox.dataset.state=timerState;
       timerIcon.textContent=timerState==="active"?"◷":timerState==="error"?"!":"■";
       timerBox.title=timerState==="active"?"Elapsed time since generation detected":timerState==="error"?"Response error; observed elapsed time":"Generation ended; observed elapsed time";
     }
-    if(startedAt!==null&&bar.isConnected)
-      timerTick=setTimeout(paintTimer,1000);
+    if(startedAt===null){cancelTimerTick();updateTimerNumber();}
+    else if(timerTick===null){updateTimerNumber();timerTick=setTimeout(tickTimer,1000);}
   }
   function resetTimer(){
     cancelTimerTick();startedAt=null;elapsed=null;timerState="idle";
@@ -209,9 +216,10 @@
     }else if(document.hidden)visualDirty=true;
     if(flags&(C.STATUS|C.STRUCTURE)){
       notice=L.observe(document);responseError=responseErrorPresent(notice);
-      observeTimer(L.isGenerating(document),responseError);
+      const generating=L.isGenerating(document);
+      observeTimer(generating,responseError);
       if(!responseError)lastRetryKey=null;
-      canRetry=responseError&&Boolean(L.retryControl(document,latest))&&lastRetryKey!==currentRetryKey();
+      canRetry=responseError&&!generating&&Boolean(L.retryControl(document,latest,generating))&&lastRetryKey!==currentRetryKey();
     }
     const chosen=P.resolve({
       meterLimit:usage?.limit===true,responseError,notice:notice?.status??null,
@@ -256,6 +264,7 @@
     }
     if(document.hidden&&(flags&C.UI))visualDirty=true;
     refreshStatus(flags);
+    if(flags&(C.STATUS|C.STRUCTURE|C.UI))paintTimer();
   }
   function syncHistory(){
     const chat=chatId();
@@ -278,7 +287,8 @@
     H.releaseDetached();
     if(latest&&!latest.isConnected){latest=null;count=null;structureDirty=true;dirty|=C.STRUCTURE|C.STATUS;}
     const chat=chatId();
-    if(chat!==current&&startedAt!==null)resetTimer();
+    if(chat!==current&&timerState!=="idle")resetTimer();
+    if(bar&&!bar.isConnected)cancelTimerTick();
     if(!chat&&!historyChat&&!current)return;
     const change=chat!==historyChat?C.ALL:C.mutationKind(records);
     if(change||structureDirty||bar&&!bar.isConnected&&chatId())
@@ -287,7 +297,7 @@
   observer.observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeOldValue:true,attributeFilter:["title","data-testid","aria-label","disabled","data-theme"]});
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden)cancelTimerTick();
-    else {paintTimer();schedule(false,C.STATUS);}
+    else schedule(false,C.STATUS);
     if(!document.hidden&&visualDirty){visualDirty=false;schedule(false,C.UI|C.METER_CHANGE);}
   });
   globalThis.addEventListener("popstate",()=>schedule(true,C.ALL));

@@ -270,7 +270,14 @@ assert.ok(!history.includes("getBoundingClientRect"));
 assert.ok(!toolbar.includes("scrollend"));
 
 assert.ok(toolbar.includes("performance.now()-startedAt"));
-assert.ok(toolbar.includes("timerTick=setTimeout(paintTimer,1000)"));
+assert.ok(toolbar.includes("timerTick=setTimeout(tickTimer,1000)"));
 assert.ok(toolbar.includes("if(document.hidden)cancelTimerTick()"));
-assert.ok(toolbar.includes("observeTimer(L.isGenerating(document),responseError)"));
+assert.ok(toolbar.includes("observeTimer(generating,responseError)"));
 assert.ok(css.includes(".lp-response-timer[hidden]"));
+
+// Timer ticks only update the elapsed value; lifecycle refresh owns status.
+const tickBody=toolbar.slice(toolbar.indexOf("function tickTimer()"),toolbar.indexOf("function paintTimer()"));
+assert.ok(tickBody.includes("updateTimerNumber()"));
+assert.ok(!/querySelector|refreshStatus|paintTimer\(/.test(tickBody));
+assert.equal(LN.retryControl(uniqueRetry,undefined,true),null);
+assert.equal(LN.retryControl(uniqueRetry,undefined,false),regenerate);
