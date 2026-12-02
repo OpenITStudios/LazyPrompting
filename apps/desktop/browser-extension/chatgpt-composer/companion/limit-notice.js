@@ -40,7 +40,8 @@
   // Send, Continue and old error cards are not substitute actions.
   function retryControl(root,latest=globalThis.__lpCompanionCore?.turns(root,1)?.[0],generating=isGenerating(root)){
     if(!root?.querySelectorAll||generating)return null;
-    let buttons=Array.from(root.querySelectorAll(RETRY_CONTROLS)).filter(b=>
+    if(!latest?.querySelectorAll)return null;
+    let buttons=Array.from(latest.querySelectorAll(RETRY_CONTROLS)).filter(b=>
       visible(b)&&!b.closest?.("#lp-companion,#lp-companion-settings"));
     if(!buttons.length){
       buttons=Array.from(latest?.querySelectorAll?.("button")??[]).filter(b=>

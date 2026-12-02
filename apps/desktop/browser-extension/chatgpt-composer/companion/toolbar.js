@@ -19,7 +19,7 @@
   let latest=null,count=null;
   let visualDirty=false;
   let dirty=C.ALL,usage=null,notice=null,responseError=false,canRetry=false;
-  let cachedHref=null,cachedChat=null;
+  let cachedHref=null,cachedChat=null,meterPending=false;
   function chatId(){if(cachedHref!==location.href){cachedHref=location.href;cachedChat=C.safeChatId(cachedHref);}return cachedChat;}
   function el(tag,className,text){
     const item=document.createElement(tag);
@@ -98,7 +98,7 @@
     // No automatic, background, or parallel prompt transport is created.
     if(!event?.isTrusted||!current||C.safeChatId(location.href)!==current)return;
     const notice=L.observe(document);
-    if(C.turns(document,1)[0]!==latest||!responseErrorPresent(notice)||
+    if(!latest||C.turns(document,1)[0]!==latest||!responseErrorPresent(notice)||
        ["USAGE_CAP_POSSIBLE","CHAT_LENGTH_POSSIBLE"].includes(notice?.status)||
        U.observe(document)?.limit)return;
     const control=L.retryControl(document,latest);
@@ -114,7 +114,7 @@
   function updateTimerNumber(){
     const seconds=Math.floor((startedAt===null?elapsed:performance.now()-startedAt)/1000);
     const value=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
-    if(timerText.textContent!==value)timerText.textContent=value;
+    if(timerText.firstChild.data!==value)timerText.firstChild.data=value;
   }
   function tickTimer(){
     timerTick=null;
@@ -198,7 +198,7 @@
   }
   function refreshStatus(flags=C.ALL){
     if(!bar?.isConnected)return;
-    if(flags&C.METER_CHANGE)usage=U.observe(document);
+    if((flags&C.METER_CHANGE)&&!meterPending)usage=U.observe(document);
     const tokens=usage?.tokens??null;
     if(!document.hidden&&(flags&(C.METER_CHANGE|C.STRUCTURE|C.UI))){
     const tokenText=U.format(tokens);
@@ -263,6 +263,7 @@
   }
   function reconcileChat(chat){
     if(chat===current)return false;
+    meterPending=current!==null||meterPending;
     H.reset(document);resetTimer();
     current=chat;latest=null;count=null;lastRetryKey=null;newChatErrorFor=null;
     usage=null;notice=null;responseError=false;canRetry=false;visualDirty=false;
@@ -291,11 +292,12 @@
     if(chat!==current){schedule(true,C.ALL);return;}
     H.releaseDetached();
     let change=C.mutationKind(records);
+    if(change&C.METER_CHANGE)meterPending=false;
     if(latest&&!latest.isConnected){latest=null;count=null;change|=C.STRUCTURE|C.STATUS;}
     if(bar&&!bar.isConnected){cancelTimerTick();change|=C.UI;}
     if(change)schedule(Boolean(change&C.STRUCTURE),change);
   });
-  observer.observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeOldValue:true,attributeFilter:["title","data-testid","aria-label","disabled","data-theme"]});
+  observer.observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeOldValue:true,attributeFilter:["title","data-testid","data-turn","role","data-sonner-toast","aria-label","disabled","data-theme"]});
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden)cancelTimerTick();
     else {const flags=C.STATUS|(visualDirty?C.UI|C.METER_CHANGE:0);visualDirty=false;schedule(false,flags);}

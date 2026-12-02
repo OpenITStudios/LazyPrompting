@@ -107,3 +107,7 @@ main :is(article,section)[data-turn="assistant"] :is(.turn-action-controls,[data
 #lp-companion .lp-timer-icon{color:var(--lp-sub);font-size:14px}
 #lp-companion .lp-response-timer[data-state="error"]{color:var(--lp-danger)}
 #lp-companion .lp-timer-value{font-size:13px;font-weight:650}
+
+/* Keep controls reachable in narrow composer layouts, without JS resize work. */
+@container(max-width:510px){#lp-companion .lp-strip{flex-wrap:wrap;overflow:visible;white-space:normal}#lp-companion .lp-metric{flex-shrink:0}#lp-companion .lp-status{max-width:none}#lp-companion .lp-response-timer{flex-basis:76px}}
+@container(max-width:390px){#lp-companion .lp-status[data-level="error"] .lp-status-text{display:inline}#lp-companion .lp-status[data-level="error"]{max-width:none}#lp-companion .lp-status-spacer{display:none}}

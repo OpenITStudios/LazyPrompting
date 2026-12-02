@@ -79,9 +79,9 @@ const regenerate={disabled:false,getClientRects:()=>[{}],closest:()=>null};
 const uniqueRetry={querySelectorAll:q=>q.includes('regenerate-button')?[regenerate]:[]};
 const doubleRetry={querySelectorAll:q=>q.includes('regenerate-button')?[regenerate,regenerate]:[]};
 const generating={querySelectorAll:q=>q.includes('stop-button')?[regenerate]:[]};
-assert.equal(LN.retryControl(uniqueRetry),regenerate);
-assert.equal(LN.retryControl(doubleRetry),null);
-assert.equal(LN.retryControl(generating),null);
+assert.equal(LN.retryControl(uniqueRetry,uniqueRetry),regenerate);
+assert.equal(LN.retryControl(doubleRetry,doubleRetry),null);
+assert.equal(LN.retryControl(generating,uniqueRetry),null);
 assert.equal(LN.observe({querySelectorAll:q=>q.includes('role="alert"')?
  [{textContent:"Something went wrong",closest:()=>null}]:[]})?.status,
  "RESPONSE_ERROR_POSSIBLE");
@@ -276,10 +276,14 @@ assert.ok(css.includes(".lp-response-timer[hidden]"));
 const tickBody=toolbar.slice(toolbar.indexOf("function tickTimer()"),toolbar.indexOf("function paintTimer()"));
 assert.ok(tickBody.includes("updateTimerNumber()"));
 assert.ok(!/querySelector|refreshStatus|paintTimer\(/.test(tickBody));
-assert.equal(LN.retryControl(uniqueRetry,undefined,true),null);
-assert.equal(LN.retryControl(uniqueRetry,undefined,false),regenerate);
+assert.equal(LN.retryControl(uniqueRetry,uniqueRetry,true),null);
+assert.equal(LN.retryControl(uniqueRetry,uniqueRetry,false),regenerate);
 
 assert.ok(!toolbar.includes("structureDirty"));
 assert.ok(!toolbar.includes("historyChat"));
 assert.ok(toolbar.includes("function reconcileChat(chat)"));
 assert.ok(history.includes("const NATIVE=Boolean("));
+
+assert.equal(LN.retryControl(uniqueRetry,{querySelectorAll:()=>[]}),null);
+assert.ok(toolbar.includes("meterPending"));
+assert.ok(toolbar.includes("timerText.firstChild.data=value"));

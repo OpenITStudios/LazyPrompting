@@ -46,7 +46,8 @@
       if(target.closest(SIGNAL)){flags|=STATUS;continue;}
       if(record.type==="characterData")continue;
       if(record.type==="attributes"){
-        if(record.attributeName==="data-testid"&&(target.matches(TURN)||record.oldValue?.startsWith("conversation-turn")))flags|=STRUCTURE;
+        if(record.attributeName==="data-turn"||record.attributeName==="data-testid"&&(target.matches(TURN)||record.oldValue?.startsWith("conversation-turn")))flags|=STRUCTURE;
+        else if(record.attributeName==="role"||record.attributeName==="data-sonner-toast")flags|=STATUS;
         else if(record.attributeName==="data-theme")flags|=UI;
         else if(target.matches("button")&&["data-testid","aria-label","disabled"].includes(record.attributeName))flags|=STATUS;
         continue;
