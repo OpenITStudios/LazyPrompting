@@ -254,14 +254,29 @@
       editSwitch.value=S.millionText(state.switchAt);
     }
   }
+  function applySettings(next){
+    const historyChanged=next.compact!==state.compact||
+      next.history!==state.history||next.custom!==state.custom;
+    const warningsChanged=next.soon!==state.soon||next.switchAt!==state.switchAt;
+    if(!historyChanged&&!warningsChanged)return;
+    state=next;
+    refreshControls();
+    if(historyChanged){
+      historyExpanded=false;
+      if(state.compact)applyHistory(true);
+      else resetHistory();
+    }
+    if(warningsChanged)refreshStatus();
+  }
   async function persist(patch){
     const next=S.normalize({...state,...patch});
     try{
       await store.set({[S.KEY]:next});
-      state=next;
-      historyExpanded=false;
-      refreshControls();
-      applyHistory(true);
+      applySettings(next);
+      if(historyExpanded){
+        historyExpanded=false;
+        applyHistory(true);
+      }
       message("");
     }catch{
       refreshControls();message("Settings could not be saved.");
@@ -279,14 +294,14 @@
     if(soon===null||switchAt===null||soon>=switchAt){
       message("Switch chat must be greater than New chat soon.");return;
     }
-    const previous=state;
     try{
       const next=S.normalize({...state,soon,switchAt});
       await store.set({[S.KEY]:next});
-      state=next;editing=false;editArea.hidden=true;editButton.textContent="Edit";
-      message("");refreshControls();refreshStatus();
+      editing=false;editArea.hidden=true;editButton.textContent="Edit";
+      applySettings(next);
+      message("");
     }catch{
-      state=previous;message("Thresholds could not be saved.");
+      message("Thresholds could not be saved.");
     }
   }
   function positionMenu(){
@@ -358,22 +373,27 @@
     const dot=bar.querySelector(".lp-context-dot");
     if(dot&&dot.dataset.level!==chosen.level)dot.dataset.level=chosen.level;
   }
+  function resetHistory(){
+    clearTimeout(compactBatchTimer);
+    compactBatchTimer=null;
+    lastCompact=0;
+    M.reset(document);
+    H.reset(document);
+  }
   function applyHistory(force=false){
-    if(!current)return;
+    if(!current||!state.compact)return;
     const now=Date.now();
     if(!force&&now-lastCompact<1500)return;
     lastCompact=now;
     const active=document.activeElement;
     const selection=globalThis.getSelection?.()??null;
-    const opts={enabled:state.compact,activeElement:active,selection};
+    const opts={enabled:true,activeElement:active,selection};
     // Hide old history before measuring visible turn heights: hidden turns
     // must not cause forced layout reads in the rendering optimization.
-    H.apply(document,{enabled:state.compact,visibleTurns:S.visibleTurns(state),
-      expanded:historyExpanded,activeElement:active,selection,
+    H.apply(document,{...opts,visibleTurns:S.visibleTurns(state),
+      expanded:historyExpanded,
       onReveal:()=>{historyExpanded=true;applyHistory(true);}});
-    const compact=state.compact?M.apply(document,opts):
-      {status:"OFF",pending:0,loaded:0};
-    if(!state.compact)M.reset(document);
+    const compact=M.apply(document,opts);
     if(compact.pending>0&&compactBatchTimer===null){
       const chat=current;
       compactBatchTimer=setTimeout(()=>{
@@ -387,8 +407,9 @@
     const chat=C.safeChatId(location.href);
     if(chat!==current){
       lastRetryKey=null;newChatErrorFor=null;
-      M.reset(document);H.reset(document);historyExpanded=false;
-      current=chat;lastCompact=0;openMenu(false);
+      if(current&&state.compact)resetHistory();
+      historyExpanded=false;
+      current=chat;openMenu(false);
     }
     // Keep the Settings entry on the ordinary homepage, but not on other pages.
     const home=!chat&&location.origin==="https://chatgpt.com"&&
@@ -426,12 +447,11 @@
   }
   build();
   void store.get(S.KEY).then(row=>{
-    state=S.normalize(row?.[S.KEY]);refreshControls();applyHistory(true);
+    applySettings(S.normalize(row?.[S.KEY]));
   }).catch(()=>{message("Settings storage unavailable.");});
   chrome.storage.onChanged?.addListener((changes,area)=>{
     if(area!=="local"||!changes[S.KEY])return;
-    state=S.normalize(changes[S.KEY].newValue);
-    refreshControls();applyHistory(true);refreshStatus();
+    applySettings(S.normalize(changes[S.KEY].newValue));
   });
   document.addEventListener("lp-companion-new-chat-state",()=>refreshStatus());
   document.addEventListener("pointerdown",event=>{
