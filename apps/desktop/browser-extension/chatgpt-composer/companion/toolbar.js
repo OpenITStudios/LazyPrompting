@@ -15,14 +15,13 @@
   let current=null,bar=null,context=null,chats=null,status=null;
   let statusText=null,retryButton=null,lastRetryKey=null,newChatErrorFor=null;
   let scheduled=null,lastScan=0;
-  let latest=null,count=null,historyDeferred=false;
-  let historyChat=null,initialLoad=document.readyState==="loading";
-  let historyReady=false,structureDirty=false;
+  let latest=null,count=null;
+  let historyChat=null;
+  let structureDirty=false;
   let visualDirty=false;
   let dirty=C.ALL,usage=null,notice=null,responseError=false,canRetry=false;
   let cachedHref=null,cachedChat=null;
   function chatId(){if(cachedHref!==location.href){cachedHref=location.href;cachedChat=C.safeChatId(cachedHref);}return cachedChat;}
-  const initialHref=location.href;
   function el(tag,className,text){
     const item=document.createElement(tag);
     if(className)item.className=className;
@@ -222,19 +221,17 @@
   }
   function syncHistory(){
     const chat=chatId();
-    if(chat!==historyChat){H.reset(document);historyChat=chat;historyReady=false;latest=null;count=null;historyDeferred=false;}
+    if(chat!==historyChat){H.reset(document);historyChat=chat;latest=null;count=null;}
     if(!chat)return;
     const list=C.turns(document,Infinity);latest=list.at(-1)??null;count=chatCount(list);
-    const result=H.apply(document,{all:list,activeElement:document.activeElement,
-      selection:globalThis.getSelection?.(),early:initialLoad&&!historyReady&&location.href===initialHref});
-    if(result.status==="ACTIVE"){historyReady=true;initialLoad=false;}
-    historyDeferred=result.status==="DEFERRED";
+    H.apply(document,{all:list});
   }
   function schedule(structure=false,flags=C.STATUS){
     dirty|=flags;
     if(structure){
-      if(!bar)syncHistory();
-      else structureDirty=true;
+      syncHistory();
+      structureDirty=false;
+      dirty|=C.STRUCTURE|C.STATUS;
     }
     if(!bar||scheduled!==null)return;
     scheduled=setTimeout(sync,Math.max(50,850-(Date.now()-lastScan)));
@@ -252,14 +249,11 @@
   document.addEventListener("visibilitychange",()=>{
     if(!document.hidden&&visualDirty){visualDirty=false;schedule(false,C.UI|C.METER_CHANGE);}
   });
-  document.addEventListener("scrollend",()=>{if(historyDeferred)schedule(true);},true);
   globalThis.addEventListener("popstate",()=>schedule(true,C.ALL));
   globalThis.addEventListener("hashchange",()=>schedule(true,C.ALL));
   // No toolbar construction or layout read is required for the early pass.
   syncHistory();
   function startToolbar(){build();schedule(true,C.ALL);}
-  for(const type of ["pointerdown","keydown","wheel","touchstart"])
-    document.addEventListener(type,()=>{initialLoad=false;},{once:true,capture:true,passive:true});
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",startToolbar,{once:true});
   else startToolbar();
 })();

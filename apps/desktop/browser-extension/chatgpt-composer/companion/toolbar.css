@@ -1,5 +1,6 @@
 /* Shared ChatGPT Companion layout for Helium and WebView2. */
 main .lp-history-hidden{display:none!important}
+main .lp-verified-history > :nth-last-child(n+7 of :is(article,section)[data-turn="user"],:is(article,section)[data-turn="assistant"]){display:none!important}
 #lp-companion.lp-companion{
   --lp-bg:#f5f5f6;--lp-fg:#28282b;--lp-sub:#777780;--lp-line:rgba(0,0,0,.12);
   --lp-card:#fff;--lp-accent:#148967;--lp-warn:#a86c19;--lp-danger:#c54444;

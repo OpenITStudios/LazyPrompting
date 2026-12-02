@@ -1,49 +1,36 @@
-/* Reversible rendering reduction. Never remove or reparent site DOM. */
+/* Strict recent history: CSS owns visibility for verified sibling turns.
+ * Never delete or reparent ChatGPT DOM. Unknown structures stay visible. */
 (() => {
   "use strict";
   if(globalThis.__lpHistoryVisibility)return;
-  const CLASS="lp-history-hidden";
+  const CLASS="lp-history-hidden", OWNER="lp-verified-history";
   const KEEP=6;
-  let boundary=null,parent=null;
-  function releaseDetached(){
-    if(boundary&&!boundary.isConnected||parent&&!parent.isConnected){boundary=null;parent=null;}
-  }
+  const TURN=':is(article,section)[data-turn="user"],:is(article,section)[data-turn="assistant"]';
+  let parent=null;
   function reset(doc){
+    parent?.classList.remove(OWNER);parent=null;
     for(const el of doc.querySelectorAll("."+CLASS))el.classList.remove(CLASS);
-    boundary=null;parent=null;
   }
-  function apply(doc,{all=[],selection=null,activeElement=null,early=false}={}){
+  function releaseDetached(){
+    if(parent&&!parent.isConnected){parent.classList.remove(OWNER);parent=null;}
+  }
+  function apply(doc,{all=[]}={}){
     releaseDetached();
-    const cutoff=all.length-KEEP;
-    if(cutoff<=0){reset(doc);return {status:"ALL"};}
-    const next=all[cutoff];
-    const owner=next.parentNode;
-    if(!owner||all.some(el=>el.parentNode!==owner)){
-      reset(doc);return {status:"UNSUPPORTED"};
+    const owner=all[0]?.parentElement;
+    const native=owner&&globalThis.CSS?.supports?.('selector(:nth-last-child(7 of article))')&&
+      all.every(el=>el.parentElement===owner&&el.matches(TURN))&&
+      owner.querySelectorAll(":scope > :is(article,section)[data-turn]").length===all.length;
+    if(native){
+      if(parent!==owner){reset(doc);parent=owner;owner.classList.add(OWNER);}
+      return {status:"ACTIVE"};
     }
-    // Normal append: only the previously visible prefix crosses the boundary.
-    // Replacements, truncation and reorder reconcile against current structure.
-    const start=parent===owner&&boundary?all.indexOf(boundary):-1;
-    let incremental=start>=0&&start<=cutoff;
-    const pending=[];
-    for(let i=0;i<all.length;i++){
-      const hidden=all[i].classList.contains(CLASS);
-      if(incremental&&hidden!==(i<start))incremental=false;
-      if(i<cutoff&&!hidden)pending.push(all[i]);
-    }
-    const protectedTurn=el=>[activeElement,selection?.anchorNode,selection?.focusNode]
-      .some(node=>node&&el.contains(node))||Boolean(el.querySelector("[data-start]"));
-    if(!incremental){
-      const old=new Set(all.slice(0,cutoff));
-      for(const el of doc.querySelectorAll("."+CLASS))
-        if(!old.has(el))el.classList.remove(CLASS);
-    }
-    // Restore recent turns before deferring any further collapse.
-    if(pending.length&&((!early&&next.getBoundingClientRect().top>0)||pending.some(protectedTurn)))
-      return {status:"DEFERRED"};
-    for(const el of pending)el.classList.add(CLASS);
-    boundary=next;parent=owner;
-    return {status:"ACTIVE"};
+    if(parent)reset(doc);
+    // Fallback for recognized structural turns without the sibling contract.
+    const cutoff=Math.max(0,all.length-KEEP);
+    const old=new Set(all.slice(0,cutoff));
+    for(const el of doc.querySelectorAll("."+CLASS))if(!old.has(el))el.classList.remove(CLASS);
+    for(const el of old)if(!el.classList.contains(CLASS))el.classList.add(CLASS);
+    return {status:cutoff?"ACTIVE":"ALL"};
   }
   globalThis.__lpHistoryVisibility=Object.freeze({CLASS,apply,reset,releaseDetached});
 })();
