@@ -79,3 +79,62 @@ assert.ok(!visible.includes("Show earlier messages"));
 assert.ok(!toolbar.includes("Bookmark"));
 console.log("Helium packages one canonical Companion (source-only assertion).");
 
+
+// Independent Node HMAC fixture for the browser peer. No browser, native
+// listener, credentials, registration or actual runtime acceptance implied.
+const {createHmac,webcrypto}=await import("node:crypto");
+const {openMetadataPeer}=await import("../"+canonical+"companion/native-peer.mjs");
+const id="a".repeat(32),code="17".repeat(32);
+function fakePort({tamperChallenge=false,tamperReceipt=false}={}){
+ const listeners=new Set(),disconnects=new Set();
+ let phase=0,client,key,host=Buffer.alloc(32,8),out=0,inc=0;
+ const pair=(direction)=>createHmac("sha256",Buffer.from(code,"hex"))
+  .update("lazyprompting-helium-pair-v1\0"+direction+"\0"+id)
+  .update(client).update(host).digest();
+ const mac=(direction,seq,payload)=>{
+  const n=Buffer.alloc(8);n.writeBigUInt64BE(BigInt(seq));
+  return createHmac("sha256",key).update("lazyprompting-helium-frame-v1\0"+direction+"\0")
+   .update(n).update(payload).digest();
+ };
+ const signed=value=>{
+  const seq=++out,payload=JSON.stringify(value),tag=mac("host-to-client",seq,payload);
+  if(tamperReceipt&&seq>1)tag[0]^=1;
+  return {seq,payload,mac:Array.from(tag)};
+ };
+ const emit=value=>queueMicrotask(()=>{for(const f of listeners)f(value)});
+ return {
+  onMessage:{addListener:f=>listeners.add(f),removeListener:f=>listeners.delete(f)},
+  onDisconnect:{addListener:f=>disconnects.add(f),removeListener:f=>disconnects.delete(f)},
+  disconnect(){for(const f of [...disconnects])f();},
+  postMessage(value){
+   if(phase===0){
+    assert.equal(value.extensionId,id);client=Buffer.from(value.clientNonce);
+    const proof=pair("host-proof");if(tamperChallenge)proof[0]^=1;
+    phase++;emit({hostNonce:Array.from(host),hostProof:Array.from(proof)});return;
+   }
+   if(phase===1){
+    assert.deepEqual(Buffer.from(value),pair("client-proof"));
+    key=pair("session-key");phase++;emit(signed({type:"paired"}));return;
+   }
+   assert.equal(value.seq,++inc);
+   assert.deepEqual(Buffer.from(value.mac),mac("client-to-host",value.seq,value.payload));
+   const request=JSON.parse(value.payload);
+   assert.ok(["attach","detach"].includes(request.type));
+   emit(signed(request.type==="attach"?
+    {type:"status",value:{route:request.route,status:"disconnected",bindingRevision:null}}:
+    {type:"detached",route:request.route}));
+  }
+ };
+}
+const route={tabId:7,documentId:"synthetic-doc",attachId:1};
+const peer=await openMetadataPeer({port:fakePort(),extensionId:id,code,cryptoImpl:webcrypto});
+assert.equal((await peer.attach(route)).value.bindingRevision,null);
+assert.equal((await peer.detach(route)).type,"detached");
+assert.equal(peer.send,undefined);
+await assert.rejects(peer.attach({...route,workspaceId:"workspace-01"}),/HELIUM_ROUTE_UNAVAILABLE/);
+peer.close();assert.equal(peer.isOpen(),false);
+await assert.rejects(peer.attach(route),/HELIUM_ROUTE_UNAVAILABLE/);
+await assert.rejects(openMetadataPeer({port:fakePort({tamperChallenge:true}),extensionId:id,code,cryptoImpl:webcrypto}),/HELIUM_PAIR_HOST_PROOF/);
+const bad=await openMetadataPeer({port:fakePort({tamperReceipt:true}),extensionId:id,code,cryptoImpl:webcrypto});
+await assert.rejects(bad.attach(route),/HELIUM_SIGNED_PROOF/);
+assert.equal(bad.isOpen(),false);

@@ -1,6 +1,5 @@
-// Chromium Native Messaging metadata, pairing and route lifecycle. Offline source only.
-// This module has no process launcher, browser registration, IPC access or
-// execution authority. The eventual authenticated host owns all route admission.
+// Chromium Native Messaging metadata, pairing, route lifecycle and narrow Windows relay.
+// The desktop owns the pairing; no registration, workspace assignment or execution authority.
 use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};
 
@@ -106,7 +105,7 @@ enum Reply {
 
 // Clean EOF between frames is normal disconnect. Partial headers or payloads
 // are errors; an invalid frame ends the link rather than resynchronizing.
-fn read_request<R: Read>(reader: &mut R) -> Result<Option<Request>, &'static str> {
+fn read_payload<R: Read>(reader: &mut R) -> Result<Option<Vec<u8>>, &'static str> {
     let mut header = [0u8; 4];
     loop {
         match reader.read(&mut header[..1]) {
@@ -123,13 +122,27 @@ fn read_request<R: Read>(reader: &mut R) -> Result<Option<Request>, &'static str
     }
     let mut payload = vec![0u8; size];
     reader.read_exact(&mut payload).map_err(|_| "HELIUM_READ_FAILED")?;
-    // Deserialize directly to the typed schema: duplicate known fields and
-    // unknown fields are rejected rather than normalized through Value.
+    Ok(Some(payload))
+}
+
+fn read_request<R: Read>(reader: &mut R) -> Result<Option<Request>, &'static str> {
+    let Some(payload) = read_payload(reader)? else { return Ok(None) };
+    // Deserialize directly to the typed schema.
     let request: Request = serde_json::from_slice(&payload).map_err(|_| "HELIUM_INVALID_REQUEST")?;
     if !request.valid() {
         return Err("HELIUM_INVALID_ROUTE");
     }
     Ok(Some(request))
+}
+
+fn write_payload<W: Write>(writer: &mut W, payload: &[u8]) -> Result<(), &'static str> {
+    if payload.is_empty() || payload.len() > MAX_FRAME {
+        return Err("HELIUM_FRAME_SIZE");
+    }
+    writer.write_all(&(payload.len() as u32).to_ne_bytes())
+        .and_then(|_| writer.write_all(payload))
+        .and_then(|_| writer.flush())
+        .map_err(|_| "HELIUM_WRITE_FAILED")
 }
 
 // Only the future host-owned projection may call this encoder. A well-formed
@@ -140,13 +153,7 @@ fn write_status<W: Write>(writer: &mut W, status: Status) -> Result<(), &'static
     }
     let payload = serde_json::to_vec(&Reply::Status { value: status })
         .map_err(|_| "HELIUM_SERIALIZE_FAILED")?;
-    if payload.len() > MAX_FRAME {
-        return Err("HELIUM_FRAME_SIZE");
-    }
-    writer.write_all(&(payload.len() as u32).to_ne_bytes())
-        .and_then(|_| writer.write_all(&payload))
-        .and_then(|_| writer.flush())
-        .map_err(|_| "HELIUM_WRITE_FAILED")
+    write_payload(writer, &payload)
 }
 
 // One disposable table per authenticated connection. The transport must
@@ -483,12 +490,16 @@ impl PairedRoutes {
     }
 
     fn seal_status(&mut self, route: &Route) -> Result<Vec<u8>, &'static str> {
+        let status = self.status(route)?;
+        self.seal(&Reply::Status { value: status })
+    }
+
+    fn seal<T: Serialize>(&mut self, reply: &T) -> Result<Vec<u8>, &'static str> {
         if self.closed {
             return Err("HELIUM_LINK_CLOSED");
         }
         let result = (|| {
-            let status = self.status(route)?;
-            let payload = serde_json::to_string(&Reply::Status { value: status })
+            let payload = serde_json::to_string(reply)
                 .map_err(|_| "HELIUM_SERIALIZE_FAILED")?;
             let seq = self.outgoing + 1;
             if seq > MAX_SAFE_INTEGER || payload.len() > MAX_SIGNED_PAYLOAD {
@@ -510,6 +521,20 @@ impl PairedRoutes {
         result
     }
 
+    // One request/response on the local metadata link. No workspace
+    // assignment until the canonical bookmark/outbox owner is integrated.
+    fn exchange(&mut self, bytes: &[u8]) -> Result<Vec<u8>, &'static str> {
+        self.receive(bytes)?;
+        // These are the exact bytes that just passed the MAC and schema.
+        let frame: SignedMetadata = serde_json::from_slice(bytes)
+            .map_err(|_| "HELIUM_SIGNED_FRAME")?;
+        match serde_json::from_str::<Request>(&frame.payload)
+            .map_err(|_| "HELIUM_INVALID_REQUEST")? {
+            Request::Attach { route } | Request::UiHint { route, .. } => self.seal_status(&route),
+            Request::Detach { route } => self.seal(&serde_json::json!({"type":"detached","route":route})),
+        }
+    }
+
     fn revoke_workspace(&mut self, workspace_id: &str) {
         self.routes.revoke_workspace(workspace_id);
     }
@@ -524,6 +549,214 @@ impl PairedRoutes {
 impl Drop for PairedRoutes {
     fn drop(&mut self) {
         self.close();
+    }
+}
+
+// Windows local metadata transport. Reuse the existing logon-SID protected
+// named-pipe constructor, but never the privileged MCP or gateway pipe.
+#[cfg(windows)]
+fn metadata_pipe_name() -> Result<String, &'static str> {
+    let mut session = 0;
+    if unsafe {
+        windows_sys::Win32::System::RemoteDesktop::ProcessIdToSessionId(
+            std::process::id(), &mut session,
+        )
+    } == 0 {
+        return Err("HELIUM_WINDOWS_SESSION");
+    }
+    // Disjoint from the existing MCP u128::MAX - session namespace.
+    Ok(format!(r"\\.\pipe\lazyprompting-{:032x}",
+        u128::MAX - (1u128 << 64) - u128::from(session)))
+}
+
+#[cfg(windows)]
+async fn read_pipe_payload<R: tokio::io::AsyncRead + Unpin>(
+    pipe: &mut R,
+) -> Result<Vec<u8>, &'static str> {
+    use tokio::io::AsyncReadExt;
+    let mut header = [0u8; 4];
+    // No heartbeat or idle timeout. Bound a partial frame once it starts.
+    pipe.read_exact(&mut header[..1]).await.map_err(|_| "HELIUM_PIPE_READ")?;
+    tokio::time::timeout(HANDSHAKE_TTL, async {
+        pipe.read_exact(&mut header[1..]).await.map_err(|_| "HELIUM_PIPE_READ")?;
+        let size = u32::from_ne_bytes(header) as usize;
+        if size == 0 || size > MAX_FRAME {
+            return Err("HELIUM_FRAME_SIZE");
+        }
+        let mut payload = vec![0; size];
+        pipe.read_exact(&mut payload).await.map_err(|_| "HELIUM_PIPE_READ")?;
+        Ok(payload)
+    }).await.map_err(|_| "HELIUM_PIPE_TIMEOUT")?
+}
+
+#[cfg(windows)]
+async fn write_pipe_payload<W: tokio::io::AsyncWrite + Unpin>(
+    pipe: &mut W, bytes: &[u8],
+) -> Result<(), &'static str> {
+    use tokio::io::AsyncWriteExt;
+    if bytes.is_empty() || bytes.len() > MAX_FRAME {
+        return Err("HELIUM_FRAME_SIZE");
+    }
+    tokio::time::timeout(HANDSHAKE_TTL, async {
+        pipe.write_all(&(bytes.len() as u32).to_ne_bytes()).await
+            .map_err(|_| "HELIUM_PIPE_WRITE")?;
+        pipe.write_all(bytes).await.map_err(|_| "HELIUM_PIPE_WRITE")?;
+        pipe.flush().await.map_err(|_| "HELIUM_PIPE_WRITE")
+    }).await.map_err(|_| "HELIUM_PIPE_TIMEOUT")?
+}
+
+#[cfg(windows)]
+#[derive(Default)]
+pub(crate) struct HeliumLink {
+    active: std::sync::Mutex<Option<ActiveLink>>,
+}
+
+#[cfg(windows)]
+struct ActiveLink {
+    task: tokio::task::JoinHandle<()>,
+    paired: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    closing: bool,
+}
+
+#[cfg(windows)]
+impl HeliumLink {
+    pub(crate) fn stop(&self) -> Result<(), &'static str> {
+        let mut slot = self.active.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
+        if let Some(link) = slot.as_mut() {
+            link.closing = true;
+            link.paired.store(false, std::sync::atomic::Ordering::Release);
+            link.task.abort();
+        }
+        Ok(())
+    }
+}
+
+#[cfg(windows)]
+async fn serve_pairing(
+    mut pipe: tokio::net::windows::named_pipe::NamedPipeServer,
+    offer: PairingOffer,
+    paired: std::sync::Arc<std::sync::atomic::AtomicBool>,
+) -> Result<(), &'static str> {
+    tokio::time::timeout_at(tokio::time::Instant::from_std(offer.expires), pipe.connect())
+        .await.map_err(|_| "HELIUM_PAIR_EXPIRED")?
+        .map_err(|_| "HELIUM_PIPE_CONNECT")?;
+    let (origin, hello) = tokio::time::timeout(HANDSHAKE_TTL, async {
+        let origin: String = serde_json::from_slice(&read_pipe_payload(&mut pipe).await?)
+            .map_err(|_| "HELIUM_PAIR_ORIGIN")?;
+        let hello: PairHello = serde_json::from_slice(&read_pipe_payload(&mut pipe).await?)
+            .map_err(|_| "HELIUM_PAIR_HELLO")?;
+        Ok::<_, &'static str>((origin, hello))
+    }).await.map_err(|_| "HELIUM_PAIR_EXPIRED")??;
+    let (pending, challenge) = offer.challenge(&origin, hello)?;
+    let challenge = serde_json::to_vec(&challenge).map_err(|_| "HELIUM_SERIALIZE_FAILED")?;
+    write_pipe_payload(&mut pipe, &challenge).await?;
+    let proof: [u8; 32] = serde_json::from_slice(
+        &tokio::time::timeout_at(tokio::time::Instant::from_std(pending.deadline),
+            read_pipe_payload(&mut pipe)).await.map_err(|_| "HELIUM_PAIR_EXPIRED")??
+    ).map_err(|_| "HELIUM_PAIR_PROOF")?;
+    let mut routes = pending.finish(&proof)?;
+    // Signed acknowledgement proves the host accepted the peer proof.
+    let receipt = routes.seal(&serde_json::json!({"type":"paired"}))?;
+    write_pipe_payload(&mut pipe, &receipt).await?;
+    paired.store(true, std::sync::atomic::Ordering::Release);
+    loop {
+        let bytes = read_pipe_payload(&mut pipe).await?;
+        let response = routes.exchange(&bytes)?;
+        write_pipe_payload(&mut pipe, &response).await?;
+    }
+}
+
+// Explicit main-window operation; no listener is created at startup.
+// Source integration only: registry setup and extension package are held.
+#[cfg(windows)]
+#[tauri::command]
+pub(crate) async fn helium_pair_begin(
+    webview: tauri::WebviewWindow,
+    state: tauri::State<'_, HeliumLink>,
+    extension_id: String,
+) -> Result<String, String> {
+    if webview.label() != "main" {
+        return Err("HELIUM_MAIN_WINDOW_REQUIRED".into());
+    }
+    let mut slot = state.active.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
+    if slot.as_ref().is_some_and(|link| !link.task.is_finished()) {
+        return Err("HELIUM_LINK_ALREADY_ACTIVE".into());
+    }
+    let offer = PairingOffer::issue(&extension_id)?;
+    let code = offer.operator_code()?;
+    let name = metadata_pipe_name()?;
+    let listener = crate::native_ipc_pipe::NativePipeListener::bind(&name)
+        .map_err(|_| "HELIUM_PIPE_UNAVAILABLE")?;
+    let paired = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let flag = paired.clone();
+    let task = tokio::spawn(async move {
+        let _ = serve_pairing(listener.server, offer, flag.clone()).await;
+        flag.store(false, std::sync::atomic::Ordering::Release);
+    });
+    *slot = Some(ActiveLink { task, paired, closing: false });
+    Ok(code)
+}
+
+#[cfg(windows)]
+#[tauri::command]
+pub(crate) fn helium_pair_status(
+    webview: tauri::WebviewWindow, state: tauri::State<'_, HeliumLink>,
+) -> Result<&'static str, String> {
+    if webview.label() != "main" {
+        return Err("HELIUM_MAIN_WINDOW_REQUIRED".into());
+    }
+    let slot = state.active.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
+    Ok(match slot.as_ref() {
+        Some(link) if !link.closing && !link.task.is_finished() && link.paired.load(std::sync::atomic::Ordering::Acquire) => "PAIRED_METADATA_ONLY",
+        Some(link) if !link.task.is_finished() => "PAIRING_OR_CLOSING",
+        _ => "DISCONNECTED",
+    })
+}
+
+#[cfg(windows)]
+#[tauri::command]
+pub(crate) fn helium_pair_end(
+    webview: tauri::WebviewWindow, state: tauri::State<'_, HeliumLink>,
+) -> Result<(), String> {
+    if webview.label() != "main" {
+        return Err("HELIUM_MAIN_WINDOW_REQUIRED".into());
+    }
+    state.stop().map_err(str::to_owned)
+}
+
+// Browser-launched mode of the same executable. The adapter only relays
+// bounded bytes, never starts the desktop, interprets routes or invokes MCP.
+// Full duplex is required to propagate host shutdown even with idle stdin.
+#[cfg(windows)]
+pub(crate) fn run_native_relay(origin: &str) -> Result<(), &'static str> {
+    let id = origin.strip_prefix("chrome-extension://")
+        .map(|value| value.strip_suffix('/').unwrap_or(value))
+        .ok_or("HELIUM_PAIR_ORIGIN")?;
+    if !matches_extension_origin(id, origin) {
+        return Err("HELIUM_PAIR_ORIGIN");
+    }
+    let name = metadata_pipe_name()?;
+    let pipe = tauri::async_runtime::block_on(async {
+        tokio::net::windows::named_pipe::ClientOptions::new()
+            .open(&name).map_err(|_| "HELIUM_PAIR_NOT_STARTED")
+    })?;
+    let (mut reader, mut writer) = tokio::io::split(pipe);
+    let origin = serde_json::to_vec(origin).map_err(|_| "HELIUM_PAIR_ORIGIN")?;
+    tauri::async_runtime::block_on(write_pipe_payload(&mut writer, &origin))?;
+    std::thread::spawn(move || {
+        let mut input = std::io::stdin().lock();
+        while let Ok(Some(bytes)) = read_payload(&mut input) {
+            if tauri::async_runtime::block_on(write_pipe_payload(&mut writer, &bytes)).is_err() {
+                break;
+            }
+        }
+        // This mode has no desktop, persistent state or other work to cancel.
+        std::process::exit(0);
+    });
+    let mut output = std::io::stdout().lock();
+    loop {
+        let bytes = tauri::async_runtime::block_on(read_pipe_payload(&mut reader))?;
+        write_payload(&mut output, &bytes)?;
     }
 }
 
@@ -825,6 +1058,30 @@ mod tests {
         let mac = frame_mac(&key, b"client-to-host", 1, &payload).finalize().into_bytes().into();
         let frame = serde_json::to_vec(&SignedMetadata { seq: 1, payload, mac }).unwrap();
         assert_eq!(paired.receive(&frame), Err("HELIUM_INVALID_REQUEST"));
+        assert!(paired.routes.entries.is_empty());
+    }
+
+
+    #[test]
+    fn paired_exchange_acknowledges_exact_unbound_routes() {
+        let (mut paired, key) = pairing_fixture();
+        let route = route();
+        let bytes = paired.exchange(&signed_request(&key, 1,
+            &Request::Attach { route: route.clone() })).unwrap();
+        let frame: SignedMetadata = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(frame.seq, 1);
+        frame_mac(&key, b"host-to-client", 1, &frame.payload).verify_slice(&frame.mac).unwrap();
+        let status: Reply = serde_json::from_str(&frame.payload).unwrap();
+        let Reply::Status { value } = status;
+        assert_eq!(value.route, route);
+        assert_eq!(value.status, ConnectionStatus::Disconnected);
+        assert_eq!(value.binding_revision, None);
+        let bytes = paired.exchange(&signed_request(&key, 2,
+            &Request::Detach { route: route.clone() })).unwrap();
+        let frame: SignedMetadata = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(frame.seq, 2);
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&frame.payload).unwrap(),
+            serde_json::json!({"type":"detached","route":route}));
         assert!(paired.routes.entries.is_empty());
     }
 

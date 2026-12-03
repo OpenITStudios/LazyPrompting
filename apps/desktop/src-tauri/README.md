@@ -1,5 +1,7 @@
 # Native Desktop Shell — Current Source
 
+**Active Helium-only migration:** Lightpanda is retired; embedded WebView2 workspace controls remain legacy source pending replacement. The Windows Tauri shell remains. The existing executable has a narrow metadata-only browser relay mode and one explicit main-window pairing task (`helium_pair_begin/status/end`), separate from the privileged MCP/Node gateway. No host registry registration, Companion activation, workspace binding or AutoPrompt execution is provided. See [current state](../../../docs/operations/current-state.md). The following legacy fixture notes are historical, not current commands.
+
 The Windows desktop is a Tauri/Rust host with a Svelte UI, scoped
 WebView2 browser workspaces, the installed four-tool stdio MCP facade,
 the packaged Node gateway, native STOP and operator-confirmed actions.
@@ -7,7 +9,7 @@ See [the main README](../../../README.md),
 [the current state](../../../docs/operations/current-state.md)
 and [desktop acceptance gates](../../../docs/validation/localtest-readiness.md).
 
-## Offline Browser AI fixture (source candidate, not installed acceptance)
+## Historical offline Browser AI fixture (retired)
 
 The native `lightpanda_preview` command opens, reads or closes only the
 fixed local Lightpanda preview at `127.0.0.1:1425/browser-preview.html`.

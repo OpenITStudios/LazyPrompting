@@ -1,0 +1,128 @@
+// Metadata-only peer for the single Companion connection owner.
+// No chrome API, storage, DOM access or background activation in this module.
+// The service worker must supply a browser-derived route and an explicitly
+// opened native port; the production manifest does not load this file yet.
+const encoder=new TextEncoder();
+const PAIR="lazyprompting-helium-pair-v1";
+const FRAME="lazyprompting-helium-frame-v1";
+const MAX_FRAME=4096,MAX_PAYLOAD=2048,DEADLINE=5000;
+const exact=(value,keys)=>value&&typeof value==="object"&&!Array.isArray(value)&&
+ Object.keys(value).sort().join(",")===keys;
+const bytes32=value=>Array.isArray(value)&&value.length===32&&
+ value.every(n=>Number.isInteger(n)&&n>=0&&n<=255);
+const concat=(...parts)=>{
+ const out=new Uint8Array(parts.reduce((sum,part)=>sum+part.length,0));
+ let at=0;for(const part of parts){out.set(part,at);at+=part.length;}
+ return out;
+};
+const pairInput=(direction,id,client,host)=>concat(
+ encoder.encode(PAIR+"\0"+direction+"\0"+id),client,host);
+const frameInput=(direction,seq,payload)=>{
+ const number=new Uint8Array(8);
+ new DataView(number.buffer).setBigUint64(0,BigInt(seq),false);
+ return concat(encoder.encode(FRAME+"\0"+direction+"\0"),number,encoder.encode(payload));
+};
+const routeValid=r=>exact(r,"attachId,documentId,tabId")&&
+ Number.isInteger(r.tabId)&&r.tabId>=0&&r.tabId<=2147483647&&
+ typeof r.documentId==="string"&&/^[A-Za-z0-9-]{1,128}$/.test(r.documentId)&&
+ Number.isSafeInteger(r.attachId)&&r.attachId>0;
+const sameRoute=(a,b)=>routeValid(a)&&a.tabId===b.tabId&&
+ a.documentId===b.documentId&&a.attachId===b.attachId;
+const size=value=>encoder.encode(JSON.stringify(value)).length;
+
+export async function openMetadataPeer({port,extensionId,code,cryptoImpl=globalThis.crypto}) {
+ if(!port||!/^[a-p]{32}$/.test(extensionId??"")||
+    !/^[0-9a-f]{64}$/.test(code??"")||!cryptoImpl?.subtle){
+  try{port?.disconnect()}catch{}
+  throw Error("HELIUM_PAIR_INPUT");
+ }
+ let closed=false,pending=null,key=null,incoming=0,outgoing=0,busy=false;
+ const close=()=>{
+  if(closed)return;
+  closed=true;key=null;
+  if(pending){const p=pending;pending=null;clearTimeout(p.timer);p.reject(Error("HELIUM_LINK_CLOSED"));}
+  port.onMessage.removeListener(onMessage);
+  port.onDisconnect.removeListener(onDisconnect);
+  try{port.disconnect()}catch{}
+ };
+ const onMessage=message=>{
+  if(closed||!pending){close();return;}
+  const p=pending;pending=null;clearTimeout(p.timer);
+  try{
+   if(size(message)>MAX_FRAME)throw Error("HELIUM_FRAME_SIZE");
+   p.resolve(message);
+  }catch(error){p.reject(error);close();}
+ };
+ const onDisconnect=()=>close();
+ port.onMessage.addListener(onMessage);
+ port.onDisconnect.addListener(onDisconnect);
+ function exchange(value){
+  if(closed||pending||size(value)>MAX_FRAME)throw Error("HELIUM_LINK_UNAVAILABLE");
+  return new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>close(),DEADLINE);
+   pending={resolve,reject,timer};
+   try{port.postMessage(value)}catch{close();}
+  });
+ }
+ const importKey=raw=>cryptoImpl.subtle.importKey("raw",raw,
+  {name:"HMAC",hash:"SHA-256"},false,["sign","verify"]);
+ const sign=(secret,data)=>cryptoImpl.subtle.sign("HMAC",secret,data);
+ const verify=(secret,mac,data)=>cryptoImpl.subtle.verify("HMAC",secret,new Uint8Array(mac),data);
+ async function readSigned(frame){
+  if(closed||!key||!exact(frame,"mac,payload,seq")||!bytes32(frame.mac)||
+     !Number.isSafeInteger(frame.seq)||frame.seq!==incoming+1||
+     typeof frame.payload!=="string"||!frame.payload||
+     encoder.encode(frame.payload).length>MAX_PAYLOAD||
+     !await verify(key,frame.mac,frameInput("host-to-client",frame.seq,frame.payload)))
+   throw Error("HELIUM_SIGNED_PROOF");
+  if(closed)throw Error("HELIUM_LINK_CLOSED");
+  incoming=frame.seq;
+  return JSON.parse(frame.payload);
+ }
+ try{
+  const raw=Uint8Array.from(code.match(/../g),v=>Number.parseInt(v,16));
+  code=null;
+  let secret;
+  try{secret=await importKey(raw)}finally{raw.fill(0)}
+  const client=cryptoImpl.getRandomValues(new Uint8Array(32));
+  const challenge=await exchange({extensionId,clientNonce:Array.from(client)});
+  if(!exact(challenge,"hostNonce,hostProof")||!bytes32(challenge.hostNonce)||!bytes32(challenge.hostProof))
+   throw Error("HELIUM_PAIR_CHALLENGE");
+  const host=new Uint8Array(challenge.hostNonce);
+  if(!await verify(secret,challenge.hostProof,pairInput("host-proof",extensionId,client,host)))
+   throw Error("HELIUM_PAIR_HOST_PROOF");
+  const proof=await sign(secret,pairInput("client-proof",extensionId,client,host));
+  const derived=new Uint8Array(await sign(secret,pairInput("session-key",extensionId,client,host)));
+  secret=null;
+  try{key=await importKey(derived)}finally{derived.fill(0)}
+  const paired=await readSigned(await exchange(Array.from(new Uint8Array(proof))));
+  if(!exact(paired,"type")||paired.type!=="paired")throw Error("HELIUM_PAIR_RECEIPT");
+ }catch(error){close();throw error;}
+
+ async function routeExchange(type,route){
+  if(closed||busy||!routeValid(route))throw Error("HELIUM_ROUTE_UNAVAILABLE");
+  busy=true;
+  const target={tabId:route.tabId,documentId:route.documentId,attachId:route.attachId};
+  try{
+   const seq=outgoing+1,payload=JSON.stringify({type,route:target});
+   if(!Number.isSafeInteger(seq)||encoder.encode(payload).length>MAX_PAYLOAD)
+    throw Error("HELIUM_SIGNED_SEQUENCE");
+   const mac=Array.from(new Uint8Array(await sign(key,frameInput("client-to-host",seq,payload))));
+   if(closed)throw Error("HELIUM_LINK_CLOSED");
+   outgoing=seq;
+   const reply=await readSigned(await exchange({seq,payload,mac}));
+   if(type==="attach"){
+    if(!exact(reply,"type,value")||reply.type!=="status"||
+       !exact(reply.value,"bindingRevision,route,status")||!sameRoute(reply.value.route,target)||
+       reply.value.status!=="disconnected"||reply.value.bindingRevision!==null)
+     throw Error("HELIUM_ROUTE_RECEIPT");
+   }else if(!exact(reply,"route,type")||reply.type!=="detached"||!sameRoute(reply.route,target)){
+    throw Error("HELIUM_ROUTE_RECEIPT");
+   }
+   return reply;
+  }catch(error){close();throw error;}
+  finally{busy=false;}
+ }
+ return Object.freeze({attach:route=>routeExchange("attach",route),
+  detach:route=>routeExchange("detach",route),close,isOpen:()=>!closed});
+}

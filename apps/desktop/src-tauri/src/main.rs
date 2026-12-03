@@ -74,8 +74,8 @@ mod mcp_stdio_host;
 mod mcp_workspace_leases;
 #[cfg(windows)]
 mod workspace_goal_native;
-// Offline Native Messaging protocol foundation; no production endpoint.
-#[cfg(test)]
+// Narrow local metadata link; no browser registration or execution grant.
+#[cfg(any(windows, test))]
 mod helium_native_message;
 mod native_ipc_auth;
 mod native_ipc_frame;
@@ -256,6 +256,13 @@ async fn agent_gateway_source_binding(
 
 fn main() {
     #[cfg(windows)]
+    if let Some(origin) = std::env::args().nth(1).filter(|arg| arg.starts_with("chrome-extension:")) {
+        if helium_native_message::run_native_relay(&origin).is_err() {
+            std::process::exit(1);
+        }
+        return;
+    }
+    #[cfg(windows)]
     if std::env::args().nth(1).as_deref() == Some("mcp") {
         if let Err(error) = mcp_stdio_host::run() {
             eprintln!("LazyPrompting MCP: {error}");
@@ -282,6 +289,7 @@ fn main() {
         .manage(browser_memory::BrowserMemorySampler::default());
     #[cfg(windows)]
     let builder = builder
+        .manage(helium_native_message::HeliumLink::default())
         .manage(codex_controls::CodexControls::default())
         .manage(agent_worker_job::NativeWorkerJobs::default())
         .manage(chat_fixture_native::FixtureChatState::default())
@@ -310,6 +318,12 @@ fn main() {
             agent_gateway_source_binding,
             #[cfg(windows)]
             goal_runs::list_goal_run_statuses,
+            #[cfg(windows)]
+            helium_native_message::helium_pair_begin,
+            #[cfg(windows)]
+            helium_native_message::helium_pair_status,
+            #[cfg(windows)]
+            helium_native_message::helium_pair_end,
             #[cfg(windows)]
             codex_controls::managed_codex,
             #[cfg(windows)]
@@ -397,6 +411,8 @@ fn main() {
         .expect("LazyPrompting desktop startup failed")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
+                #[cfg(windows)]
+                let _ = app.state::<helium_native_message::HeliumLink>().stop();
                 #[cfg(windows)]
                 app.state::<agent_worker_job::NativeWorkerJobs>().stop_all();
                 let _ = app.state::<gateway_session::GatewaySession>().stop();
