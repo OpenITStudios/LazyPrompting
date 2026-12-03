@@ -23,14 +23,22 @@ export function heliumManifest(input){
     assets.some(path=>!validAsset(path))||new Set(assets).size!==assets.length||
     input.externally_connectable||input.optional_permissions?.length||input.optional_host_permissions?.length)
   throw Error("HELIUM_CANONICAL_MANIFEST_REQUIRED");
- return input;
+ // One Helium output; legacy bundled WebView2 source manifest stays unchanged.
+ return {...input,incognito:"not_allowed",
+  optional_permissions:["nativeMessaging"],
+  background:{service_worker:"companion/native-worker.mjs",type:"module"},
+  action:{default_popup:"companion/pairing.html"},
+  content_scripts:[{...entry,js:[...entry.js,"companion/native-session.js"]}]
+ };
 }
 export async function packageHelium(){
  const manifest=heliumManifest(JSON.parse(await readFile(join(canonical,"manifest.json"),"utf8")));
  await mkdir(dirname(output),{recursive:true});
  await mkdir(output); // no silent replacement of an existing package
  await mkdir(join(output,"companion"));
- const files=[...manifest.content_scripts[0].js,...manifest.content_scripts[0].css];
+ const files=[...manifest.content_scripts[0].js,...manifest.content_scripts[0].css,
+  manifest.background.service_worker,manifest.action.default_popup,
+  "companion/native-peer.mjs","companion/pairing.mjs"];
  for(const path of files)await copyFile(join(canonical,path),join(output,path));
  await writeFile(join(output,"manifest.json"),JSON.stringify(manifest,null,2)+"\n");
  return output;

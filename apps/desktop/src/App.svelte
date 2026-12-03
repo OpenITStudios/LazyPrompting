@@ -26,6 +26,32 @@
  };
  let workspaceState=$state(createWorkspaceState());
  let connectionsOpen=$state(false);
+ let heliumExtensionId=$state("");
+ let heliumCode=$state("");
+ let heliumStatus=$state("Not checked");
+ let heliumBusy=$state(false);
+ let heliumExpiry:ReturnType<typeof setTimeout>|undefined;
+ function clearHeliumCode(){heliumCode="";clearTimeout(heliumExpiry);heliumExpiry=undefined;}
+ async function heliumPair(action:"begin"|"status"|"end"){
+  if(!nativeDesktop||heliumBusy)return;
+  heliumBusy=true;
+  try{
+   if(action==="begin"){
+    clearHeliumCode();
+    const code=await invoke<string>("helium_pair_begin",{extensionId:heliumExtensionId.trim()});
+    if(connectionsOpen){heliumCode=code;heliumExpiry=setTimeout(clearHeliumCode,120000);}
+    heliumStatus="Pairing code issued";
+   }else if(action==="end"){
+    await invoke("helium_pair_end");clearHeliumCode();heliumStatus="Disconnect requested";
+   }else{
+    const value=await invoke<string>("helium_pair_status");
+    heliumStatus=value==="PAIRED_METADATA_ONLY"?"Paired (metadata only)":
+     value==="PAIRING_OR_CLOSING"?"Pairing or closing":"Disconnected";
+    if(value!=="PAIRING_OR_CLOSING")clearHeliumCode();
+   }
+  }catch{clearHeliumCode();heliumStatus="Unavailable — check native host and extension ID";}
+  finally{heliumBusy=false;}
+ }
  type BrowserPanel="menu"|"activity"|"library"|"downloads"|"permissions";
  // One optional browser/AI surface per workspace, closed by default.
  let browserPanel=$state<Record<string,BrowserPanel|null>>({});
@@ -1699,7 +1725,7 @@
    viewerObserver=new ResizeObserver(queueViewerResize);
    viewerObserver.observe(viewerElement);
  }
- return ()=>{active=false;scheduleChatWatch=undefined;
+ return ()=>{active=false;clearHeliumCode();scheduleChatWatch=undefined;
   if(chatWatchTimer!==null)window.clearTimeout(chatWatchTimer);
   if(viewerResizeFrame!==null)window.cancelAnimationFrame(viewerResizeFrame);
   document.removeEventListener("visibilitychange",resumeChatWatch);stopAddressListener?.();stopOpenedListener?.();stopManualDraftListener?.();stopPopupListener?.();stopFindErrorListener?.();stopLoadListener?.();stopNetworkListener?.();viewerObserver?.disconnect();void viewerQueue?.close();};
@@ -1729,9 +1755,9 @@
     workspaceId,tabId,address:browserAddresses[workspaceId]}))return;
   void browserAction("navigate",failure.url);
  }
- function closeConnections(){connectionsOpen=false;connectionButton?.focus();}
- function toggleConnections(){connectionsOpen=!connectionsOpen;}
- function onDocumentPointer(event:PointerEvent){if(connectionsOpen && !connectionButton?.contains(event.target as Node) && !connectionPanel?.contains(event.target as Node))connectionsOpen=false;}
+ function closeConnections(){connectionsOpen=false;clearHeliumCode();connectionButton?.focus();}
+ function toggleConnections(){if(connectionsOpen){closeConnections();return;}connectionsOpen=true;void heliumPair("status");}
+ function onDocumentPointer(event:PointerEvent){if(connectionsOpen && !connectionButton?.contains(event.target as Node) && !connectionPanel?.contains(event.target as Node)){connectionsOpen=false;clearHeliumCode();}}
  function onDocumentKey(event:KeyboardEvent){
   if(connectionsOpen && event.key==="Escape"){event.preventDefault();closeConnections();return;}
   if(event.key==="Escape"&&browserPanel[current.id]){
@@ -1785,6 +1811,17 @@
         <span class:unavailable={item.status==="Unavailable"} class="lp-connection-state"><span class="lp-state-dot" aria-hidden="true"></span>{item.status}</span>
        </div>
       {/each}
+     </div>
+     <div class="lp-connection-list" aria-label="Helium metadata connection">
+      <p>Helium — {heliumStatus}</p>
+      <label>Companion extension ID
+       <input bind:value={heliumExtensionId} maxlength="32" autocomplete="off" spellcheck={false} disabled={heliumBusy}/>
+      </label>
+      <button type="button" class="lp-focus-button" disabled={!nativeDesktop||heliumBusy||!(/^[a-p]{32}$/).test(heliumExtensionId.trim())} onclick={()=>heliumPair("begin")}>Generate pairing code</button>
+      {#if heliumCode}<p>Copy this one-use code into the Companion popup (expires in 120 seconds).</p><input aria-label="Pairing code" readonly value={heliumCode} autocomplete="off" spellcheck={false}/>{/if}
+      <button type="button" class="lp-focus-button" disabled={!nativeDesktop||heliumBusy} onclick={()=>heliumPair("status")}>Refresh</button>
+      <button type="button" class="lp-focus-button" disabled={!nativeDesktop||heliumBusy} onclick={()=>heliumPair("end")}>Disconnect</button>
+      <p>Metadata only. Workspace binding and automated prompting are unavailable.</p>
      </div>
     </div>
    {/if}

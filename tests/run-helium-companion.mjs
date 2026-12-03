@@ -6,7 +6,10 @@ const read=async path=>readFile(new URL("../"+path,import.meta.url),"utf8");
 const canonical="apps/desktop/browser-extension/chatgpt-composer/";
 const source=JSON.parse(await read(canonical+"manifest.json"));
 const helium=heliumManifest(source);
-assert.deepEqual(helium,source);
+assert.deepEqual(source.permissions,[]);
+assert.equal(source.background,undefined);
+assert.equal(source.action,undefined);
+assert.equal(source.optional_permissions,undefined);
 for(const mutate of [
  m=>m.name="Other extension",
  m=>m.content_scripts[0].matches.push("http://127.0.0.1/*"),
@@ -21,9 +24,11 @@ for(const mutate of [
 assert.equal(helium.name,"LazyPrompting Companion");
 assert.deepEqual(helium.permissions,[]);
 assert.deepEqual(helium.host_permissions,["https://chatgpt.com/*"]);
-assert.equal(helium.action,undefined);
+assert.deepEqual(helium.action,{default_popup:"companion/pairing.html"});
 assert.equal(helium.options_page,undefined);
-assert.equal(helium.background,undefined);
+assert.deepEqual(helium.background,{service_worker:"companion/native-worker.mjs",type:"module"});
+assert.deepEqual(helium.optional_permissions,["nativeMessaging"]);
+assert.equal(helium.incognito,"not_allowed");
 assert.deepEqual(helium.content_scripts[0].js,[
  "companion/core.js",
  "companion/history-visibility.js",
@@ -31,7 +36,8 @@ assert.deepEqual(helium.content_scripts[0].js,[
  "companion/usage-meter-signal.js",
  "companion/new-chat.js",
  "companion/status-resolver.js",
- "companion/toolbar.js"
+ "companion/toolbar.js",
+ "companion/native-session.js"
 ]);
 assert.deepEqual(helium.content_scripts[0].css,["companion/toolbar.css"]);
 for(const asset of [...helium.content_scripts[0].js,...helium.content_scripts[0].css]){
@@ -39,7 +45,7 @@ for(const asset of [...helium.content_scripts[0].js,...helium.content_scripts[0]
  assert.ok(body.length>50,"missing shared file "+asset);
 }
 const packageSource=await read("scripts/package-helium-companion.mjs");
-assert.ok(packageSource.includes("return input;"));
+assert.ok(packageSource.includes("optional_permissions"));
 assert.ok(packageSource.includes("manifest.content_scripts[0].js"));
 assert.ok(!packageSource.includes("compact-controller.js"));
 assert.ok(!packageSource.includes("standalone-meter.js"));
@@ -138,3 +144,16 @@ await assert.rejects(openMetadataPeer({port:fakePort({tamperChallenge:true}),ext
 const bad=await openMetadataPeer({port:fakePort({tamperReceipt:true}),extensionId:id,code,cryptoImpl:webcrypto});
 await assert.rejects(bad.attach(route),/HELIUM_SIGNED_PROOF/);
 assert.equal(bad.isOpen(),false);
+
+const worker=await read(canonical+"companion/native-worker.mjs");
+const session=await read(canonical+"companion/native-session.js");
+assert.equal((worker.match(/runtime\.connectNative\(/g)??[]).length,1);
+assert.ok(worker.includes('senderRoute(sender)'));
+assert.ok(worker.includes('s.documentLifecycle==="active"'));
+assert.ok(worker.includes('s.tab?.incognito===false'));
+assert.ok(worker.includes('chrome.tabs.onRemoved.addListener'));
+assert.ok(worker.includes('chrome.tabs.onUpdated.addListener'));
+assert.ok(!session.includes("connectNative"));
+assert.ok(!session.includes("MutationObserver"));
+assert.ok(!session.includes("code:"));
+assert.ok(!worker.includes("chrome.storage"));
