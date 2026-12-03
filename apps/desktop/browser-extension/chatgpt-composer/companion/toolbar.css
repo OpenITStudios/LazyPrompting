@@ -31,7 +31,8 @@ main .lp-verified-history > :nth-last-child(n+7 of :is(article,section)[data-tur
 #lp-companion .lp-context-dot{width:6px;height:6px;border-radius:50%;
   background:var(--lp-accent);flex:0 0 auto}
 #lp-companion .lp-context-dot[data-level="advisory"]{background:var(--lp-warn)}
-#lp-companion .lp-context-dot[data-level="switch"]{background:var(--lp-danger)}
+#lp-companion .lp-context-dot[data-level="switch"],
+#lp-companion .lp-context-dot[data-level="limit"]{background:var(--lp-danger)}
 #lp-companion .lp-status{display:inline-flex;align-items:center;gap:4px;
   flex:0 1 auto;min-width:0;margin:0 5px;padding:4px 8px;
   border-radius:7px;font-size:11px;font-weight:650;
@@ -49,6 +50,7 @@ main .lp-verified-history > :nth-last-child(n+7 of :is(article,section)[data-tur
 #lp-companion .lp-retry:hover{text-decoration:underline}
 #lp-companion .lp-retry:disabled{opacity:.55;cursor:default}
 #lp-companion .lp-retry[hidden]{display:none!important}
+#lp-companion .lp-status[data-level="limit"],
 #lp-companion .lp-status[data-level="switch"]{
   color:var(--lp-danger);background:color-mix(in srgb,var(--lp-danger) 12%,transparent)}
 #lp-companion .lp-status[hidden]{display:none!important}
@@ -76,6 +78,15 @@ main .lp-verified-history > :nth-last-child(n+7 of :is(article,section)[data-tur
   #lp-companion .lp-status[data-level="error"]:before{display:none}
 }
 @media(prefers-reduced-motion:reduce){#lp-companion *{scroll-behavior:auto!important}}
+/* Hide the independently installed Usage Meter's duplicate strip only
+ * while its current scalar estimate is readable. The original still owns
+ * its network/data processing, which this extension never intercepts. */
+html.lp-companion-has-meter #chatgpt-usage-overlay{
+  position:fixed!important;top:0!important;left:-10000px!important;
+  width:760px!important;max-width:760px!important;visibility:hidden!important;
+  pointer-events:none!important}
+
+
 /* Optional site chrome: narrow structural hooks only. Unknown markup stays visible.
  * Thinking label structure: Capsula DOM reference (2025-11).
  * Disclaimer and action row hooks: AI-UX-Customizer DOM reference.

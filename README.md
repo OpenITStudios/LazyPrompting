@@ -20,16 +20,18 @@ Windows source preflight, not executed on this revision. See the
 ## One lightweight ChatGPT Companion (source-only)
 
 The active Helium target is one canonical MV3 **LazyPrompting Companion**
-package: a compact in-chat toolbar, six recent mounted turns, a local
-approximate mounted-text token estimate, a structural chat count, advisory
-status, manual Retry/New Chat and an observed response timer. No periodic
-polling, background worker, extra extension, private ChatGPT API, network
+package: a compact in-chat toolbar, six recent mounted turns, an optional
+Usage Meter scalar estimate, a structural chat count, advisory status,
+manual Retry/New Chat and an observed response timer. Companion itself has
+no periodic polling, background worker, private ChatGPT API, network
 interception, transcript storage or additional AI model. Old turns stay in
 the DOM; hiding them is not proof of memory savings.
 
-The Context estimate counts text-node lengths only, not the actual model
-context window. It excludes unloaded messages and hidden model/tool context;
-unknown structures return unknown. The 4M estimate warning is advisory only.
+The Context estimate retains the separate Usage Meter scalar signal, not the
+actual model context window. If the signal is unavailable the estimate stays
+unknown. The 4M estimate warning is advisory only. The meter is optional,
+not bundled, and never required for AutoPrompt. A replacement requires
+comparative evidence of improved accuracy and efficiency.
 Native Work retains its independent host-owned permission, outbox and STOP
 boundaries; AutoPrompt transport is not connected. Legacy desktop asset
 paths are retained. See the [Companion contract](apps/desktop/browser-extension/chatgpt-composer/README.md)

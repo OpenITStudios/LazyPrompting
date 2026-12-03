@@ -34,36 +34,31 @@
     el?.getAttribute?.("data-turn")||null;
   const OWNED="#lp-companion";
   const TURN='[data-testid^="conversation-turn-"]:not([data-testid="conversation-turn-error"]),[data-testid="conversation-turn"],section[data-turn],article[data-turn]';
-  const MESSAGE='[data-message-author-role="user"],[data-message-author-role="assistant"]';
+  const METER="#chatgpt-usage-overlay";
   const SIGNAL='[role="alert"],[role="alertdialog"],[data-sonner-toast],[data-testid="conversation-turn-error"],[data-testid="response-error"],button[data-testid="stop-button"],button[data-testid*="retry"],button[data-testid*="regenerate"],button[aria-label="Stop generating"],button[aria-label="Stop response"],button[aria-label="Retry"],button[aria-label="Regenerate"],button[aria-label="Regenerate response"],button[aria-label="Try again"],button[aria-label="Coba lagi"],button[aria-label="Buat ulang"],button[aria-label="Stop"]';
-  const STRUCTURE=1,CONTEXT=2,STATUS=4,UI=8,ALL=15;
+  const STRUCTURE=1,METER_CHANGE=2,STATUS=4,UI=8,ALL=15;
   function mutationKind(records){
     let flags=0;
     for(const record of records){
       const target=record.target?.nodeType===1?record.target:record.target?.parentElement;
       if(!target?.closest||target.closest(OWNED))continue;
+      if(target.closest(METER)){flags|=METER_CHANGE;continue;}
       if(target.closest(SIGNAL)){flags|=STATUS;continue;}
-      if(record.type==="characterData"){
-        if(target.closest(MESSAGE))flags|=CONTEXT;
-        continue;
-      }
+      if(record.type==="characterData")continue;
       if(record.type==="attributes"){
         if(record.attributeName==="data-turn"||record.attributeName==="data-testid"&&(target.matches(TURN)||record.oldValue?.startsWith("conversation-turn")))flags|=STRUCTURE;
-        else if(record.attributeName==="data-message-author-role")flags|=CONTEXT;
         else if(record.attributeName==="role"||record.attributeName==="data-sonner-toast")flags|=STATUS;
         else if(record.attributeName==="data-theme")flags|=UI;
         else if(target.matches("button")&&["data-testid","aria-label","disabled"].includes(record.attributeName))flags|=STATUS;
         continue;
       }
       const insideTurn=Boolean(target.closest(TURN));
-      const insideMessage=insideTurn&&Boolean(target.closest(MESSAGE));
-      if(insideMessage)flags|=CONTEXT;
       for(const nodes of [record.addedNodes,record.removedNodes]){
         for(const node of nodes??[]){
           if(node.nodeType!==1)continue;
           if(node.matches(OWNED)){if(nodes===record.removedNodes)flags|=UI;continue;}
           if(!insideTurn&&(node.matches(TURN)||node.querySelector(TURN)))flags|=STRUCTURE;
-          if(insideTurn&&!insideMessage&&(node.matches(MESSAGE)||node.querySelector(MESSAGE)))flags|=CONTEXT;
+          if(!insideTurn&&(node.matches(METER)||node.querySelector(METER)))flags|=METER_CHANGE;
           if(node.matches(SIGNAL)||node.querySelector(SIGNAL))flags|=STATUS;
           if(!insideTurn&&(node.matches('#prompt-textarea,form,[data-testid="composer-text-input"]')||node.querySelector('#prompt-textarea,form,[data-testid="composer-text-input"]')))flags|=UI;
         }
@@ -72,5 +67,5 @@
     }
     return flags;
   }
-  globalThis.__lpCompanionCore=Object.freeze({safeChatId,turns,turnMarker,mutationKind,MESSAGE,STRUCTURE,CONTEXT,STATUS,UI,ALL});
+  globalThis.__lpCompanionCore=Object.freeze({safeChatId,turns,turnMarker,mutationKind,STRUCTURE,METER_CHANGE,STATUS,UI,ALL});
 })();
