@@ -29,6 +29,8 @@ const senderRoute=s=>s?.id===runtime.id&&s.frameId===0&&s.origin==="https://chat
 function close(){
  const old=peer;peer=null;
  const pending=attempt;attempt=null;
+ // Pending demand belongs to the closed link, not a future connection.
+ connecting=null;selecting=null;trailingSelection=null;
  for(const entry of entries.values())entry.cancelled=true;
  entries.clear();nextAttach=0;
  old?.close();
@@ -203,15 +205,18 @@ function selectForDemand(){
  if(selecting){
   if(trailingSelection)return trailingSelection;
   const queued=selecting.catch(()=>{}).then(()=>{
-   if(trailingSelection===queued)trailingSelection=null;
+   if(trailingSelection!==queued)throw Error("HELIUM_LINK_CLOSED");
+   trailingSelection=null;
    return selectForDemand();
   });
   trailingSelection=queued;
   return queued;
  }
- const run=connectForDemand().then(()=>{
-  if(!peer?.isOpen())throw Error("HELIUM_LINK_CLOSED");
-  return selectWorkspace(peer);
+ const run=connectForDemand().then(async()=>{
+  if(selecting!==run||!peer?.isOpen())throw Error("HELIUM_LINK_CLOSED");
+  const result=await selectWorkspace(peer);
+  if(selecting!==run)throw Error("HELIUM_LINK_CLOSED");
+  return result;
  });
  selecting=run;
  void run.finally(()=>{if(selecting===run)selecting=null;}).catch(()=>{});

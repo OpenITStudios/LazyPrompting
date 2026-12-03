@@ -252,3 +252,47 @@ assert.ok(worker.includes('requestAttach(id,target.chatDigest)'));
 assert.ok(worker.includes('entry.digest!==target.chatDigest'));
 assert.ok(!worker.includes("chrome.tabs.create("));
 assert.ok(nativeSource.includes("SELECTION_TTL"));
+
+// Exercise the actual worker cancellation functions with isolated deferred
+// connection/selection operations. This is not a Chrome or native test.
+const {runInNewContext}=await import("node:vm");
+const workerCancellation=runInNewContext(`
+ let peer=null,attempt=null,connecting=null,selecting=null,trailingSelection=null,nextAttach=0;
+ const entries=new Map();
+ let starts=0,selected=0,finishConnection,finishSelection;
+ const connectForDemand=()=>{starts++;return new Promise(resolve=>{finishConnection=resolve;});};
+ const selectWorkspace=()=>{selected++;return new Promise(resolve=>{finishSelection=resolve;});};
+ ${worker.slice(worker.indexOf("function close(){"),worker.indexOf("function status(){"))}
+ ${worker.slice(worker.indexOf("function selectForDemand(){"),worker.indexOf("// No polling, automatic permission request"))}
+ ({select:selectForDemand,close,connect:()=>{peer={isOpen:()=>true,close(){}};finishConnection();},
+ finish:()=>finishSelection(),counts:()=>[starts,selected]})
+`);
+// Disconnect before authentication completes: the old demand cannot select a
+// new peer, and its queued follow-up cannot initiate another connection.
+const first=workerCancellation.select();
+const queued=workerCancellation.select();
+const cancelled=Promise.allSettled([first,queued]);
+workerCancellation.close();
+workerCancellation.connect();
+assert.deepEqual((await cancelled).map(x=>x.status),["rejected","rejected"]);
+assert.deepEqual(Array.from(workerCancellation.counts()),[1,0]);
+// A genuinely new demand can proceed; disconnect while selecting must also
+// cancel the queued follow-up, without suppressing later explicit demand.
+const fresh=workerCancellation.select();
+workerCancellation.connect();
+await Promise.resolve();
+await Promise.resolve();
+assert.deepEqual(Array.from(workerCancellation.counts()),[2,1]);
+const trailing=workerCancellation.select();
+const trailingCancelled=Promise.allSettled([fresh,trailing]);
+workerCancellation.close();
+workerCancellation.finish();
+assert.deepEqual((await trailingCancelled).map(x=>x.status),["rejected","rejected"]);
+assert.deepEqual(Array.from(workerCancellation.counts()),[2,1]);
+const finalDemand=workerCancellation.select();
+workerCancellation.connect();
+await Promise.resolve();
+await Promise.resolve();
+workerCancellation.finish();
+await finalDemand;
+assert.deepEqual(Array.from(workerCancellation.counts()),[3,2]);
