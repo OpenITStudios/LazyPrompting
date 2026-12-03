@@ -197,7 +197,7 @@
   }
   function refreshStatus(flags=C.ALL){
     if(!bar?.isConnected)return;
-    if((flags&C.METER_CHANGE)&&!meterPending)usage=U.observe(document);
+    if(flags&C.METER_CHANGE)usage=meterPending?null:U.observe(document);
     const tokens=usage?.tokens??null;
     if(!document.hidden&&(flags&(C.METER_CHANGE|C.STRUCTURE|C.UI))){
     const tokenText=U.format(tokens);
@@ -296,15 +296,15 @@
     if(chat!==current){schedule(C.ALL);return;}
     H.releaseDetached();
     let change=C.mutationKind(records);
-    if(change&C.METER_CHANGE)meterPending=false;
+    if(change&C.METER_VALUE_CHANGE)meterPending=false;
     if(latest&&!latest.isConnected){latest=null;count=null;change|=C.STRUCTURE|C.STATUS;}
     if(bar&&!bar.isConnected){cancelTimerTick();change|=C.UI;}
-    if(change)schedule(change);
+    if(change)schedule(change&C.ALL);
   });
   observer.observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeOldValue:true,attributeFilter:["title","data-testid","data-turn","role","data-sonner-toast","aria-label","disabled","data-theme"]});
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden)cancelTimerTick();
-    else schedule(C.STATUS|C.UI);
+    else schedule(C.STATUS|C.UI|C.METER_CHANGE);
   });
   globalThis.addEventListener("popstate",()=>schedule(C.ALL));
   globalThis.addEventListener("hashchange",()=>schedule(C.ALL));

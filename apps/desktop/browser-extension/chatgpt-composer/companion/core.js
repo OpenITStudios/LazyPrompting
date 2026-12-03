@@ -35,14 +35,34 @@
   const OWNED="#lp-companion";
   const TURN='[data-testid^="conversation-turn-"]:not([data-testid="conversation-turn-error"]),[data-testid="conversation-turn"],section[data-turn],article[data-turn]';
   const METER="#chatgpt-usage-overlay";
+  const METER_VALUE='.cgum-tokens,.cgum-summary .cgum-mini[title^="This chat:"],.cgum-hit';
   const SIGNAL='[role="alert"],[role="alertdialog"],[data-sonner-toast],[data-testid="conversation-turn-error"],[data-testid="response-error"],button[data-testid="stop-button"],button[data-testid*="retry"],button[data-testid*="regenerate"],button[aria-label="Stop generating"],button[aria-label="Stop response"],button[aria-label="Retry"],button[aria-label="Regenerate"],button[aria-label="Regenerate response"],button[aria-label="Try again"],button[aria-label="Coba lagi"],button[aria-label="Buat ulang"],button[aria-label="Stop"]';
-  const STRUCTURE=1,METER_CHANGE=2,STATUS=4,UI=8,ALL=15;
+  const STRUCTURE=1,METER_CHANGE=2,STATUS=4,UI=8,ALL=15,METER_VALUE_CHANGE=16;
   function mutationKind(records){
     let flags=0;
     for(const record of records){
       const target=record.target?.nodeType===1?record.target:record.target?.parentElement;
       if(!target?.closest||target.closest(OWNED))continue;
-      if(target.closest(METER)){flags|=METER_CHANGE;continue;}
+      if(target.closest(METER)){
+        // Removal invalidates the cache but does not establish a new chat value.
+        const scalar=target.closest(METER_VALUE);
+        if(record.type==="characterData"||record.type==="attributes"){
+          if(scalar||record.attributeName==="title"&&target.matches(".cgum-mini")){
+            flags|=METER_CHANGE;
+            if(scalar)flags|=METER_VALUE_CHANGE;
+          }
+        }else if(record.type==="childList"){
+          if(scalar)flags|=METER_CHANGE;
+          for(const node of record.addedNodes??[]){
+            if(scalar||node.nodeType===1&&(node.matches(METER_VALUE)||node.querySelector(METER_VALUE)))
+              flags|=METER_CHANGE|METER_VALUE_CHANGE;
+          }
+          for(const node of record.removedNodes??[]){
+            if(node.nodeType===1&&(node.matches(METER_VALUE)||node.querySelector(METER_VALUE)))flags|=METER_CHANGE;
+          }
+        }
+        continue;
+      }
       if(target.closest(SIGNAL)){flags|=STATUS;continue;}
       if(record.type==="characterData")continue;
       if(record.type==="attributes"){
@@ -58,14 +78,17 @@
           if(node.nodeType!==1)continue;
           if(node.matches(OWNED)){if(nodes===record.removedNodes)flags|=UI;continue;}
           if(!insideTurn&&(node.matches(TURN)||node.querySelector(TURN)))flags|=STRUCTURE;
-          if(!insideTurn&&(node.matches(METER)||node.querySelector(METER)))flags|=METER_CHANGE;
+          if(!insideTurn&&(node.matches(METER)||node.querySelector(METER))){
+            flags|=METER_CHANGE;
+            if(nodes===record.addedNodes)flags|=METER_VALUE_CHANGE;
+          }
           if(node.matches(SIGNAL)||node.querySelector(SIGNAL))flags|=STATUS;
           if(!insideTurn&&(node.matches('#prompt-textarea,form,[data-testid="composer-text-input"]')||node.querySelector('#prompt-textarea,form,[data-testid="composer-text-input"]')))flags|=UI;
         }
       }
-      if(flags===ALL)break;
+      if(flags===(ALL|METER_VALUE_CHANGE))break;
     }
     return flags;
   }
-  globalThis.__lpCompanionCore=Object.freeze({safeChatId,turns,turnMarker,mutationKind,STRUCTURE,METER_CHANGE,STATUS,UI,ALL});
+  globalThis.__lpCompanionCore=Object.freeze({safeChatId,turns,turnMarker,mutationKind,STRUCTURE,METER_CHANGE,METER_VALUE_CHANGE,STATUS,UI,ALL});
 })();

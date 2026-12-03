@@ -25,13 +25,12 @@
   function observe(doc){
     const overlay=doc?.querySelector?.("#chatgpt-usage-overlay");
     if(!overlay)return null;
-    const tokens=overlay.querySelector?.(".cgum-tokens")??
-      overlay.querySelector?.('.cgum-summary .cgum-mini[title^="This chat:"]');
-    const count=tokens?
-      parse(tokens.getAttribute?.("title"))??parse(tokens.querySelector?.(".cgum-val")?.textContent):
-      null;
+    const read=el=>el?parse(el.getAttribute?.("title"))??
+      parse(el.querySelector?.(".cgum-val")?.textContent):null;
+    const count=read(overlay.querySelector?.(".cgum-tokens"))??
+      read(overlay.querySelector?.('.cgum-summary .cgum-mini[title^="This chat:"]'));
     const hit=overlay.querySelector?.(".cgum-hit");
-    const limit=hit&&/limit hit/i.test(hit.textContent??"")?true:false;
+    const limit=Boolean(hit&&/^limit hit\b/i.test((hit.textContent??"").trim()));
     return {tokens:count,limit,source:"USAGE_METER_RENDERED_SCALAR"};
   }
   function format(n){
