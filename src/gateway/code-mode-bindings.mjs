@@ -26,29 +26,6 @@ const RECEIPT_OBSERVATIONS=new Set([
 ]);
 const TURN_ID=/^[A-Za-z0-9_:-]{1,128}$/;
 const WORKSPACE = /^workspace-(0[1-9]|10)$/;
-const SUPPORT_TAB = /^tab-0[1-3]$/;
-export function validateNativeCodeModeBrowser(value) {
- if (!exactKeys(value,["source","workspaceId","tabId","origin",
-      "chatContentRead","nextPromptAllowed"]) ||
-     value.source !== "NATIVE_SUPPORT_TAB_ORIGIN" ||
-     !WORKSPACE.test(value.workspaceId??"") ||
-     !SUPPORT_TAB.test(value.tabId??"") ||
-     value.chatContentRead !== false || value.nextPromptAllowed !== false ||
-     typeof value.origin !== "string" || value.origin.length>256) {
-   throw Error("CODE_MODE_WORKSPACE_BINDING_INVALID");
- }
- let url;
- try {url = new URL(value.origin);} catch {throw Error("CODE_MODE_WORKSPACE_BINDING_INVALID");}
- const host=url.hostname.replace(/\.$/,"");
- if (url.protocol !== "https:" || url.origin !== value.origin ||
-     url.username || url.password || host === "localhost" || host === "127.0.0.1" ||
-     host.endsWith(".localhost") || host === "chatgpt.com" ||
-     host.endsWith(".chatgpt.com") || host === "openai.com" ||
-     host.endsWith(".openai.com")) {
-   throw Error("CODE_MODE_WORKSPACE_BINDING_INVALID");
- }
- return JSON.parse(JSON.stringify(value));
-}
 export function validateNativeCodeModeAgent(value) {
  if (!exactKeys(value,["source","schemaVersion","runId","state",
      "executionReview","scopeAndBinaryCurrent","executionReady","qa",

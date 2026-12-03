@@ -58,12 +58,12 @@ try{
       (action==="catalog" &&
         Object.keys(req.params).sort().join(",")!=="action,nativeCatalog") ||
       (action==="execute" && (Object.keys(req.params).some(k=>
-         !["action","code","goal","browser","agent","receipt","repository","nativeCatalog",
+         !["action","code","goal","agent","receipt","repository","nativeCatalog",
            "effectToken","handoffWorkspaceId","handoffStatus","effectPolicy","workspaceGoal","heliumBinding"].includes(k)) ||
        (Object.hasOwn(req.params,"heliumBinding") &&
         (!req.params.heliumBinding || typeof req.params.heliumBinding!=="object" ||
          Array.isArray(req.params.heliumBinding) ||
-         ["goal","browser","agent","receipt","repository","handoffWorkspaceId","handoffStatus","effectPolicy"]
+         ["goal","agent","receipt","repository","handoffWorkspaceId","handoffStatus","effectPolicy"]
            .some(k=>Object.hasOwn(req.params,k)))) ||
        (Object.hasOwn(req.params,"effectPolicy") &&
         (!req.params.effectPolicy || typeof req.params.effectPolicy!=="object" ||
@@ -84,9 +84,6 @@ try{
        (Object.hasOwn(req.params,"goal") &&
         (!req.params.goal || typeof req.params.goal!=="object" ||
          Array.isArray(req.params.goal))) ||
-       (Object.hasOwn(req.params,"browser") &&
-        (!req.params.browser || typeof req.params.browser!=="object" ||
-         Array.isArray(req.params.browser))) ||
        (Object.hasOwn(req.params,"agent") &&
         (!req.params.agent || typeof req.params.agent!=="object" ||
          Array.isArray(req.params.agent))) ||
@@ -110,7 +107,7 @@ try{
     const nativeEffect=(capability,args)=>
       invokeNativeCodeEffect(native,token,capability,args);
     result=await router.executeNativeCode(req.params.code,req.params.goal??null,
-      req.params.browser??null,req.params.agent??null,req.params.receipt??null,
+      req.params.agent??null,req.params.receipt??null,
       req.params.repository??null,req.params.nativeCatalog??null,
       nativeEffect,req.params.handoffWorkspaceId??null,
       req.params.handoffStatus??null,req.params.effectPolicy??null,

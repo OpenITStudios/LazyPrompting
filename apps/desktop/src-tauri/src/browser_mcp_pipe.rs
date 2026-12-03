@@ -538,7 +538,7 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                     }
                                     let app_for_effect=host.clone();
                                     gateway.request_code_mode(&action,args["code"].as_str(),
-                                        goal,None,agent,receipt,repository,
+                                        goal,agent,receipt,repository,
                                         effect_policy,native_catalog,handoff_status,
                                         workspace_goal_status,helium_binding,workspace_for_host.as_deref(),
                                         move |capability,effect_args|{

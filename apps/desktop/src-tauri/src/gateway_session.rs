@@ -227,7 +227,6 @@ impl GatewaySession {
         action: &str,
         code: Option<&str>,
         goal: Option<Value>,
-        browser: Option<Value>,
         agent: Option<Value>,
         receipt: Option<Value>,
         repository: Option<Value>,
@@ -243,7 +242,6 @@ impl GatewaySession {
             || (action == "catalog"
                 && (code.is_some()
                     || goal.is_some()
-                    || browser.is_some()
                     || agent.is_some()
                     || receipt.is_some()
                     || repository.is_some()
@@ -276,9 +274,6 @@ impl GatewaySession {
         if let Some(status) = goal {
             params["goal"] = status;
         }
-        if let Some(origin) = browser {
-            params["browser"] = origin;
-        }
         if let Some(status) = agent {
             params["agent"] = status;
         }
@@ -306,7 +301,7 @@ impl GatewaySession {
         }
         if let Some(binding) = helium_binding {
             if handoff_workspace.is_some() || handoff_status.is_some()
-                || ["goal","browser","agent","receipt","repository","effectPolicy"].iter().any(|k| params.get(*k).is_some()) {
+                || ["goal","agent","receipt","repository","effectPolicy"].iter().any(|k| params.get(*k).is_some()) {
                 return Err("CODE_MODE_HELIUM_SCOPE_INVALID".into());
             }
             if binding["source"] != "NATIVE_HELIUM_BINDING_RECEIPT"

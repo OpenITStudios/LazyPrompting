@@ -58,7 +58,7 @@ transport capability. Node's standalone public Code Mode never accepts this
 `runId` field. No lease is created by Code Mode. See
 [Code Mode runtime](../docs/architecture/code-mode-runtime.md).
 
-**Retired supporting-tab origin:** The installed `code_mode.execute.workspaceId` scope now returns HELIUM_LEGACY_BROWSER_UNAVAILABLE. Use the existing `heliumWorkspaceId` preflight and `tools.helium.binding()` for a local metadata snapshot. The old `tools.workspace.location()` projection is retained only for offline compatibility fixtures, not available from the installed native host.
+**Retired supporting-tab origin:** The installed `code_mode.execute.workspaceId` scope now returns HELIUM_LEGACY_BROWSER_UNAVAILABLE. Use the existing `heliumWorkspaceId` preflight and `tools.helium.binding()` for a local metadata snapshot. The old `tools.workspace.location()` builtin and its supporting-tab snapshot validator have been removed from the interpreter and private RPC, including offline compatibility fixtures.
 
 **Additional read-only composition (source):** `tools.goal.report()`
 returns the existing sanitized V1 task/check status, not raw worker text.

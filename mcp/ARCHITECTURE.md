@@ -72,7 +72,7 @@ or arbitrary globals. Code Mode cannot navigate a workspace browser,
 read its page contents or cookies, reach ChatGPT, dispatch Codex/agent V2
 workers, mutate checkpoints, run arbitrary commands or send ChatGPT
 messages. The sole integrated effect is an operator-reviewed manual draft.
-The installed legacy `code_mode.execute.workspaceId` scope is retired and denied before gateway work. The former supporting-tab origin projection remains an offline compatibility fixture only; use `heliumWorkspaceId` and `tools.helium.binding()` for a native metadata receipt.
+The installed legacy `code_mode.execute.workspaceId` scope is retired and denied before gateway work. The former supporting-tab origin projection and private browser field are removed, including offline compatibility fixtures; use `heliumWorkspaceId` and `tools.helium.binding()` for a native metadata receipt.
 An optional native-only `code_mode.execute.runId` uses the same verified MCP
 peer and **pre-existing owner lease** as Codex V1. Native `goal_runs.rs`
 checks persisted approval and emits only a bounded, sanitized status snapshot;

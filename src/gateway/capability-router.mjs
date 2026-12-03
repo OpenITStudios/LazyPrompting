@@ -59,7 +59,7 @@ export class CapabilityRouter {
   try{return ok(projectCheckpointSummary(await this.store.recovery()));}
   catch{return fail("CODE_MODE_CHECKPOINT_INVALID");}
  }
- async executeNativeCode(code, goal=null, browser=null, agent=null, receipt=null, repository=null,
+ async executeNativeCode(code, goal=null, agent=null, receipt=null, repository=null,
   nativeCatalog=null, nativeEffect=null, handoffWorkspaceId=null,
   nativeHandoffStatus=null,nativeEffectPolicy=null,nativeWorkspaceGoal=null,nativeHeliumBinding=null){
   if(this.closed)return fail("GATEWAY_CLOSED");
@@ -68,7 +68,6 @@ export class CapabilityRouter {
    search:(query,limit)=>this.search(query,limit),
    describe:(capability)=>this.describe(capability),
    nativeGoal:goal,
-   nativeBrowser:browser,
    nativeAgent:agent,
    nativeReceipt:receipt,
    nativeRepository:repository,

@@ -7,7 +7,7 @@ import {prepareManualHandoff,projectManualHandoffReceipt,
  validateManualContinuationArguments} from "../src/gateway/native-effect-broker.mjs";
 import {CapabilityRouter,projectCheckpointSummary} from "../src/gateway/capability-router.mjs";
 import {codeModeCatalog,executeCodeMode,
-  validateNativeCodeModeGoal,validateNativeCodeModeBrowser,
+  validateNativeCodeModeGoal,
  validateNativeCodeModeAgent,validateNativeCodeModeEffectPolicy,
  validateNativeCodeModeReceipt,
  validateNativeCodeModeRepository,validateNativeCodeModeCatalog,
@@ -22,7 +22,7 @@ assert.deepEqual(catalog.capabilities.map(x=>x.name),
  ["supervisor.status","supervisor.evaluate"]);
 assert.equal(codeModeCatalog().maxToolCalls,8);
 assert.deepEqual(catalog.builtins.map(x=>x.name),
- ["capabilities.search","capabilities.describe","goal.status","workspace.location",
+ ["capabilities.search","capabilities.describe","goal.status",
   "goal.report","goal.receipt","agent.status","agent.effect_policy",
   "checkpoint.summary",
   "repo.status","capabilities.native","workspace_goal.status","helium.binding",
@@ -33,7 +33,7 @@ const heliumReceipt={source:"NATIVE_HELIUM_BINDING_RECEIPT",workspaceId:"workspa
  automationEnabled:false,nextPromptAllowed:false};
 const heliumCode="return await tools.helium.binding();";
 const executeHelium=(code,binding)=>gateway.executeNativeCode(code,
- null,null,null,null,null,null,null,null,null,null,null,binding);
+ null,null,null,null,null,null,null,null,null,null,binding);
 assert.equal((await executeHelium(heliumCode,null)).code,"CODE_MODE_CAPABILITY_DENIED");
 const helium=await executeHelium(heliumCode,heliumReceipt);
 assert.equal(helium.status,"OK");
@@ -174,62 +174,18 @@ assert.equal((await gateway.executeNativeCode(
  "return await tools.browser.open({url:'https://example.com'});",nativeGoal)).code,
  "CODE_MODE_CAPABILITY_DENIED");
 
-// A synthetic projection is NOT a live Windows lease/authentication receipt.
-const nativeBrowser = {
- source:"NATIVE_SUPPORT_TAB_ORIGIN",workspaceId:"workspace-01",
- tabId:"tab-02",origin:"https://example.org",
- chatContentRead:false,nextPromptAllowed:false
-};
-assert.equal(validateNativeCodeModeBrowser(nativeBrowser).origin,"https://example.org");
-const locationCode="const b=await tools.workspace.location(); return {origin:b.origin,tab:b.tabId,next:b.nextPromptAllowed};";
-assert.equal((await run(locationCode)).code,"CODE_MODE_CAPABILITY_DENIED");
-assert.equal((await gateway.executeNativeCode(locationCode)).code,"CODE_MODE_CAPABILITY_DENIED");
-const nativeLocation=await gateway.executeNativeCode(locationCode,null,nativeBrowser);
-assert.equal(nativeLocation.status,"OK",JSON.stringify(nativeLocation));
-assert.deepEqual(nativeLocation.structuredContent.value,{
- origin:"https://example.org",tab:"tab-02",next:false
-});
-assert.equal(nativeLocation.structuredContent.toolCalls,1);
-const both=await gateway.executeNativeCode(
- "const b=await tools.workspace.location(); const g=await tools.goal.status(); return {origin:b.origin,state:g.state,qa:g.qa};",
- nativeGoal,nativeBrowser
-);
-assert.equal(both.status,"OK",JSON.stringify(both));
-assert.deepEqual(both.structuredContent.value,{
- origin:"https://example.org",state:"RUNNING",qa:"NOT_VERIFIED"
-});
-assert.equal(both.structuredContent.toolCalls,2);
-assert.equal((await gateway.executeNativeCode(
- "return await tools.workspace.location({workspaceId:'workspace-02'});",
- null,nativeBrowser)).code,"CODE_MODE_ARGUMENTS_INVALID");
-assert.equal((await gateway.executeNativeCode(
+// Retired embedded browser tools cannot be re-enabled by a synthetic receipt.
+for(const code of [
+ "return await tools.workspace.location();",
  "return await tools.workspace.navigate({url:'https://example.org'});",
- null,nativeBrowser)).code,"CODE_MODE_CAPABILITY_DENIED");
+ "return await tools.browser.snapshot();"
+]){
+ assert.equal((await run(code)).code,"CODE_MODE_CAPABILITY_DENIED");
+ assert.equal((await gateway.executeNativeCode(code)).code,"CODE_MODE_CAPABILITY_DENIED");
+}
 assert.equal((await gateway.invoke("code_mode.execute",{
  code:"return await tools.workspace.location();",workspaceId:"workspace-01"
 })).code,"INVALID_ARGUMENTS");
-for (const invalid of [
- {...nativeBrowser,origin:"https://example.org/private?token=hidden"},
- {...nativeBrowser,origin:"http://example.org"},
- {...nativeBrowser,origin:"https://chatgpt.com"},
- {...nativeBrowser,origin:"https://auth.openai.com"},
- {...nativeBrowser,origin:"https://localhost"},
- {...nativeBrowser,tabId:"main"},
- {...nativeBrowser,workspaceId:"workspace-11"},
- {...nativeBrowser,source:"MODEL_TAB"},
- {...nativeBrowser,chatContentRead:true},
- {...nativeBrowser,nextPromptAllowed:true},
- {...nativeBrowser,pageContent:"PRIVATE_CHAT"}
-]) {
- assert.throws(()=>validateNativeCodeModeBrowser(invalid),
-  /CODE_MODE_WORKSPACE_BINDING_INVALID/);
- assert.equal((await gateway.executeNativeCode(locationCode,null,invalid)).code,
-  "CODE_MODE_WORKSPACE_BINDING_INVALID");
-}
-// Retired browser operations remain unavailable through Code Mode.
-const readBlocked=await gateway.executeNativeCode(
- "return await tools.browser.snapshot();",null,nativeBrowser);
-assert.equal(readBlocked.code,"CODE_MODE_CAPABILITY_DENIED");
 
 // Native V1 report derives only from the already sanitized, leased status.
 const reportCode="const r=await tools.goal.report(); return {taskCount:r.taskCount,qa:r.qa,recorded:r.tasks[0].recordedCheck,next:r.nextPromptAllowed};";
@@ -255,12 +211,12 @@ assert.equal((await run(receiptCode)).code,"CODE_MODE_CAPABILITY_DENIED");
 assert.equal((await gateway.executeNativeCode(receiptCode,nativeGoal)).code,
  "CODE_MODE_CAPABILITY_DENIED");
 const receipt=await gateway.executeNativeCode(
- receiptCode,nativeGoal,null,null,nativeReceipt);
+ receiptCode,nativeGoal,null,nativeReceipt);
 assert.equal(receipt.status,"OK",JSON.stringify(receipt));
 assert.deepEqual(receipt.structuredContent.value,
  {recorded:true,attested:false,qa:"NOT_EXECUTED",next:false});
 assert.equal((await gateway.executeNativeCode(
- "return await tools.goal.receipt({turnId:'other'});",nativeGoal,null,null,nativeReceipt)).code,
+ "return await tools.goal.receipt({turnId:'other'});",nativeGoal,null,nativeReceipt)).code,
  "CODE_MODE_ARGUMENTS_INVALID");
 for(const invalid of [
  {...nativeReceipt,runId:"foreign-run"},
@@ -272,13 +228,13 @@ for(const invalid of [
  {...nativeReceipt,turnObservationKind:"MODEL_FINISHED"}
 ]){
  assert.throws(()=>validateNativeCodeModeReceipt(invalid),/CODE_MODE_RECEIPT_BINDING_INVALID/);
- assert.equal((await gateway.executeNativeCode(receiptCode,nativeGoal,null,null,invalid)).code,
+ assert.equal((await gateway.executeNativeCode(receiptCode,nativeGoal,null,invalid)).code,
   "CODE_MODE_RECEIPT_BINDING_INVALID");
 }
 const secondRun="abcdefab-1234-5678-9abc-001122334455.0123456789abcdef0123456789abcdef";
 const foreignReceipt={...nativeReceipt,runId:secondRun};
 assert.equal((await gateway.executeNativeCode(
- receiptCode,nativeGoal,null,null,foreignReceipt)).code,
+ receiptCode,nativeGoal,null,foreignReceipt)).code,
  "CODE_MODE_RECEIPT_BINDING_INVALID");
 
 const nativeAgent={
@@ -290,13 +246,13 @@ const nativeAgent={
 assert.equal(validateNativeCodeModeAgent(nativeAgent).executionReady,false);
 const agentCode="const a=await tools.agent.status(); return {state:a.state,ready:a.executionReady,qa:a.qa,next:a.nextPromptAllowed};";
 assert.equal((await run(agentCode)).code,"CODE_MODE_CAPABILITY_DENIED");
-const agentStatus=await gateway.executeNativeCode(agentCode,null,null,nativeAgent);
+const agentStatus=await gateway.executeNativeCode(agentCode,null,nativeAgent);
 assert.equal(agentStatus.status,"OK",JSON.stringify(agentStatus));
 assert.deepEqual(agentStatus.structuredContent.value,{
  state:"APPROVED_SOURCE_ONLY",ready:false,qa:"NOT_EXECUTED",next:false
 });
 assert.equal((await gateway.executeNativeCode(
- "return await tools.agent.status({agentRunId:'other'});",null,null,nativeAgent)).code,
+ "return await tools.agent.status({agentRunId:'other'});",null,nativeAgent)).code,
  "CODE_MODE_ARGUMENTS_INVALID");
 for (const badAgent of [
  {...nativeAgent,executionReady:true},
@@ -308,11 +264,11 @@ for (const badAgent of [
  {...nativeAgent,workerPath:"C:\\private\\worker.exe"}
 ]){
  assert.throws(()=>validateNativeCodeModeAgent(badAgent),/CODE_MODE_AGENT_BINDING_INVALID/);
- assert.equal((await gateway.executeNativeCode(agentCode,null,null,badAgent)).code,
+ assert.equal((await gateway.executeNativeCode(agentCode,null,badAgent)).code,
   "CODE_MODE_AGENT_BINDING_INVALID");
 }
 assert.equal((await gateway.executeNativeCode(
- "return (await tools.agent.status()).state;",null,null,
+ "return (await tools.agent.status()).state;",null,
  {...nativeAgent,state:"STOPPED",executionReview:"STOPPED",
   scopeAndBinaryCurrent:false})).structuredContent.value,"STOPPED");
 
@@ -334,9 +290,9 @@ const nativeEffectPolicy={
 assert.equal(validateNativeCodeModeEffectPolicy(nativeEffectPolicy).reservation,"NOT_CREATED");
 const policyCode="const p=await tools.agent.effect_policy(); return {decision:p.policies[0].reason,reservation:p.reservation,ready:p.executionReady,next:p.nextPromptAllowed};";
 assert.equal((await run(policyCode)).code,"CODE_MODE_CAPABILITY_DENIED");
-assert.equal((await gateway.executeNativeCode(policyCode,null,null,nativeAgent)).code,
+assert.equal((await gateway.executeNativeCode(policyCode,null,nativeAgent)).code,
  "CODE_MODE_CAPABILITY_DENIED");
-const policy=await gateway.executeNativeCode(policyCode,null,null,nativeAgent,
+const policy=await gateway.executeNativeCode(policyCode,null,nativeAgent,
  null,null,null,null,null,null,nativeEffectPolicy);
 assert.equal(policy.status,"OK",JSON.stringify(policy));
 assert.deepEqual(policy.structuredContent.value,{
@@ -346,11 +302,11 @@ assert.deepEqual(policy.structuredContent.value,{
 assert.equal(policy.structuredContent.toolCalls,1);
 assert.equal((await gateway.executeNativeCode(
  "return await tools.agent.effect_policy({action:'start'});",
- null,null,nativeAgent,null,null,null,null,null,null,
+ null,nativeAgent,null,null,null,null,null,null,
  nativeEffectPolicy)).code,"CODE_MODE_ARGUMENTS_INVALID");
 assert.equal((await gateway.executeNativeCode(
  "return await tools.agent.start({runId:'another'});",
- null,null,nativeAgent,null,null,null,null,null,null,
+ null,nativeAgent,null,null,null,null,null,null,
  nativeEffectPolicy)).code,"CODE_MODE_CAPABILITY_DENIED");
 for(const invalid of [
  {...nativeEffectPolicy,source:"MODEL_DECISION"},
@@ -371,23 +327,23 @@ for(const invalid of [
 ]){
  assert.throws(()=>validateNativeCodeModeEffectPolicy(invalid),
    /CODE_MODE_AGENT_EFFECT_POLICY_INVALID/);
- assert.equal((await gateway.executeNativeCode(policyCode,null,null,nativeAgent,
+ assert.equal((await gateway.executeNativeCode(policyCode,null,nativeAgent,
    null,null,null,null,null,null,invalid)).code,
    "CODE_MODE_AGENT_EFFECT_POLICY_INVALID");
 }
 const changedRun="abcdefab-1234-5678-9abc-001122334455.0123456789abcdef0123456789abcdef";
-assert.equal((await gateway.executeNativeCode(policyCode,null,null,nativeAgent,
+assert.equal((await gateway.executeNativeCode(policyCode,null,nativeAgent,
  null,null,null,null,null,null,
  {...nativeEffectPolicy,runId:changedRun})).code,
  "CODE_MODE_AGENT_EFFECT_POLICY_INVALID");
-assert.equal((await gateway.executeNativeCode(policyCode,null,null,
+assert.equal((await gateway.executeNativeCode(policyCode,null,
  {...nativeAgent,executionReview:"NOT_REQUESTED"},null,null,null,
  null,null,null,nativeEffectPolicy)).code,
  "CODE_MODE_AGENT_EFFECT_POLICY_INVALID");
 const stopPolicy={...nativeEffectPolicy,state:"STOPPED",executionReview:"STOPPED",
  scopeAndBinaryCurrent:false,
  policies:nativeEffectPolicy.policies.map(p=>({...p,reason:"AGENT_STOPPED"}))};
-const stoppedPolicy=await gateway.executeNativeCode(policyCode,null,null,
+const stoppedPolicy=await gateway.executeNativeCode(policyCode,null,
  {...nativeAgent,state:"STOPPED",executionReview:"STOPPED",scopeAndBinaryCurrent:false},
  null,null,null,null,null,null,stopPolicy);
 assert.equal(stoppedPolicy.status,"OK",JSON.stringify(stoppedPolicy));
@@ -424,7 +380,7 @@ const mixed=await checkpointRouter.executeNativeCode([
  "return {checks:g.tasks.length,recorded:r.recordedCompleted,",
  " workerReady:a.executionReady,reconcile:c.requiresReconciliation,",
  " qa:g.qa,next:r.nextPromptAllowed};"
-].join("\n"),nativeGoal,null,nativeAgent,nativeReceipt);
+].join("\n"),nativeGoal,nativeAgent,nativeReceipt);
 assert.equal(mixed.status,"OK",JSON.stringify(mixed));
 assert.deepEqual(mixed.structuredContent.value,{
  checks:1,recorded:true,workerReady:false,reconcile:true,
@@ -464,13 +420,13 @@ assert.equal((await run(repoCode)).code,"CODE_MODE_CAPABILITY_DENIED");
 assert.equal((await gateway.executeNativeCode(repoCode,nativeGoal)).code,
  "CODE_MODE_CAPABILITY_DENIED");
 const repoResult=await gateway.executeNativeCode(
- repoCode,null,null,nativeAgent,null,nativeRepository);
+ repoCode,null,nativeAgent,null,nativeRepository);
 assert.equal(repoResult.status,"OK",JSON.stringify(repoResult));
 assert.deepEqual(repoResult.structuredContent.value,
  {changed:0,sha:true,qa:"NOT_EXECUTED"});
 assert.equal((await gateway.executeNativeCode(
  "return await tools.repo.status({repositoryPath:'C:/private'});",
- null,null,nativeAgent,null,nativeRepository)).code,"CODE_MODE_ARGUMENTS_INVALID");
+ null,nativeAgent,null,nativeRepository)).code,"CODE_MODE_ARGUMENTS_INVALID");
 for(const invalid of [
  {...nativeRepository,runId:"another-run"},
  {...nativeRepository,qa:"PASS"},
@@ -486,11 +442,11 @@ for(const invalid of [
  assert.throws(()=>validateNativeCodeModeRepository(invalid),
   /CODE_MODE_REPOSITORY_BINDING_INVALID/);
  assert.equal((await gateway.executeNativeCode(
-  repoCode,null,null,nativeAgent,null,invalid)).code,
+  repoCode,null,nativeAgent,null,invalid)).code,
   "CODE_MODE_REPOSITORY_BINDING_INVALID");
 }
 const wrongRunId="abcdefab-1234-5678-9abc-001122334455.0123456789abcdef0123456789abcdef";
-assert.equal((await gateway.executeNativeCode(repoCode,null,null,nativeAgent,null,
+assert.equal((await gateway.executeNativeCode(repoCode,null,nativeAgent,null,
  {...nativeRepository,runId:wrongRunId})).code,"CODE_MODE_REPOSITORY_BINDING_INVALID");
 
 // Metadata is sourced from the native Rust facade, never from arbitrary
@@ -516,21 +472,21 @@ const withHelium={...nativeCatalog,capabilities:[...nativeCatalog.capabilities,
 assert.equal(validateNativeCodeModeCatalog(withHelium).capabilities.length,5);
 assert.equal((await gateway.executeNativeCode(
  "return await tools.helium_connection.ensure();",
- null,null,null,null,null,withHelium)).code,"CODE_MODE_CAPABILITY_DENIED");
+ null,null,null,null,withHelium)).code,"CODE_MODE_CAPABILITY_DENIED");
 const nativeCode="const c=await tools.capabilities.native({query:'goal_run',limit:2}); return c.results;";
 assert.equal((await run(nativeCode)).code,"CODE_MODE_CAPABILITY_DENIED");
 const nativeSearch=await gateway.executeNativeCode(
- nativeCode,null,null,null,null,null,nativeCatalog);
+ nativeCode,null,null,null,null,nativeCatalog);
 assert.equal(nativeSearch.status,"OK",JSON.stringify(nativeSearch));
 assert.deepEqual(nativeSearch.structuredContent.value.map(x=>x.name),
  ["goal_run.start","goal_run.status"]);
 assert.equal(nativeSearch.structuredContent.value.every(x=>x.invocableFromCode===false),true);
 assert.equal((await gateway.executeNativeCode(
  "return await tools.goal_run.start({requestId:'model'});",
- null,null,null,null,null,nativeCatalog)).code,"CODE_MODE_CAPABILITY_DENIED");
+ null,null,null,null,nativeCatalog)).code,"CODE_MODE_CAPABILITY_DENIED");
 assert.equal((await gateway.executeNativeCode(
  "return await tools.capabilities.native({query:'',limit:99});",
- null,null,null,null,null,nativeCatalog)).code,"CODE_MODE_ARGUMENTS_INVALID");
+ null,null,null,null,nativeCatalog)).code,"CODE_MODE_ARGUMENTS_INVALID");
 for(const forged of [
  {...nativeCatalog,source:"MODEL_CLAIMS_MCP"},
  {...nativeCatalog,capabilities:[...nativeCatalog.capabilities,nativeCatalog.capabilities[0]]},
@@ -550,7 +506,7 @@ for(const forged of [
  assert.throws(()=>validateNativeCodeModeCatalog(forged),
   /CODE_MODE_NATIVE_CATALOG_INVALID/);
  assert.equal((await gateway.executeNativeCode(
-  nativeCode,null,null,null,null,null,forged)).code,
+  nativeCode,null,null,null,null,forged)).code,
   "CODE_MODE_NATIVE_CATALOG_INVALID");
 }
 
@@ -570,10 +526,10 @@ assert.equal(validateNativeCodeModeHandoff(emptyHandoff).state,"EMPTY_UNVERIFIED
 const reconcileCode="const h=await tools.handoff.reconcile(); return {state:h.state,fingerprint:h.draftFingerprint,durable:h.durability,next:h.nextPromptAllowed};";
 assert.equal((await run(reconcileCode)).code,"CODE_MODE_CAPABILITY_DENIED");
 assert.equal((await gateway.executeNativeCode(
- reconcileCode,null,null,null,null,null,nativeCatalog)).code,
+ reconcileCode,null,null,null,null,nativeCatalog)).code,
  "CODE_MODE_CAPABILITY_DENIED");
 const reconciled=await gateway.executeNativeCode(
- reconcileCode,null,null,null,null,null,nativeCatalog,null,
+ reconcileCode,null,null,null,null,nativeCatalog,null,
  "workspace-01",pendingHandoff);
 assert.equal(reconciled.status,"OK",JSON.stringify(reconciled));
 assert.deepEqual(reconciled.structuredContent.value,{
@@ -584,13 +540,13 @@ assert.equal(reconciled.structuredContent.mode,"READ_ONLY");
 assert.equal(reconciled.structuredContent.toolCalls,1);
 const notFound=await gateway.executeNativeCode(
  "return (await tools.handoff.reconcile()).state;",
- null,null,null,null,null,nativeCatalog,null,
+ null,null,null,null,nativeCatalog,null,
  "workspace-01",emptyHandoff);
 assert.equal(notFound.status,"OK");
 assert.equal(notFound.structuredContent.value,"EMPTY_UNVERIFIED");
 assert.equal((await gateway.executeNativeCode(
  "return await tools.handoff.reconcile({workspaceId:'workspace-02'});",
- null,null,null,null,null,nativeCatalog,null,
+ null,null,null,null,nativeCatalog,null,
  "workspace-01",pendingHandoff)).code,"CODE_MODE_ARGUMENTS_INVALID");
 for(const invalid of [
  {...pendingHandoff,workspaceId:"workspace-02"},
@@ -608,13 +564,13 @@ for(const invalid of [
  if(invalid.workspaceId==="workspace-02"){
   // Structurally valid, but not admitted for the selected workspace.
   assert.equal((await gateway.executeNativeCode(reconcileCode,
-   null,null,null,null,null,nativeCatalog,null,"workspace-01",invalid)).code,
+   null,null,null,null,nativeCatalog,null,"workspace-01",invalid)).code,
    "CODE_MODE_HANDOFF_BINDING_INVALID");
  } else {
   assert.throws(()=>validateNativeCodeModeHandoff(invalid),
    /CODE_MODE_HANDOFF_BINDING_INVALID/);
   assert.equal((await gateway.executeNativeCode(reconcileCode,
-   null,null,null,null,null,nativeCatalog,null,"workspace-01",invalid)).code,
+   null,null,null,null,nativeCatalog,null,"workspace-01",invalid)).code,
    "CODE_MODE_HANDOFF_BINDING_INVALID");
  }
 }
@@ -652,7 +608,7 @@ const fakeNativeEffect=async(name,args)=>{
  return {status:"OK",structuredContent:receiptFromHost};
 };
 const prepared=await gateway.executeNativeCode(
- handoffCode,null,null,null,null,null,nativeCatalog,
+ handoffCode,null,null,null,null,nativeCatalog,
  fakeNativeEffect,"workspace-01");
 assert.equal(prepared.status,"OK",JSON.stringify(prepared));
 assert.equal(effectCalls,1);
@@ -669,7 +625,7 @@ for(const program of [
  "if(true){return await tools.handoff.prepare({goal:'a',acceptance:['x']});}",
  "return await tools.handoff.prepare({goal:'a',acceptance:['x']}) && await tools.handoff.prepare({goal:'b',acceptance:['y']});"
 ]){
- const result=await gateway.executeNativeCode(program,null,null,null,null,null,
+ const result=await gateway.executeNativeCode(program,null,null,null,null,
   nativeCatalog,fakeNativeEffect,"workspace-01");
  assert.equal(result.code,"CODE_MODE_EFFECT_TERMINAL_REQUIRED",program);
 }
@@ -688,20 +644,20 @@ for(const args of [
 }
 assert.equal((await gateway.executeNativeCode(
  "return await tools.handoff.prepare({goal:'x',acceptance:['y'],workspaceId:'workspace-02'});",
- null,null,null,null,null,nativeCatalog,fakeNativeEffect,"workspace-01")).code,
+ null,null,null,null,nativeCatalog,fakeNativeEffect,"workspace-01")).code,
  "CODE_MODE_EFFECT_ARGUMENTS_INVALID");
 assert.equal(effectCalls,1);
-assert.equal((await gateway.executeNativeCode(handoffCode,null,null,null,
+assert.equal((await gateway.executeNativeCode(handoffCode,null,null,
  null,null,nativeCatalog,async()=>{throw Error("PRIVATE_HOST_PATH")}, "workspace-01")).code,
  "CODE_MODE_EFFECT_RECONCILE_REQUIRED");
 const hostileReceipt=await gateway.executeNativeCode(
- handoffCode,null,null,null,null,null,nativeCatalog,
+ handoffCode,null,null,null,null,nativeCatalog,
  async()=>({status:"OK",structuredContent:{...receiptFromHost,sent:true}}),
  "workspace-01");
 assert.equal(hostileReceipt.code,"CODE_MODE_EFFECT_RECONCILE_REQUIRED");
 assert.equal((await gateway.executeNativeCode(
  "return await tools.workspace_browser.navigate({address:'https://example.com'});",
- null,null,null,null,null,nativeCatalog,fakeNativeEffect,"workspace-01")).code,
+ null,null,null,null,nativeCatalog,fakeNativeEffect,"workspace-01")).code,
  "CODE_MODE_CAPABILITY_DENIED");
 assert.equal(effectCalls,1);
 
@@ -723,7 +679,7 @@ const nativeFollowup=async (capability,args)=>{
 };
 assert.equal((await run(continuedCode)).code,"CODE_MODE_EFFECT_UNAVAILABLE");
 const continued=await gateway.executeNativeCode(
- continuedCode,null,null,null,null,null,nativeCatalog,
+ continuedCode,null,null,null,null,nativeCatalog,
  nativeFollowup,"workspace-01",pendingHandoff);
 assert.equal(continued.status,"OK",JSON.stringify(continued));
 assert.equal(continued.structuredContent.mode,"HOST_MANUAL_DRAFT");
@@ -733,18 +689,18 @@ assert.equal(continued.structuredContent.value.nextPromptAllowed,false);
 assert.equal(JSON.stringify(continued).includes("PRIVATE_FOLLOWUP_BODY"),false);
 assert.equal(followupCalls,1);
 assert.equal((await gateway.executeNativeCode(
- continuedCode,null,null,null,null,null,nativeCatalog,
+ continuedCode,null,null,null,null,nativeCatalog,
  nativeFollowup,"workspace-01",emptyHandoff)).code,
  "CODE_MODE_HANDOFF_STALE");
 assert.equal((await gateway.executeNativeCode(
- continuedCode.replace(previous,"c".repeat(64)),null,null,null,
+ continuedCode.replace(previous,"c".repeat(64)),null,null,
  null,null,nativeCatalog,nativeFollowup,"workspace-01",pendingHandoff)).code,
  "CODE_MODE_HANDOFF_STALE");
 assert.equal(followupCalls,1);
 assert.equal((await gateway.executeNativeCode(
  "return await tools.handoff.continue({previousFingerprint:'"+
  previous+"',reply:'Answer'}) + 'extra';",
- null,null,null,null,null,nativeCatalog,nativeFollowup,
+ null,null,null,null,nativeCatalog,nativeFollowup,
  "workspace-01",pendingHandoff)).code,
  "CODE_MODE_EFFECT_TERMINAL_REQUIRED");
 assert.equal(followupCalls,1);
@@ -758,13 +714,13 @@ for(const invalid of [
 ])assert.throws(()=>validateManualContinuationArguments(invalid),
  /CODE_MODE_EFFECT_ARGUMENTS_INVALID/);
 const badFollowup=await gateway.executeNativeCode(
- continuedCode,null,null,null,null,null,nativeCatalog,
+ continuedCode,null,null,null,null,nativeCatalog,
  async()=>({status:"OK",structuredContent:{
   ...nextReceipt,previousFingerprint:"c".repeat(64)}}),
  "workspace-01",pendingHandoff);
 assert.equal(badFollowup.code,"CODE_MODE_EFFECT_RECONCILE_REQUIRED");
 const uncertainFollowup=await gateway.executeNativeCode(
- continuedCode,null,null,null,null,null,nativeCatalog,
+ continuedCode,null,null,null,null,nativeCatalog,
  async()=>{throw Error("PRIVATE_REPLY");},"workspace-01",pendingHandoff);
 assert.equal(uncertainFollowup.code,"CODE_MODE_EFFECT_RECONCILE_REQUIRED");
 
@@ -804,7 +760,7 @@ const reviewCode="return await tools.handoff.review("+JSON.stringify(reviewArgum
 assert.ok(reviewCode.length<4096);
 assert.equal((await run(reviewCode)).code,"CODE_MODE_HANDOFF_STALE");
 const reviewed=await gateway.executeNativeCode(
- reviewCode,null,null,null,null,null,nativeCatalog,null,
+ reviewCode,null,null,null,null,nativeCatalog,null,
  "workspace-01",pendingHandoff);
 assert.equal(reviewed.status,"OK",JSON.stringify(reviewed));
 assert.equal(reviewed.structuredContent.mode,"READ_ONLY");
@@ -820,21 +776,21 @@ const duplicateReviewCode=[
  "return await tools.handoff.review("+JSON.stringify(reviewArguments)+");"
 ].join("\n");
 assert.equal((await gateway.executeNativeCode(
- duplicateReviewCode,null,null,null,null,null,nativeCatalog,null,
+ duplicateReviewCode,null,null,null,null,nativeCatalog,null,
  "workspace-01",pendingHandoff)).code,"CODE_MODE_REVIEW_LIMIT");
 assert.equal((await gateway.executeNativeCode(
- reviewCode,null,null,null,null,null,nativeCatalog,null,
+ reviewCode,null,null,null,null,nativeCatalog,null,
  "workspace-01",emptyHandoff)).code,"CODE_MODE_HANDOFF_STALE");
 const foreignReview={...reviewArguments,
  context:{...reviewContext,workspaceId:"workspace-02"}};
 assert.equal((await gateway.executeNativeCode(
  "return await tools.handoff.review("+JSON.stringify(foreignReview)+");",
- null,null,null,null,null,nativeCatalog,null,
+ null,null,null,null,nativeCatalog,null,
  "workspace-01",pendingHandoff)).code,"CODE_MODE_HANDOFF_STALE");
 const staleReview={...reviewArguments,previousFingerprint:"c".repeat(64)};
 assert.equal((await gateway.executeNativeCode(
  "return await tools.handoff.review("+JSON.stringify(staleReview)+");",
- null,null,null,null,null,nativeCatalog,null,
+ null,null,null,null,nativeCatalog,null,
  "workspace-01",pendingHandoff)).code,"CODE_MODE_HANDOFF_STALE");
 // A separately present native goal STOP/foreign scope wins over
 // client-authored assessment, without requiring generic manual drafts
@@ -848,7 +804,7 @@ const nativeReplyGoal={
  qa:"NOT_EXECUTED",nextPromptAllowed:false
 };
 const pausedReview=await gateway.executeNativeCode(
- reviewCode,null,null,null,null,null,nativeCatalog,null,
+ reviewCode,null,null,null,null,nativeCatalog,null,
  "workspace-01",pendingHandoff,null,nativeReplyGoal);
 assert.equal(pausedReview.status,"OK",JSON.stringify(pausedReview));
 for(const goal of [
@@ -857,7 +813,7 @@ for(const goal of [
  {...nativeReplyGoal,phase:"RECONCILE_REQUIRED",requiresReconciliation:true}
 ]){
  const blocked=await gateway.executeNativeCode(
-  reviewCode,null,null,null,null,null,nativeCatalog,null,
+  reviewCode,null,null,null,null,nativeCatalog,null,
   "workspace-01",pendingHandoff,null,goal);
  assert.equal(blocked.code,"CODE_MODE_WORKSPACE_GOAL_UNAVAILABLE");
 }
@@ -867,7 +823,7 @@ for(const changedGoal of [
 ]){
  const got=await gateway.executeNativeCode(
   "return await tools.handoff.review("+JSON.stringify(changedGoal)+");",
-  null,null,null,null,null,nativeCatalog,null,
+  null,null,null,null,nativeCatalog,null,
   "workspace-01",pendingHandoff,null,nativeReplyGoal);
  assert.equal(got.code,"CODE_MODE_WORKSPACE_GOAL_UNAVAILABLE");
 }
@@ -875,7 +831,7 @@ const untrustedReview={...reviewArguments,
  assessment:{...reviewAssessment,approved:true}};
 const untrustedResult=await gateway.executeNativeCode(
  "return await tools.handoff.review("+JSON.stringify(untrustedReview)+");",
- null,null,null,null,null,nativeCatalog,null,
+ null,null,null,null,nativeCatalog,null,
  "workspace-01",pendingHandoff);
 assert.equal(untrustedResult.status,"OK");
 assert.equal(untrustedResult.structuredContent.value.status,"REVIEW_REQUIRED");
@@ -884,7 +840,7 @@ const noQualityReview={...reviewArguments,
  assessment:(({quality,...rest})=>rest)(reviewAssessment)};
 const oldSchema=await gateway.executeNativeCode(
  "return await tools.handoff.review("+JSON.stringify(noQualityReview)+");",
- null,null,null,null,null,nativeCatalog,null,
+ null,null,null,null,nativeCatalog,null,
  "workspace-01",pendingHandoff);
 assert.equal(oldSchema.status,"OK");
 assert.equal(oldSchema.structuredContent.value.status,"REVIEW_REQUIRED");
@@ -896,7 +852,7 @@ const longAssessment={...reviewAssessment,
 const longReviewArgs={...reviewArguments,assessment:longAssessment};
 const longReview=await gateway.executeNativeCode(
  "return await tools.handoff.review("+JSON.stringify(longReviewArgs)+");",
- null,null,null,null,null,nativeCatalog,null,
+ null,null,null,null,nativeCatalog,null,
  "workspace-01",pendingHandoff);
 assert.equal(longReview.status,"OK",JSON.stringify(longReview));
 assert.equal(longReview.structuredContent.value.status,"REVIEW_REQUIRED");
@@ -919,7 +875,7 @@ const oversizedReplyCode="return await tools.handoff.review("+
  JSON.stringify(oversizedReplyArgs)+");";
 assert.ok(oversizedReplyCode.length<4096);
 const oversizedReply=await gateway.executeNativeCode(
- oversizedReplyCode,null,null,null,null,null,nativeCatalog,null,
+ oversizedReplyCode,null,null,null,null,nativeCatalog,null,
  "workspace-01",pendingHandoff);
 assert.equal(oversizedReply.status,"OK",JSON.stringify(oversizedReply));
 assert.equal(oversizedReply.structuredContent.value.status,"REVIEW_REQUIRED");
@@ -937,7 +893,7 @@ const partialCode="return await tools.handoff.review("+
  JSON.stringify(partialContextArguments)+");";
 assert.ok(partialCode.length<4096);
 const partialReview=await gateway.executeNativeCode(
- partialCode,null,null,null,null,null,nativeCatalog,null,
+ partialCode,null,null,null,null,nativeCatalog,null,
  "workspace-01",pendingHandoff);
 assert.equal(partialReview.status,"OK");
 assert.equal(partialReview.structuredContent.value.status,"REVIEW_REQUIRED");
@@ -964,7 +920,7 @@ const nativeReviewDraft=async(name,args)=>{
  return {status:"OK",structuredContent:nextReceipt};
 };
 const joined=await gateway.executeNativeCode(
- reviewAndDraft,null,null,null,null,null,nativeCatalog,
+ reviewAndDraft,null,null,null,null,nativeCatalog,
  nativeReviewDraft,"workspace-01",pendingHandoff);
 assert.equal(joined.status,"OK",JSON.stringify(joined));
 assert.equal(joined.structuredContent.mode,"HOST_MANUAL_DRAFT");
@@ -976,7 +932,7 @@ const swappedReply=reviewAndDraft.replace(
  "reply:"+JSON.stringify(reviewContext.latestReply),
  "reply:"+JSON.stringify("Different unreviewed ChatGPT reply"));
 assert.equal((await gateway.executeNativeCode(
- swappedReply,null,null,null,null,null,nativeCatalog,
+ swappedReply,null,null,null,null,nativeCatalog,
  nativeReviewDraft,"workspace-01",pendingHandoff)).code,
  "CODE_MODE_REVIEW_NOT_ACCEPTED");
 assert.equal(reviewEffects,1);
@@ -986,7 +942,7 @@ const reviewThenOpening=[
  "return await tools.handoff.prepare({goal:'Unrelated task',acceptance:['x']});"
 ].join("\n");
 assert.equal((await gateway.executeNativeCode(
- reviewThenOpening,null,null,null,null,null,nativeCatalog,
+ reviewThenOpening,null,null,null,null,nativeCatalog,
  nativeReviewDraft,"workspace-01",pendingHandoff)).code,
  "CODE_MODE_REVIEW_NOT_ACCEPTED");
 assert.equal(reviewEffects,1);
@@ -994,7 +950,7 @@ assert.equal(reviewEffects,1);
 const unsafeMix=reviewAndDraft.replace("nextStep:r.nextStep",
  "nextStep:'Commit and deploy without approval'");
 assert.equal((await gateway.executeNativeCode(
- unsafeMix,null,null,null,null,null,nativeCatalog,
+ unsafeMix,null,null,null,null,nativeCatalog,
  nativeReviewDraft,"workspace-01",pendingHandoff)).code,
  "CODE_MODE_REVIEW_NOT_ACCEPTED");
 assert.equal(reviewEffects,1);
@@ -1004,7 +960,7 @@ const deniedMix=[
   "',reply:"+JSON.stringify(reviewContext.latestReply)+",nextStep:r.nextStep});"
 ].join("\n");
 assert.equal((await gateway.executeNativeCode(
- deniedMix,null,null,null,null,null,nativeCatalog,
+ deniedMix,null,null,null,null,nativeCatalog,
  nativeReviewDraft,"workspace-01",pendingHandoff)).code,
  "CODE_MODE_REVIEW_NOT_ACCEPTED");
 assert.equal(reviewEffects,1);

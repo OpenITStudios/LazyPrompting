@@ -7,7 +7,7 @@ import * as compatibility from "../src/gateway/code-mode-runtime.mjs";
 
 // Existing consumers can continue importing the original runtime exports.
 const names=[
- "validateNativeCodeModeBrowser","validateNativeCodeModeAgent",
+ "validateNativeCodeModeHeliumBinding","validateNativeCodeModeAgent",
  "validateNativeCodeModeEffectPolicy","validateNativeCodeModeReceipt",
  "validateNativeCodeModeCatalog","validateNativeCodeModeHandoff",
  "validateNativeCodeModeRepository",
@@ -41,7 +41,7 @@ const goalCode=[
 ].join("\n");
 const gateway=new CapabilityRouter();
 try{
- const response=await gateway.executeNativeCode(goalCode,goal,null,null,receipt);
+ const response=await gateway.executeNativeCode(goalCode,goal,null,receipt);
  assert.equal(response.status,"OK",JSON.stringify(response));
  assert.deepEqual(response.structuredContent.value,{
   state:"RUNNING",qa:"NOT_VERIFIED",revision:2,taskCount:1,
@@ -50,11 +50,10 @@ try{
  assert.equal(response.structuredContent.toolCalls,3);
  assert.equal((await gateway.invoke("code_mode.execute",{code:goalCode})).code,
   "CODE_MODE_CAPABILITY_DENIED");
- assert.equal((await gateway.executeNativeCode(goalCode,goal,null,null,{
+ assert.equal((await gateway.executeNativeCode(goalCode,goal,null,{
   ...receipt,runId:"00000000-0000-0000-0000-000000000000.0123456789abcdef0123456789abcdef"
  })).code,"CODE_MODE_RECEIPT_BINDING_INVALID");
- const stopped=await gateway.executeNativeCode(goalCode,{...goal,state:"STOPPED"},
-  null,null,receipt);
+ const stopped=await gateway.executeNativeCode(goalCode,{...goal,state:"STOPPED"},null,receipt);
  assert.equal(stopped.structuredContent.value.state,"STOPPED");
  assert.equal(stopped.structuredContent.value.nextAllowed,false);
 }finally{await gateway.close();}

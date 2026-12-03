@@ -51,23 +51,7 @@ This goal binding exists **only on the installed native Rust MCP path**. The
 standalone Node public `code_mode.execute` schema rejects `runId`; it cannot
 obtain or fabricate a native goal.
 
-An optional `workspaceId` in the native `code_mode.execute` requires the
-**same client's pre-existing workspace lease**. Rust resolves the selected
-supporting tab through the canonical native tab registry, rejects main ChatGPT
-and unsupported HTTP/login origins, and projects only a bounded
-`{source,workspaceId,tabId,origin,chatContentRead:false,nextPromptAllowed:false}`.
-The gateway's `tools.workspace.location()` is a **zero-argument,
-metadata-only read**, not a browser control API. Path, query, fragment and
-page content never enter Code Mode. Native rechecks the lease and unchanged
-origin before returning. Switching the active tab or changing the HTTPS origin during evaluation
-invalidates the result. Same-origin path changes are intentionally not tracked
-because paths are excluded from the projected data.
-
-The public Node `code_mode.execute` schema also rejects `workspaceId`.
-This extra binding does not expose Lightpanda, transfer credentials, grant
-permission to visit a URL, or make ChatGPT consumer automation available. The private native-to-Node transport
-accepts only the host-supplied bounded projection. Source unit tests may
-inject synthetic projections, which do not prove real native authorization.
+The former native `code_mode.execute.workspaceId` supporting-tab scope is retired. Installed MCP rejects it with HELIUM_LEGACY_BROWSER_UNAVAILABLE; the standalone Node public schema also rejects it. The old `tools.workspace.location()` builtin, browser snapshot validator and internal RPC browser field are removed, including offline compatibility fixtures. For Helium, explicitly request `heliumWorkspaceId` on the outer native execute call, under the same existing workspace lease. Native host performs metadata binding before the gateway lock; `tools.helium.binding()` reads the detached receipt without granting execution or navigation. Optional `goalWorkspaceId` must match. No browser data or control enters the interpreter.
 
 The metadata functions describe the **Node Gateway capability catalog**,
 not every native Rust MCP capability. Catalog inspection is distinct from
@@ -88,7 +72,7 @@ functions share the same eight-call and result-size budgets, including when
 looking up disabled or effectful capabilities.
 
 Only existing router read/pure handlers and native-scoped read projections
-(goal status and supporting-tab HTTPS origin) are reachable. **No browser
+(goal status and Helium local binding receipt, among other approved reads) are reachable. **No browser
 navigation/page read, Codex worker execution, file, GitHub, plugin, network,
 checkpoint mutation, ChatGPT consumer Web or V2 worker effect is available
 through Code Mode**. Adding a new capability to the general
@@ -451,13 +435,13 @@ For a native client that already owns an approved goal lease, an example is:
 
 The sample `runId` is an illustrative format, not an actual approved goal.
 
-For a client with an existing workspace lease and selected HTTPS supporting tab:
+For a native client with an existing workspace lease and saved Helium target:
 
 ~~~json
-{"name":"invoke_capability","arguments":{"name":"code_mode.execute","arguments":{"workspaceId":"workspace-01","code":"const t=await tools.workspace.location(); return {origin:t.origin,tab:t.tabId};"}}}
+{"name":"invoke_capability","arguments":{"name":"code_mode.execute","arguments":{"heliumWorkspaceId":"workspace-01","code":"const t=await tools.helium.binding(); return {status:t.status,revision:t.localBindingRevision};"}}}
 ~~~
 
-This example does not read ChatGPT main, page text or user credentials.
+Binding is a native metadata preflight, not a live browser receipt or permission to execute a ChatGPT turn.
 
 The result uses the existing MCP `structuredContent` containing `value`,
 `toolCalls`, `steps` and `mode:"READ_ONLY"` for reads,

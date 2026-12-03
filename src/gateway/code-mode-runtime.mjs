@@ -3,7 +3,6 @@
 // Only explicitly listed read/pure capabilities may cross the interpreter.
 import {parse} from "acorn";
 import {MAX_TOOL_RESULT,
- validateNativeCodeModeBrowser,
  validateNativeCodeModeAgent,
  validateNativeCodeModeEffectPolicy,
  validateNativeCodeModeReceipt,
@@ -14,7 +13,6 @@ import {MAX_TOOL_RESULT,
  validateNativeCodeModeHeliumBinding,
  validateNativeCodeModeGoal} from "./code-mode-bindings.mjs";
 export {
- validateNativeCodeModeBrowser,
  validateNativeCodeModeAgent,
  validateNativeCodeModeEffectPolicy,
  validateNativeCodeModeReceipt,
@@ -51,11 +49,6 @@ const METADATA = Object.freeze({
   "goal.status": {
     name:"goal.status", effect:"READ", requiresNativeGoalBinding:true,
     description:"Read the exact approved Codex V1 goal already leased by this native MCP client; no mutations or independent QA",
-    inputSchema:{type:"object",properties:{},additionalProperties:false}
-  },
-  "workspace.location": {
-    name:"workspace.location", effect:"READ", requiresNativeWorkspaceLease:true,
-    description:"Legacy fixture-only supporting-tab origin projection; unavailable on installed Helium MCP",
     inputSchema:{type:"object",properties:{},additionalProperties:false}
   },
   "goal.report": {
@@ -198,7 +191,7 @@ export function codeModeCatalog() {
 }
 
 export async function executeCodeMode(source, {invoke,search,describe,
- nativeGoal=null,nativeBrowser=null,nativeAgent=null,nativeReceipt=null,
+ nativeGoal=null,nativeAgent=null,nativeReceipt=null,
  nativeRepository=null,nativeCatalog=null,checkpoint=null,
  nativeEffect=null,handoffWorkspaceId=null,nativeHandoffStatus=null,
  nativeEffectPolicy=null,nativeWorkspaceGoal=null,nativeHeliumBinding=null} = {}) {
@@ -206,7 +199,6 @@ export async function executeCodeMode(source, {invoke,search,describe,
       typeof invoke !== "function")
     return {status:"ERROR", code:"CODE_MODE_INVALID_INPUT"};
   let attachedGoal = null;
-  let attachedBrowser = null;
   let attachedAgent = null;
   let attachedEffectPolicy = null;
   let attachedReceipt = null;
@@ -223,11 +215,6 @@ export async function executeCodeMode(source, {invoke,search,describe,
     if (nativeGoal !== null) attachedGoal = validateNativeCodeModeGoal(nativeGoal);
   } catch {
     return {status:"ERROR",code:"CODE_MODE_GOAL_BINDING_INVALID"};
-  }
-  try {
-    if (nativeBrowser !== null) attachedBrowser = validateNativeCodeModeBrowser(nativeBrowser);
-  } catch {
-    return {status:"ERROR",code:"CODE_MODE_WORKSPACE_BINDING_INVALID"};
   }
   try {
     if (nativeAgent !== null) attachedAgent = validateNativeCodeModeAgent(nativeAgent);
@@ -289,7 +276,7 @@ export async function executeCodeMode(source, {invoke,search,describe,
   try {
     if(nativeHeliumBinding!==null){
       attachedHeliumBinding=validateNativeCodeModeHeliumBinding(nativeHeliumBinding);
-      if([nativeGoal,nativeBrowser,nativeAgent,nativeReceipt,nativeRepository,nativeHandoffStatus,nativeEffectPolicy,handoffWorkspaceId].some(v=>v!==null)||
+      if([nativeGoal,nativeAgent,nativeReceipt,nativeRepository,nativeHandoffStatus,nativeEffectPolicy,handoffWorkspaceId].some(v=>v!==null)||
          (attachedWorkspaceGoal!==null&&attachedWorkspaceGoal.workspaceId!==attachedHeliumBinding.workspaceId))
         throw Error("CODE_MODE_HELIUM_BINDING_INVALID");
     }
@@ -474,12 +461,6 @@ export async function executeCodeMode(source, {invoke,search,describe,
             if (node.arguments.length !== 0) fail("CODE_MODE_ARGUMENTS_INVALID");
             if (attachedGoal === null) fail("CODE_MODE_CAPABILITY_DENIED");
             response = {status:"OK",structuredContent:attachedGoal};
-          } else if (path === "workspace.location") {
-            // Native host already checked the same verified client's workspace
-            // lease and projected an origin-only supporting-tab snapshot.
-            if (node.arguments.length !== 0) fail("CODE_MODE_ARGUMENTS_INVALID");
-            if (attachedBrowser === null) fail("CODE_MODE_CAPABILITY_DENIED");
-            response = {status:"OK",structuredContent:attachedBrowser};
           } else if (path === "goal.report") {
             if (node.arguments.length !== 0) fail("CODE_MODE_ARGUMENTS_INVALID");
             if (attachedGoal === null) fail("CODE_MODE_CAPABILITY_DENIED");
