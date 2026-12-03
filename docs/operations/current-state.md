@@ -56,6 +56,8 @@ Website lifecycle source correction: closing the existing Companion link now inv
 
 Native lifecycle source correction: capture the exact native lease allocation for Helium ensure and Code Mode. Release/reclaim by the same client cannot revive a pending selection or receipt. Route bindings keep that guard; revoked bindings project no revision and are discarded at the next bind, while attached documents remain browser-owned. No polling, extra registry, new capability, UI or STOP/outbox changes. Regression tests authored, NOT_EXECUTED; this is metadata lifetime, not atomic execution admission.
 
+Native disconnect source correction: the existing HeliumLink owns one in-memory lifetime identity across preflight and receipt. Explicit disconnect (including before a link exists) or successful trust removal invalidates old demands; failed browser activation and explicit teardown share one close path. Native pending selection settlement is shared with normal task completion. No polling, new dependency, browser permission, persistent state or UI change. Regression source authored, NOT_EXECUTED. Browser registration remains manual pending exact installed Helium lookup evidence; consumer transport is still blocked.
+
 ## Open issues for the Codex workflow
 
 [Bukti Windows dan feedback perbaikan](../validation/windows-evidence-2026-11-21/README.md) memuat hasil teknis yang dapat dibagikan serta urutan pemeriksaan pada aplikasi terpasang.

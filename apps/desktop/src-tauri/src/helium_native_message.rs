@@ -891,7 +891,31 @@ impl BrowserActivation {
 #[cfg(windows)]
 #[derive(Default)]
 pub(crate) struct HeliumLink {
-    active: std::sync::Mutex<Option<ActiveLink>>,
+    state: std::sync::Mutex<LinkState>,
+}
+
+#[cfg(windows)]
+#[derive(Default)]
+struct LinkState {
+    active: Option<ActiveLink>,
+    // An in-flight preflight belongs to the disconnect/forget lifetime
+    // in which it started, even before an ActiveLink exists.
+    lifetime: std::sync::Arc<()>,
+}
+
+#[cfg(windows)]
+impl LinkState {
+    fn require_current(&self, lifetime: &std::sync::Arc<()>) -> Result<(), &'static str> {
+        if std::sync::Arc::ptr_eq(&self.lifetime, lifetime) {
+            Ok(())
+        } else {
+            Err("HELIUM_LINK_CLOSED")
+        }
+    }
+
+    fn invalidate(&mut self) {
+        self.lifetime = std::sync::Arc::new(());
+    }
 }
 
 // One transient, host-selected attach request on the active link. The
@@ -975,12 +999,31 @@ struct ActiveLink {
 }
 
 #[cfg(windows)]
+fn cancel_selection(selection: &SelectionSlot) {
+    if let Ok(mut pending) = selection.lock() {
+        if let Some(demand) = pending.take() {
+            let _ = demand.completed.send(Err("HELIUM_LINK_CLOSED"));
+        }
+    }
+}
+
+#[cfg(windows)]
+impl ActiveLink {
+    fn close(&mut self) {
+        self.closing = true;
+        self.paired.store(false, std::sync::atomic::Ordering::Release);
+        self.task.abort();
+        cancel_selection(&self.selection);
+    }
+}
+
+#[cfg(windows)]
 impl HeliumLink {
     // Same read-only projection for desktop UI and authenticated MCP clients.
     // No registration, credential, route identity or provider authority.
     pub(crate) fn status(&self) -> Result<&'static str, &'static str> {
-        let slot = self.active.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
-        Ok(Self::active_status(slot.as_ref()))
+        let state = self.state.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
+        Ok(Self::active_status(state.active.as_ref()))
     }
 
     fn active_status(link: Option<&ActiveLink>) -> &'static str {
@@ -994,8 +1037,8 @@ impl HeliumLink {
     // Begin only after explicit setup or an authenticated demand. The
     // credential never leaves this owner; both entrypoints share one task.
     fn begin(&self, app: &tauri::AppHandle, offer: PairingOffer, provision: bool) -> Result<(), &'static str> {
-        let mut slot = self.active.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
-        Self::begin_locked(&mut slot, app, offer, provision)
+        let mut state = self.state.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
+        Self::begin_locked(&mut state.active, app, offer, provision)
     }
 
     fn begin_locked(slot: &mut Option<ActiveLink>, app: &tauri::AppHandle, offer: PairingOffer, provision: bool)
@@ -1018,11 +1061,7 @@ impl HeliumLink {
         let task = tokio::spawn(async move {
             let _ = serve_pairing(listener.server, offer, provision, flag.clone(), bookmarks, task_selection.clone()).await;
             flag.store(false, std::sync::atomic::Ordering::Release);
-            if let Ok(mut pending) = task_selection.lock() {
-                if let Some(demand) = pending.take() {
-                    let _ = demand.completed.send(Err("HELIUM_LINK_CLOSED"));
-                }
-            }
+            cancel_selection(&task_selection);
         });
         *slot = Some(ActiveLink { task, paired, closing: false, selection, next_selection_id: 0 });
         Ok(())
@@ -1033,20 +1072,19 @@ impl HeliumLink {
     pub(crate) fn ensure(&self, app: &tauri::AppHandle) -> Result<&'static str, &'static str> {
         // Hold the same lock across lookup and listener creation: Forget
         // cannot revoke a key and then race with a stale loaded credential.
-        let mut slot = self.active.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
+        let mut state = self.state.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
+        let slot = &mut state.active;
         let status = Self::active_status(slot.as_ref());
         if status != "DISCONNECTED" {
             return Ok(status);
         }
         let trust = trust_vault::load()?.ok_or("HELIUM_TRUST_NOT_PROVISIONED")?;
         let activation = BrowserActivation::configured()?;
-        Self::begin_locked(&mut slot, app, trust.offer(), false)?;
+        Self::begin_locked(slot, app, trust.offer(), false)?;
         if let Some(browser) = activation {
             if let Err(error) = browser.wake(&trust.extension_id) {
                 if let Some(link) = slot.as_mut() {
-                    link.closing = true;
-                    link.paired.store(false, std::sync::atomic::Ordering::Release);
-                    link.task.abort();
+                    link.close();
                 }
                 return Err(error);
             }
@@ -1063,6 +1101,7 @@ impl HeliumLink {
         require_owner: impl Fn() -> Result<(), &'static str> + Send + 'static)
         -> Result<u64, &'static str> {
         if !crate::workspace_id::is_valid(workspace) { return Err("INVALID_WORKSPACE"); }
+        let lifetime = self.state.lock().map_err(|_| "HELIUM_LINK_BUSY")?.lifetime.clone();
         let bookmarks = app.path().app_local_data_dir()
             .map_err(|_| "BOOKMARK_DATA_DIR_UNAVAILABLE")?.join("chat-bookmarks");
         let digest = crate::chat_bookmarks::helium_workspace_digest(&bookmarks, workspace)
@@ -1072,12 +1111,14 @@ impl HeliumLink {
         crate::workspace_goal_native::helium_binding_preflight(app, workspace).await?;
         require_owner()?;
         let (selection, id, completed) = {
-            let mut active = self.active.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
+            let mut state = self.state.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
+            state.require_current(&lifetime)?;
+            let active = &mut state.active;
             let trust = trust_vault::load()?.ok_or("HELIUM_TRUST_NOT_PROVISIONED")?;
             let status = Self::active_status(active.as_ref());
             if status == "PAIRING_OR_CLOSING" { return Err("HELIUM_LINK_BUSY"); }
             let created = status == "DISCONNECTED";
-            if created { Self::begin_locked(&mut active, app, trust.offer(), false)?; }
+            if created { Self::begin_locked(active, app, trust.offer(), false)?; }
             let link = active.as_mut().ok_or("HELIUM_LINK_CLOSED")?;
             let selection = link.selection.clone();
             let mut pending = selection.lock().map_err(|_| "HELIUM_SELECTION_BUSY")?;
@@ -1095,10 +1136,9 @@ impl HeliumLink {
                 require_owner: Box::new(require_owner), completed: send });
             if let Err(error) = browser.wake(&trust.extension_id) {
                 pending.take();
+                drop(pending);
                 if created {
-                    link.closing = true;
-                    link.paired.store(false, std::sync::atomic::Ordering::Release);
-                    link.task.abort();
+                    link.close();
                 }
                 return Err(error);
             }
@@ -1109,6 +1149,9 @@ impl HeliumLink {
         if let Ok(mut pending) = selection.lock() {
             if pending.as_ref().is_some_and(|demand| demand.id == id) { pending.take(); }
         }
+        // A disconnect after the selection but before returning its receipt
+        // also invalidates this demand. The receipt remains a snapshot.
+        self.state.lock().map_err(|_| "HELIUM_LINK_BUSY")?.require_current(&lifetime)?;
         match result {
             Ok(Ok(Ok(revision))) => Ok(revision),
             Ok(Ok(Err(reason))) => Err(reason),
@@ -1118,24 +1161,20 @@ impl HeliumLink {
     }
 
     fn forget(&self) -> Result<(), &'static str> {
-        let slot = self.active.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
-        if slot.as_ref().is_some_and(|link| !link.task.is_finished()) {
+        let mut state = self.state.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
+        if state.active.as_ref().is_some_and(|link| !link.task.is_finished()) {
             return Err("HELIUM_DISCONNECT_BEFORE_FORGET");
         }
-        trust_vault::forget()
+        trust_vault::forget()?;
+        state.invalidate();
+        Ok(())
     }
 
     pub(crate) fn stop(&self) -> Result<(), &'static str> {
-        let mut slot = self.active.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
-        if let Some(link) = slot.as_mut() {
-            link.closing = true;
-            link.paired.store(false, std::sync::atomic::Ordering::Release);
-            link.task.abort();
-            if let Ok(mut pending) = link.selection.lock() {
-                if let Some(demand) = pending.take() {
-                    let _ = demand.completed.send(Err("HELIUM_LINK_CLOSED"));
-                }
-            }
+        let mut state = self.state.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
+        state.invalidate();
+        if let Some(link) = state.active.as_mut() {
+            link.close();
         }
         Ok(())
     }
@@ -1656,9 +1695,39 @@ mod tests {
     fn shared_link_status_does_not_start_pairing() {
         let link = HeliumLink::default();
         assert_eq!(link.status(), Ok("DISCONNECTED"));
-        assert!(link.active.lock().unwrap().is_none());
+        assert!(link.state.lock().unwrap().active.is_none());
         link.stop().unwrap();
         assert_eq!(link.status(), Ok("DISCONNECTED"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn disconnect_invalidates_preflight_even_without_active_link() {
+        let link = HeliumLink::default();
+        let old = link.state.lock().unwrap().lifetime.clone();
+        assert_eq!(link.state.lock().unwrap().require_current(&old), Ok(()));
+        link.stop().unwrap();
+        let fresh = link.state.lock().unwrap().lifetime.clone();
+        assert_eq!(link.state.lock().unwrap().require_current(&old), Err("HELIUM_LINK_CLOSED"));
+        assert_eq!(link.state.lock().unwrap().require_current(&fresh), Ok(()));
+        link.stop().unwrap();
+        assert_eq!(link.state.lock().unwrap().require_current(&fresh), Err("HELIUM_LINK_CLOSED"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn link_cleanup_settles_pending_selection_once() {
+        let selection: SelectionSlot = Default::default();
+        let (send, mut receive) = tokio::sync::oneshot::channel();
+        *selection.lock().unwrap() = Some(SelectionDemand {
+            id: 1, workspace: "workspace-01".into(), digest: "a".repeat(64),
+            deadline: Instant::now() + SELECTION_TTL, offered: false,
+            require_owner: Box::new(|| Ok(())), completed: send,
+        });
+        cancel_selection(&selection);
+        cancel_selection(&selection);
+        assert!(selection.lock().unwrap().is_none());
+        assert_eq!(receive.try_recv().unwrap(), Err("HELIUM_LINK_CLOSED"));
     }
 
     #[test]
