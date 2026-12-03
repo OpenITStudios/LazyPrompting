@@ -270,7 +270,11 @@
     current=chat;latest=null;count=null;lastRetryKey=null;newChatErrorFor=null;
     tokens=null;pageStatus={};
     if(previousTurn&&!previousTurn.isConnected)previousTurn=null;
-    if(bar){bar.dataset.statusKind="none";bar.remove();}
+    if(bar){
+      bar.dataset.statusKind="none";bar.remove();
+      context.textContent="—";context.title="Mounted-text token estimate unavailable.";
+      chats.textContent="—";chats.title="Full chat message count cannot be confirmed.";
+    }
     return true;
   }
   function syncHistory(){
