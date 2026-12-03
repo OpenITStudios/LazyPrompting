@@ -41,8 +41,6 @@ mod browser_tab_sessions;
 #[cfg(windows)]
 mod chat_bookmarks;
 #[cfg(windows)]
-mod chat_fixture_native;
-#[cfg(windows)]
 mod chat_manual_handoff;
 #[cfg(windows)]
 mod chat_operator_send;
@@ -292,7 +290,6 @@ fn main() {
         .manage(helium_native_message::HeliumLink::default())
         .manage(codex_controls::CodexControls::default())
         .manage(agent_worker_job::NativeWorkerJobs::default())
-        .manage(chat_fixture_native::FixtureChatState::default())
         .manage(chat_operator_send::OperatorSendLedger::default())
         .manage(chat_manual_handoff::PendingManualHandoffs::default());
     builder

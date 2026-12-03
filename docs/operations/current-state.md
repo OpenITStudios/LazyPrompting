@@ -58,6 +58,8 @@ Native lifecycle source correction: capture the exact native lease allocation fo
 
 Native disconnect source correction: the existing HeliumLink owns one in-memory lifetime identity across preflight and receipt. Explicit disconnect (including before a link exists) or successful trust removal invalidates old demands; failed browser activation and explicit teardown share one close path. Native pending selection settlement is shared with normal task completion. No polling, new dependency, browser permission, persistent state or UI change. Regression source authored, NOT_EXECUTED. Browser registration remains manual pending exact installed Helium lookup evidence; consumer transport is still blocked.
 
+Backend retirement source increment: remove the installed native WebView2 synthetic chat send/status capability entries, module, application state and dispatch route. Reject the old private fixture request field. Keep the independent offline synthetic fixtures, their regression entrypoints and legacy debug-profile loader while desktop consumers are held. No public MCP tool name, UI, dependency, permission, durable recovery or AutoPrompt gate changes. Regression source authored, NOT_EXECUTED. Embedded desktop engine removal and native registration remain pending.
+
 ## Open issues for the Codex workflow
 
 [Bukti Windows dan feedback perbaikan](../validation/windows-evidence-2026-11-21/README.md) memuat hasil teknis yang dapat dibagikan serta urutan pemeriksaan pada aplikasi terpasang.

@@ -40,9 +40,6 @@ fn native_request_may_have_effect(value: &Value) -> bool {
     if let Some(action) = value["agentRunAction"].as_str() {
         return action != "status";
     }
-    if let Some(action) = value["fixtureAction"].as_str() {
-        return action != "status";
-    }
     if let Some(action) = value["chatRolloverAction"].as_str() {
         return action != "status";
     }
@@ -230,6 +227,8 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                     let client = trusted_client_identity(&connection, &executable);
                     let result = if client.is_none() {
                         Err("BROWSER_MCP_CLIENT_NOT_TRUSTED".to_owned())
+                    } else if value.get("fixtureAction").is_some() {
+                        Err("HELIUM_LEGACY_FIXTURE_UNAVAILABLE".into())
                     } else if value.get("heliumStatus").is_some() {
                         if !helium_status_request(&value) {
                             Err("INVALID_HELIUM_STATUS_REQUEST".into())
@@ -745,9 +744,6 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                     Ok(pending)
                                 })
                         }
-                    } else if let Some(action) = value["fixtureAction"].as_str() {
-                        crate::chat_fixture_native::request(&app, action, value["arguments"].clone())
-                            .await
                     } else {
                         async {
                             let request=serde_json::from_value::<BrowserRequest>(value)
@@ -1067,6 +1063,7 @@ mod multi_client_tests {
             json!({"agentRunAction":"review_execution"}),
             json!({"codeModeAction":"execute"}),
             json!({"fixtureAction":"send"}),
+            json!({"fixtureAction":"status"}),
             json!({"manualChatAction":"prepare_handoff"}),
             json!({"action":"open","workspaceId":"workspace-01"}),
             json!({"action":"navigate","workspaceId":"workspace-01"}),
@@ -1085,7 +1082,6 @@ mod multi_client_tests {
             json!({"goalAction":"turn_receipt"}),
             json!({"agentRunAction":"status"}),
             json!({"codeModeAction":"catalog"}),
-            json!({"fixtureAction":"status"}),
             json!({"action":"location","workspaceId":"workspace-01"}),
         ] {
             assert!(!native_request_may_have_effect(&request), "{request}");

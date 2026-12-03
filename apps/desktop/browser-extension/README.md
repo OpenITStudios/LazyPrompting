@@ -58,36 +58,9 @@ be authenticated and host-owned, never a model-provided Boolean.
 Run `npm run test:chatgpt-send-candidate` for the source-only 27 assertion
 test against a synthetic DOM. No ChatGPT output is read.
 
-## Debug-only native WebView2 fixture route (source authored)
+## Retired native WebView2 fixture route
 
-The installed Rust MCP facade now has two **debug-only, fixture-only**
-capabilities under the same four top-level MCP tools:
-`workspace_chat.fixture_send` and `workspace_chat.fixture_status`.
-The route is gated by **both** `cfg!(debug_assertions)` and
-`LAZY_FIXTURE_BRIDGE_ENABLE=1`. No such flag is set by normal startup.
-
-The native host requires a real child WebView bound to
-`http://127.0.0.1:<port>/fixture-chat/…`, validates its URL and view identity,
-reserves one prompt before any page command, and blocks subsequent sends.
-Only two workspaces may hold an unresolved debug prompt at once. The
-`LAZY_FIXTURE_EXTENSION_DIR` folder is checked for an unpacked
-manifest with **only loopback scope** before the shared profile can load it.
-No other extension/host permissions are added.
-
-The **fixture-only** Send command now uses native `Webview.eval` to run
-an embedded, fixed-source script `chat_fixture_send.js` on the owned
-loopback fixture. The old page-visible `window.postMessage` command and
-its extension handler have been **removed**. The page can affect the result
-of its own synthetic DOM, but it can no longer impersonate a command to
-the native host through that channel. The extension retains status
-observation through internal `chrome.runtime` messages; native status
-currently samples the owned fixture `#status` and returns
-`observationTrusted=false`, `sourceVerified=false` and
-`nextPromptAllowed=false`. A queued `eval` is not a verified Send or
-ChatGPT response; uncertain sends remain held without retry.
-
-The source can be reviewed via [native fixture QA](../../../docs/validation/chat-fixture-native-webview-2026-11-11.md).
-**Rust compilation and installed Windows WebView2 behavior remain unverified.**
+The former installed debug-only MCP send/status capabilities and native bridge state are removed. The native pipe rejects the old request field; the original fixed synthetic DOM script is retained only for offline VM regression. The separate Node test bridge and loopback extension remain available for isolated tests, not normal MCP startup or ChatGPT transport. See [historical native fixture QA](../../../docs/validation/chat-fixture-native-webview-2026-11-11.md). Current retirement regressions are authored, NOT_EXECUTED.
 
 ## Immutable fixture bundle / profile isolation
 
@@ -100,6 +73,6 @@ hashes **and** running `npm run test:fixture-extension-integrity`.
 No file should be modified in an installed extension directory in place.
 
 This does **not** guarantee that WebView2 installed the extension.
-There is no privileged page-to-host message interface in the direct-send
-fixture. A trusted extension-to-host status transport for untrusted pages,
+There is no privileged page-to-host message interface in the retained offline
+fixture. The legacy debug-profile loader remains with the held desktop consumers. A trusted extension-to-host status transport for untrusted pages,
 Gate 0, and real Windows tests remain separate.

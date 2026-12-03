@@ -1,7 +1,7 @@
 use serde_json::{json, Value};
 
 // Installed Rust MCP discovery metadata; neither an approval nor a dispatch.
-pub(crate) const CAPABILITIES: [(&str, &str); 26] = [
+pub(crate) const CAPABILITIES: [(&str, &str); 24] = [
     ("helium_connection.ensure", "Ensure the provisioned Helium link; optionally bind one saved workspace's unique existing tab as metadata after recovery checks, no navigation or execution grant"),
     ("code_mode.catalog", "Discover the bounded read-only Code Mode SDK and available tools"),
     ("code_mode.execute", "Compose bounded reads, an explicit local Helium binding preflight, or one native manual draft; no ChatGPT send"),
@@ -38,8 +38,6 @@ pub(crate) const CAPABILITIES: [(&str, &str); 26] = [
     ("workspace_browser.observe", "Unavailable during Helium migration; embedded supporting-tab observation retired from installed MCP"),
     ("workspace_chat.prepare_handoff", "Prepare an operator-reviewed ordinary ChatGPT prompt; manual copy only, no send or reply access"),
     ("workspace_chat.rollover_status", "Read saved bookmark rollover state only; no live browser proof, transcript or send grant"),
-    ("workspace_chat.fixture_send", "Debug-only Send to owned localhost synthetic chat (not ChatGPT)"),
-    ("workspace_chat.fixture_status", "Read debug-only synthetic chat observation; not a verified reply"),
 ];
 
 // Native catalog is the owner of effects for the installed MCP. Only
@@ -72,8 +70,6 @@ fn code_mode_native_policy(name: &str) -> (&'static str, &'static str, Option<&'
             ("DRAFT", "OWNED_MANUAL_HANDOFF", Some("handoff.prepare"))
         }
         "workspace_chat.rollover_status" => ("READ", "OWNED_WORKSPACE", None),
-        "workspace_chat.fixture_send" => ("DEBUG", "NATIVE_DEBUG_TEST_ONLY", None),
-        "workspace_chat.fixture_status" => ("DEBUG", "NATIVE_DEBUG_TEST_ONLY", None),
         _ => ("UNCLASSIFIED", "DENY", None),
     }
 }

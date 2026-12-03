@@ -323,7 +323,7 @@ is still required before claiming an absolute wall-clock bound.
 
 ## Universal MCP clients → ordinary ChatGPT target — NOT AUTOMATED
 
-The operator-selected [canonical chat-first product](../docs/architecture/universal-chatgpt-workflow.md) accepts **any actually verified compatible MCP client** for an authorized goal, while the conversational destination remains **ordinary persistent ChatGPT Chat (non-temporary)**. Client, optional planner/worker, native host and ChatGPT session are separate identity and capability domains. The regular browser MCP now binds an existing saved Helium workspace; legacy embedded navigation and observation are unavailable. Manual desktop views and explicit debug fixtures remain migration-pending. This is not a supported consumer ChatGPT send/result API. Legacy `goal_run.*` remains Codex V1; `agent_run.*` V2 is preparation/status only; planned `chat_goal.*` and `workspace_chat.submit` are **not registered**. See [universal acceptance gates](../docs/validation/universal-chatgpt-acceptance.md). No ChatGPT Web auto-loop is enabled.
+The operator-selected [canonical chat-first product](../docs/architecture/universal-chatgpt-workflow.md) accepts **any actually verified compatible MCP client** for an authorized goal, while the conversational destination remains **ordinary persistent ChatGPT Chat (non-temporary)**. Client, optional planner/worker, native host and ChatGPT session are separate identity and capability domains. The regular browser MCP now binds an existing saved Helium workspace; legacy embedded navigation and observation are unavailable. The installed native debug fixture capabilities are retired; manual desktop views and their isolated debug-profile loader remain migration-pending. This is not a supported consumer ChatGPT send/result API. Legacy `goal_run.*` remains Codex V1; `agent_run.*` V2 is preparation/status only; planned `chat_goal.*` and `workspace_chat.submit` are **not registered**. See [universal acceptance gates](../docs/validation/universal-chatgpt-acceptance.md). No ChatGPT Web auto-loop is enabled.
 
 ## Synthetic MCP-to-host fixture (source-only, not normal desktop runtime)
 
@@ -331,33 +331,16 @@ The opt-in `workspace_chat.fixture_submit` and `workspace_chat.fixture_status`
 backend is **test-only** behind the existing four public Node gateway tools.
 It is enabled only if trusted test code constructs `CapabilityRouter` with an
 explicit `ChatFixtureHostBridge` provider; normal Node gateway startup and
-the installed Rust desktop MCP **do not inject or enable the Node provider**. Separately, the Rust desktop now includes debug-only `workspace_chat.fixture_send` / `workspace_chat.fixture_status` behind `LAZY_FIXTURE_BRIDGE_ENABLE=1`. These Rust fixture commands are disabled on normal/release startup, only address owned loopback fixtures, and have no verified Windows runtime transport. Admission and
+the installed Rust desktop MCP **do not inject or enable the Node provider**. The former native Rust fixture capabilities are no longer registered or dispatched. Admission and
 execution callbacks are supplied by the trusted fixture host, not by a page or
 model; only loopback `/fixture-chat/` is accepted. The bridge's status does
 not return user input or assistant response text. It is not a functioning
 native IPC or WebView2 integration. See [acceptance evidence](../docs/validation/chat-fixture-mcp-bridge-2026-11-11.md)
 and [planned host integration](../docs/architecture/codex-chat-workspace-plan.md).
 
-## Debug-only Rust fixture stage — NOT Windows accepted
+## Retired native Rust fixture stage
 
-The installed Rust MCP facade still exposes **four public tools**. Its
-deferred `workspace_chat.fixture_send` and
-`workspace_chat.fixture_status` commands route through the existing
-session-/executable-checked Windows named pipe, then use Tauri/WebView2
-on **owned loopback pages** only. This code is compiled only under the
-Windows module and is gated off in normal/release operation. The
-native host sends an embedded script through its own `Webview.eval`
-interface directly to the owned fixture; the former page-visible
-`window.postMessage` command channel was retired. The extension still
-observes fixture status; browser status is **not** an authenticated
-response completion or GitHub evidence. No production ChatGPT transport
-is installed.
-
-Status is observational and cannot unlock the next prompt. Rust
-compilation, the installed shared-profile extension lifecycle, named-pipe
-request delivery and actual WebView2 callback behavior are all
-`NOT_EXECUTED` / `NOT_VERIFIED` against this source revision.
-See [verification limits](../docs/validation/chat-fixture-native-webview-2026-11-11.md).
+The embedded WebView2 debug bridge, its native state and installed capability entries `workspace_chat.fixture_send` / `workspace_chat.fixture_status` are removed. The private native pipe rejects former fixture requests. The four public MCP tools remain unchanged. The independent loopback and offline VM regression fixtures are retained; the legacy desktop debug-profile loader is held with its current embedded consumers. Historical evidence: [native fixture QA](../docs/validation/chat-fixture-native-webview-2026-11-11.md). Current Rust tests NOT_EXECUTED.
 
 ## Host-injected GitHub goal progression review (Node gateway, read-only)
 

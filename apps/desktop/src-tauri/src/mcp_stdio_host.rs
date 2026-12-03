@@ -402,21 +402,6 @@ fn call(params: &Value) -> Result<Value, String> {
                     json!({"manualChatAction":"prepare_handoff","arguments":arguments}),
                 );
             }
-            // Debug-only path. An ordinary client cannot turn on the native
-            // feature flag through MCP arguments; the Windows host owns it.
-            if let Some(action) = name.strip_prefix("workspace_chat.fixture_") {
-                if params["name"] == "describe_capability" {
-                    return Ok(json!({"name":name,"description":description,
-                        "inputSchema":crate::chat_fixture_native::schema(action)}));
-                }
-                if !matches!(action, "send" | "status") {
-                    return Err("UNKNOWN_CAPABILITY".into());
-                }
-                let args = object_or_parsed(&input["arguments"])?;
-                return crate::browser_mcp_pipe::request(
-                    json!({"fixtureAction":action,"arguments":args}),
-                );
-            }
             let action = name.trim_start_matches("workspace_browser.");
             if params["name"] == "describe_capability" {
                 let mut schema = json!({"type":"object","properties":{"workspaceId":{"type":"string","pattern":"^workspace-(0[1-9]|10)$"}},"required":["workspaceId"],"additionalProperties":false});
@@ -907,6 +892,18 @@ mod tests {
         ] {
             assert_eq!(super::call(&json!({"name":"invoke_capability","arguments":{
                 "name":"code_mode.execute","arguments":args}})), Err("INVALID_ARGUMENTS".into()));
+        }
+    }
+
+    #[test]
+    fn retired_native_fixture_is_not_discoverable_or_invocable() {
+        assert!(super::search_capabilities("workspace_chat.fixture").is_empty());
+        for name in ["workspace_chat.fixture_send", "workspace_chat.fixture_status"] {
+            for tool in ["describe_capability", "invoke_capability"] {
+                assert_eq!(super::call(&json!({"name":tool,"arguments":{
+                    "name":name,"arguments":{"workspaceId":"workspace-01"}}})),
+                    Err("UNKNOWN_CAPABILITY".into()));
+            }
         }
     }
 
