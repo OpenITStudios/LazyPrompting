@@ -12,19 +12,15 @@ The package contains the projected Helium manifest and its declared Companion as
 
 ## Local metadata pairing (source-only)
 
-The native host name is `com.openitstudios.lazyprompting`. The Windows Native Messaging host manifest must point to the absolute path of the verified LazyPrompting executable, use type `stdio` and allow exactly the installed Companion extension ID. Example manifest shape (replace the placeholders; no secrets in this file):
+The native host name is `com.openitstudios.lazyprompting`. The Windows Native Messaging host manifest must point to the absolute path of the verified LazyPrompting executable, use type `stdio` and allow exactly the installed Companion extension ID. Use the existing packager to generate a JSON draft with the verified installed executable path and Companion ID:
 
-```json
-{
-  "name": "com.openitstudios.lazyprompting",
-  "description": "LazyPrompting metadata relay",
-  "path": "<absolute Windows path to lazyprompting-desktop.exe>",
-  "type": "stdio",
-  "allowed_origins": ["chrome-extension://<installed-extension-id>/"]
-}
+```powershell
+node scripts/package-helium-companion.mjs --native-host-manifest "C:\Program Files\LazyPrompting\lazyprompting-desktop.exe" "<installed-extension-id>"
 ```
 
-**Registration is not automatic.** Upstream [Helium Windows branding patch](https://github.com/imputnet/helium-windows/blob/9e61b8ba985c94afb7d0d5c110c3d1d0039535d4/patches/helium/windows/change-branding.patch) changes product branding; [Helium's Chrome-manifest scan patch](https://github.com/imputnet/helium/blob/e48ba34c3d7a78324b5dd948b43f21979f155543/patches/helium/core/scan-chrome-native-messaging-hosts.patch) changes the POSIX lookup and does not establish Windows registration. [Chromium Windows lookup](https://github.com/chromium/chromium/blob/main/chrome/browser/extensions/api/messaging/launch_context_win.cc) uses the Chromium key before Chrome fallback for Chromium-branded builds. HKCU\\Software\\Chromium\\NativeMessagingHosts\\com.openitstudios.lazyprompting is a source-derived candidate, not a verified installed Helium key. Confirm the exact supported Helium build before registering a manifest, never register across multiple browser keys as a guess. Do not overwrite another host registration. See [Native Messaging reference](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging).
+Replace both inputs with the actual values. This mode prints JSON to stdout only; it does not install, create a manifest file, write the registry, launch a browser, grant permissions or inspect credentials. Path syntax and the exact extension ID are checked, but executable existence, publisher identity, installed build compatibility and registry lookup still require separate local evidence. Do not commit the installation-specific output.
+
+**Registration is not automatic.** Upstream [Helium Windows branding patch](https://github.com/imputnet/helium-windows/blob/9e61b8ba985c94afb7d0d5c110c3d1d0039535d4/patches/helium/windows/change-branding.patch) changes product branding; [Helium's Chrome-manifest scan patch](https://github.com/imputnet/helium/blob/e48ba34c3d7a78324b5dd948b43f21979f155543/patches/helium/core/scan-chrome-native-messaging-hosts.patch) changes the POSIX lookup and does not establish Windows registration. [Chromium Windows lookup](https://github.com/chromium/chromium/blob/main/chrome/browser/extensions/api/messaging/launch_context_win.cc) shows that the browser checks the 32-bit then 64-bit registry view, and checks HKCU before HKLM when user-level hosts are permitted. Within each view a Chromium-branded build checks the Chromium key before Chrome fallback. The Chromium HKCU key is a source-derived candidate, not a verified installed Helium key; the Helium branding patch alone does not establish this lookup. Confirm the exact supported Helium build before registering a manifest, never register across multiple browser keys as a guess. Do not overwrite another host registration. See [Native Messaging reference](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging).
 
 After confirmed registration, perform one authorized setup: enter the popup's extension ID in Desktop → Connections → Extension setup, choose Set up trusted connection, then paste the 43-character one-use code into Companion and select Set up connection. No active ChatGPT tab is required for this step. Grant optional nativeMessaging only if intended. The host stores a derived local metadata key in Windows Credential Manager, and Companion stores a non-exportable key in extension-origin IndexedDB. Neither stores the code or a ChatGPT credential. These are local trust records, not protection against arbitrary same-user malware.
 

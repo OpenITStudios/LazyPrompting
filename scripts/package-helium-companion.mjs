@@ -1,6 +1,6 @@
 /* Package the single production Companion for Helium. Legacy desktop consumers are unchanged. */
 import {mkdir,readFile,copyFile,writeFile} from "node:fs/promises";
-import {resolve,dirname,join} from "node:path";
+import {resolve,dirname,join,win32} from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const canonical=join(root,"apps/desktop/browser-extension/chatgpt-composer");
@@ -31,6 +31,19 @@ export function heliumManifest(input){
   content_scripts:[{...entry,js:[...entry.js,"companion/native-session.js"]}]
  };
 }
+// Draft the host manifest from explicit installer/operator inputs only.
+// No registry, browser profile, extension permissions or credential access.
+export function nativeHostManifest(executable,extensionId){
+ if(typeof executable!=="string"||!/^[A-Za-z]:[\\/]/.test(executable)||
+    /[<>:"|?*\x00-\x1f]/.test(executable.slice(2))||
+    win32.basename(executable).toLowerCase()!=="lazyprompting-desktop.exe")
+  throw Error("HELIUM_HOST_EXECUTABLE_PATH_REQUIRED");
+ if(typeof extensionId!=="string"||!/^[a-p]{32}$/.test(extensionId))
+  throw Error("HELIUM_EXTENSION_ID_REQUIRED");
+ return {name:"com.openitstudios.lazyprompting",
+  description:"LazyPrompting metadata relay",path:win32.normalize(executable),
+  type:"stdio",allowed_origins:[`chrome-extension://${extensionId}/`]};
+}
 export async function packageHelium(){
  const manifest=heliumManifest(JSON.parse(await readFile(join(canonical,"manifest.json"),"utf8")));
  await mkdir(dirname(output),{recursive:true});
@@ -44,7 +57,15 @@ export async function packageHelium(){
  await writeFile(join(output,"manifest.json"),JSON.stringify(manifest,null,2)+"\n");
  return output;
 }
+async function main(args){
+ if(args.length===3&&args[0]==="--native-host-manifest"){
+  console.log(JSON.stringify(nativeHostManifest(args[1],args[2]),null,2));
+  return;
+ }
+ if(args.length!==0)throw Error("HELIUM_PACKAGE_ARGUMENTS_INVALID");
+ console.log("Helium unpacked extension: "+await packageHelium());
+}
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url)
- packageHelium().then(folder=>console.log("Helium unpacked extension: "+folder))
+ main(process.argv.slice(2))
  .catch(error=>{console.error("Packaging stopped: "+error.message);process.exitCode=1;});
 

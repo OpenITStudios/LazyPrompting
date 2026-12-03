@@ -1,11 +1,24 @@
 /* Single production Helium manifest contract, authored not run. */
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {heliumManifest} from "../scripts/package-helium-companion.mjs";
+import {heliumManifest,nativeHostManifest} from "../scripts/package-helium-companion.mjs";
 const read=async path=>readFile(new URL("../"+path,import.meta.url),"utf8");
 const canonical="apps/desktop/browser-extension/chatgpt-composer/";
 const source=JSON.parse(await read(canonical+"manifest.json"));
 const helium=heliumManifest(source);
+// A draft manifest is separate from packaging and registration.
+const hostExe=String.raw`C:\Program Files\LazyPrompting\lazyprompting-desktop.exe`;
+const installedId="a".repeat(32);
+assert.deepEqual(nativeHostManifest(hostExe,installedId),{
+ name:"com.openitstudios.lazyprompting",description:"LazyPrompting metadata relay",
+ path:hostExe,type:"stdio",allowed_origins:["chrome-extension://"+installedId+"/"]
+});
+for(const path of ["lazyprompting-desktop.exe","C:lazyprompting-desktop.exe",
+ "/tmp/lazyprompting-desktop.exe","C:/other.exe","C:/bad*/lazyprompting-desktop.exe"])
+ assert.throws(()=>nativeHostManifest(path,installedId),/HELIUM_HOST_EXECUTABLE_PATH_REQUIRED/);
+for(const id of ["*","a".repeat(31),"q".repeat(32),"A".repeat(32),"chrome-extension://"+installedId+"/"])
+ assert.throws(()=>nativeHostManifest(hostExe,id),/HELIUM_EXTENSION_ID_REQUIRED/);
+
 assert.deepEqual(source.permissions,[]);
 assert.equal(source.background,undefined);
 assert.equal(source.action,undefined);

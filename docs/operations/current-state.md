@@ -62,6 +62,8 @@ Backend retirement source increment: remove the installed native WebView2 synthe
 
 Backend retirement continuation: remove the isolated WebView2 fixture profile branch, loopback extension loader and native fixture hash verifier. Retain offline synthetic assets and tests, the ordinary byte-verified Companion loader, existing browser profile data and manual desktop controls. Old fixture environment opt-in/path fails closed rather than redirecting to the signed-in profile. Update held native profile/memory regression to use explicit isolated blank views instead of retired MCP browser routes; fix the manual-handoff source assertion boundary after debug dispatch retirement. No new dependency, permissions or UI change. Tests NOT_EXECUTED; remaining WebView2 dependencies have active desktop consumers.
 
+Native registration preparation: reuse the existing Helium packager to emit a native host manifest draft from one explicit absolute Windows LazyPrompting executable path and one exact installed Companion extension ID. No registry writes, installer changes, permission grants, browser launch, secrets or additional package. Chromium source and pinned Helium branding/POSIX patches were reviewed; installed Windows lookup still needs exact build evidence, so registration is held. Negative source tests authored, NOT_EXECUTED. Consumer transport remains blocked.
+
 ## Open issues for the Codex workflow
 
 [Bukti Windows dan feedback perbaikan](../validation/windows-evidence-2026-11-21/README.md) memuat hasil teknis yang dapat dibagikan serta urutan pemeriksaan pada aplikasi terpasang.
