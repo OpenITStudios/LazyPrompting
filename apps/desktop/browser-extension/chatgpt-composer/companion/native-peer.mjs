@@ -1,7 +1,7 @@
 // Metadata-only peer for the single Companion connection owner.
 // No chrome API, storage, DOM access or background activation in this module.
 // The service worker must supply a browser-derived route and an explicitly
-// opened native port; the production manifest does not load this file yet.
+// opened native port. The Helium-only worker owns activation.
 const encoder=new TextEncoder();
 const PAIR="lazyprompting-helium-pair-v1";
 const FRAME="lazyprompting-helium-frame-v1";
@@ -30,9 +30,17 @@ const sameRoute=(a,b)=>routeValid(a)&&a.tabId===b.tabId&&
  a.documentId===b.documentId&&a.attachId===b.attachId;
 const size=value=>encoder.encode(JSON.stringify(value)).length;
 
+// Exactly 32 bytes, canonical unpadded RFC 4648 base64url.
+export const validPairingCode=code=>typeof code==="string"&&
+ /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/.test(code);
+function decodePairingCode(code){
+ if(!validPairingCode(code))throw Error("HELIUM_PAIR_INPUT");
+ return Uint8Array.from(atob(code.replace(/-/g,"+").replace(/_/g,"/")+"="),c=>c.charCodeAt(0));
+}
+
 export async function openMetadataPeer({port,extensionId,code,cryptoImpl=globalThis.crypto}) {
  if(!port||!/^[a-p]{32}$/.test(extensionId??"")||
-    !/^[0-9a-f]{64}$/.test(code??"")||!cryptoImpl?.subtle){
+    !validPairingCode(code)||!cryptoImpl?.subtle){
   try{port?.disconnect()}catch{}
   throw Error("HELIUM_PAIR_INPUT");
  }
@@ -80,7 +88,7 @@ export async function openMetadataPeer({port,extensionId,code,cryptoImpl=globalT
   return JSON.parse(frame.payload);
  }
  try{
-  const raw=Uint8Array.from(code.match(/../g),v=>Number.parseInt(v,16));
+  const raw=decodePairingCode(code);
   code=null;
   let secret;
   try{secret=await importKey(raw)}finally{raw.fill(0)}

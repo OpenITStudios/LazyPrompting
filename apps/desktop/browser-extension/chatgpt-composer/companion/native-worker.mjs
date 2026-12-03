@@ -1,5 +1,5 @@
 // Helium package only. One native port per regular profile; no auto-reconnect.
-import {openMetadataPeer} from "./native-peer.mjs";
+import {openMetadataPeer,validPairingCode} from "./native-peer.mjs";
 const HOST="com.openitstudios.lazyprompting";
 const MAX=10;
 const runtime=chrome.runtime;
@@ -96,7 +96,7 @@ async function requestAttach(tabId){
 }
 async function pair(message){
  if(peer?.isOpen()||attempt)throw Error("HELIUM_ALREADY_PAIRED");
- if(!/^[0-9a-f]{64}$/.test(message.code??""))throw Error("HELIUM_PAIR_INPUT");
+ if(!validPairingCode(message.code))throw Error("HELIUM_PAIR_INPUT");
  // Reserve before awaits so concurrent popup requests cannot open two ports.
  const reservation={disconnect(){}};
  let own=reservation,connected=null;

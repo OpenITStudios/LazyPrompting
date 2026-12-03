@@ -27,6 +27,10 @@
  let workspaceState=$state(createWorkspaceState());
  let connectionsOpen=$state(false);
  let heliumExtensionId=$state("");
+ let heliumSetupOpen=$state(true);
+ const heliumIdPreference="lp.helium.extension-id";
+ function rememberedHeliumId(){try{const id=localStorage.getItem(heliumIdPreference)??"";return /^[a-p]{32}$/.test(id)?id:"";}catch{return "";}}
+ function rememberHeliumId(id:string){try{localStorage.setItem(heliumIdPreference,id);}catch{/* Public UI preference only. */}}
  let heliumCode=$state("");
  let heliumStatus=$state("Not checked");
  let heliumBusy=$state(false);
@@ -38,9 +42,16 @@
   try{
    if(action==="begin"){
     clearHeliumCode();
-    const code=await invoke<string>("helium_pair_begin",{extensionId:heliumExtensionId.trim()});
-    if(connectionsOpen){heliumCode=code;heliumExpiry=setTimeout(clearHeliumCode,120000);}
-    heliumStatus="Pairing code issued";
+    const extensionId=heliumExtensionId.trim();
+    const code=await invoke<string>("helium_pair_begin",{extensionId});
+    rememberHeliumId(extensionId);heliumSetupOpen=false;
+    if(!connectionsOpen){await invoke("helium_pair_end");heliumStatus="Disconnected";return;}
+    heliumCode=code;heliumExpiry=setTimeout(clearHeliumCode,120000);
+    try{
+     if(!navigator.clipboard?.writeText)throw Error("CLIPBOARD_UNAVAILABLE");
+     await navigator.clipboard.writeText(code);
+     heliumStatus="Code copied — paste in Companion";
+    }catch{heliumStatus="Copy the code below";}
    }else if(action==="end"){
     await invoke("helium_pair_end");clearHeliumCode();heliumStatus="Disconnect requested";
    }else{
@@ -1589,6 +1600,8 @@
   }
  }
  onMount(()=>{
+  heliumExtensionId=rememberedHeliumId();
+  heliumSetupOpen=!heliumExtensionId;
  let active=true;
  let stopAddressListener:(()=>void)|undefined;
  let stopOpenedListener:(()=>void)|undefined;
@@ -1814,11 +1827,11 @@
      </div>
      <div class="lp-connection-list" aria-label="Helium metadata connection">
       <p>Helium — {heliumStatus}</p>
-      <label>Companion extension ID
+      <details bind:open={heliumSetupOpen}><summary>Extension setup</summary><label>Companion extension ID
        <input bind:value={heliumExtensionId} maxlength="32" autocomplete="off" spellcheck={false} disabled={heliumBusy}/>
-      </label>
-      <button type="button" class="lp-focus-button" disabled={!nativeDesktop||heliumBusy||!(/^[a-p]{32}$/).test(heliumExtensionId.trim())} onclick={()=>heliumPair("begin")}>Generate pairing code</button>
-      {#if heliumCode}<p>Copy this one-use code into the Companion popup (expires in 120 seconds).</p><input aria-label="Pairing code" readonly value={heliumCode} autocomplete="off" spellcheck={false}/>{/if}
+      </label></details>
+      <button type="button" class="lp-focus-button" disabled={!nativeDesktop||heliumBusy||!(/^[a-p]{32}$/).test(heliumExtensionId.trim())} onclick={()=>heliumPair("begin")}>Copy pairing code</button>
+      {#if heliumCode}<p>Paste the one-use code into Companion (expires in 120 seconds).</p><input aria-label="Pairing code" readonly value={heliumCode} autocomplete="off" spellcheck={false}/>{/if}
       <button type="button" class="lp-focus-button" disabled={!nativeDesktop||heliumBusy} onclick={()=>heliumPair("status")}>Refresh</button>
       <button type="button" class="lp-focus-button" disabled={!nativeDesktop||heliumBusy} onclick={()=>heliumPair("end")}>Disconnect</button>
       <p>Metadata only. Workspace binding and automated prompting are unavailable.</p>

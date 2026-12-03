@@ -89,12 +89,16 @@ console.log("Helium packages one canonical Companion (source-only assertion).");
 // Independent Node HMAC fixture for the browser peer. No browser, native
 // listener, credentials, registration or actual runtime acceptance implied.
 const {createHmac,webcrypto}=await import("node:crypto");
-const {openMetadataPeer}=await import("../"+canonical+"companion/native-peer.mjs");
-const id="a".repeat(32),code="17".repeat(32);
+const {openMetadataPeer,validPairingCode}=await import("../"+canonical+"companion/native-peer.mjs");
+const id="a".repeat(32),secret=Buffer.alloc(32,0x17),code=secret.toString("base64url");
+assert.equal(code,"FxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxc");
+assert.equal(code.length,43);
+assert.ok(validPairingCode(code));
+for(const invalid of ["123456","17".repeat(32),code+"=",code.slice(0,-1)+"B",code.slice(1)," "+code])assert.equal(validPairingCode(invalid),false);
 function fakePort({tamperChallenge=false,tamperReceipt=false}={}){
  const listeners=new Set(),disconnects=new Set();
  let phase=0,client,key,host=Buffer.alloc(32,8),out=0,inc=0;
- const pair=(direction)=>createHmac("sha256",Buffer.from(code,"hex"))
+ const pair=(direction)=>createHmac("sha256",secret)
   .update("lazyprompting-helium-pair-v1\0"+direction+"\0"+id)
   .update(client).update(host).digest();
  const mac=(direction,seq,payload)=>{

@@ -338,6 +338,27 @@ struct PairChallenge {
     host_proof: [u8; 32],
 }
 
+// Compact transport-independent representation of the same 256-bit secret.
+// RFC 4648 base64url, no padding. No reduced entropy or new dependency.
+fn pairing_code(secret: &[u8; 32]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let mut result = String::with_capacity(43);
+    for chunk in secret.chunks(3) {
+        let a = chunk[0];
+        let b = chunk.get(1).copied().unwrap_or(0);
+        let c = chunk.get(2).copied().unwrap_or(0);
+        result.push(ALPHABET[(a >> 2) as usize] as char);
+        result.push(ALPHABET[(((a & 3) << 4) | (b >> 4)) as usize] as char);
+        if chunk.len() > 1 {
+            result.push(ALPHABET[(((b & 15) << 2) | (c >> 6)) as usize] as char);
+        }
+        if chunk.len() > 2 {
+            result.push(ALPHABET[(c & 63) as usize] as char);
+        }
+    }
+    result
+}
+
 struct PairingOffer {
     secret: [u8; 32],
     extension_id: String,
@@ -359,7 +380,7 @@ impl PairingOffer {
         if Instant::now() >= self.expires {
             return Err("HELIUM_PAIR_EXPIRED");
         }
-        Ok(self.secret.iter().map(|byte| format!("{byte:02x}")).collect())
+        Ok(pairing_code(&self.secret))
     }
 
     // Consumes the offer even on failure. Origin syntax alone is not proof.
@@ -976,7 +997,7 @@ mod tests {
 
     fn pairing_fixture() -> (PairedRoutes, [u8; 32]) {
         let offer = PairingOffer::issue(&"a".repeat(32)).unwrap();
-        assert_eq!(offer.operator_code().unwrap().len(), 64);
+        assert_eq!(offer.operator_code().unwrap().len(), 43);
         let secret = offer.secret;
         let id = offer.extension_id.clone();
         let nonce = [9; 32];
@@ -1083,6 +1104,13 @@ mod tests {
         assert_eq!(serde_json::from_str::<serde_json::Value>(&frame.payload).unwrap(),
             serde_json::json!({"type":"detached","route":route}));
         assert!(paired.routes.entries.is_empty());
+    }
+
+    #[test]
+    fn compact_pairing_code_preserves_all_32_bytes() {
+        assert_eq!(pairing_code(&[0; 32]), "A".repeat(43));
+        assert_eq!(pairing_code(&[255; 32]), format!("{}8", "_".repeat(42)));
+        assert_eq!(pairing_code(&[0x17; 32]), "FxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxc");
     }
 
 }
