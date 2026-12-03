@@ -124,12 +124,13 @@ export async function openMetadataPeer({port,extensionId,code,credential,persist
   if(closed)throw Error("HELIUM_LINK_CLOSED");
  }catch(error){close();throw error;}
 
- async function routeExchange(type,route){
-  if(closed||busy||!routeValid(route))throw Error("HELIUM_ROUTE_UNAVAILABLE");
+ async function routeExchange(type,route,chatDigest){
+  if(closed||busy||!routeValid(route)||
+     (type==="attach"&&!/^[0-9a-f]{64}$/.test(chatDigest??"")))throw Error("HELIUM_ROUTE_UNAVAILABLE");
   busy=true;
   const target={tabId:route.tabId,documentId:route.documentId,attachId:route.attachId};
   try{
-   const seq=outgoing+1,payload=JSON.stringify({type,route:target});
+   const seq=outgoing+1,payload=JSON.stringify(type==="attach"?{type,route:target,chatDigest}:{type,route:target});
    if(!Number.isSafeInteger(seq)||encoder.encode(payload).length>MAX_PAYLOAD)
     throw Error("HELIUM_SIGNED_SEQUENCE");
    const mac=Array.from(new Uint8Array(await sign(key,frameInput("client-to-host",seq,payload))));
@@ -138,8 +139,9 @@ export async function openMetadataPeer({port,extensionId,code,credential,persist
    const reply=await readSigned(await exchange({seq,payload,mac}));
    if(type==="attach"){
     if(!exact(reply,"type,value")||reply.type!=="status"||
-       !exact(reply.value,"bindingRevision,route,status")||!sameRoute(reply.value.route,target)||
-       reply.value.status!=="disconnected"||reply.value.bindingRevision!==null)
+       !exact(reply.value,"bindingRevision,route,status,workspaceCandidate")||!sameRoute(reply.value.route,target)||
+       reply.value.status!=="disconnected"||reply.value.bindingRevision!==null||
+       (reply.value.workspaceCandidate!==null&&!/^workspace-(0[1-9]|10)$/.test(reply.value.workspaceCandidate)))
      throw Error("HELIUM_ROUTE_RECEIPT");
    }else if(!exact(reply,"route,type")||reply.type!=="detached"||!sameRoute(reply.route,target)){
     throw Error("HELIUM_ROUTE_RECEIPT");
@@ -148,6 +150,6 @@ export async function openMetadataPeer({port,extensionId,code,credential,persist
   }catch(error){close();throw error;}
   finally{busy=false;}
  }
- return Object.freeze({attach:route=>routeExchange("attach",route),
+ return Object.freeze({attach:(route,digest)=>routeExchange("attach",route,digest),
   detach:route=>routeExchange("detach",route),close,isOpen:()=>!closed});
 }

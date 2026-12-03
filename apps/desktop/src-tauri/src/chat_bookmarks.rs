@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
     fs::{self, OpenOptions},
-    io::Write,
+    io::{Read, Write},
     os::windows::ffi::OsStrExt,
     path::{Path, PathBuf},
     sync::Mutex,
@@ -177,7 +177,9 @@ fn read_record_at(root: &Path, id: &str) -> Result<Option<Bookmark>, String> {
         Err(_) => return Err("BOOKMARK_READ_FAILED".into()),
         _ => {}
     }
-    let bytes = fs::read(path).map_err(|_| "BOOKMARK_READ_FAILED")?;
+    let mut bytes = Vec::new();
+    fs::File::open(path).map_err(|_| "BOOKMARK_READ_FAILED")?
+        .take(4_097).read_to_end(&mut bytes).map_err(|_| "BOOKMARK_READ_FAILED")?;
     if bytes.len() > 4_096 {
         return Err("BOOKMARK_INVALID".into());
     }
@@ -209,6 +211,32 @@ fn read_record_at(root: &Path, id: &str) -> Result<Option<Bookmark>, String> {
 
 fn read_at(root: &Path, id: &str) -> Result<Option<String>, String> {
     Ok(read_record_at(root, id)?.map(|record| record.chat_url))
+}
+
+// Resolve an authenticated Helium route's URL digest against the canonical
+// saved bookmarks only. This is a read-only candidate, not a binding,
+// lease, account proof or outbox reconciliation. Never create a bookmark.
+fn candidate_workspace_at(root: &Path, digest: &str) -> Result<Option<String>, String> {
+    if digest.len() != 64 || !digest.bytes().all(|b|
+        b.is_ascii_digit() || matches!(b, b'a'..=b'f')) {
+        return Err("HELIUM_INVALID_CHAT_DIGEST".into());
+    }
+    let mut candidate = None;
+    for n in 1..=10 {
+        let id = format!("workspace-{n:02}");
+        if read_at(root, &id)?.is_some_and(|saved| plugin_digest_matches(&saved, digest)) {
+            if candidate.is_some() { return Err("HELIUM_AMBIGUOUS_BOOKMARK".into()); }
+            candidate = Some(id);
+        }
+    }
+    Ok(candidate)
+}
+
+pub(crate) fn helium_workspace_candidate(root: &Path, digest: &str)
+    -> Result<Option<String>, String> {
+    // Never wait behind a bookmark mutation in the metadata receive task.
+    let _lock = LOCK.try_lock().map_err(|_| "BOOKMARK_BUSY")?;
+    candidate_workspace_at(root, digest)
 }
 
 fn rollover_status_at(root: &Path, id: &str, actual: &Url) -> Result<Value, String> {
@@ -1066,4 +1094,24 @@ mod tests {
         assert!(read_at(&root, "workspace-01").unwrap().is_none());
         let _ = fs::remove_dir_all(root);
     }
+    #[test]
+    fn helium_candidate_matches_only_one_existing_bookmark() {
+        let mut nonce = [0u8;16];
+        getrandom::getrandom(&mut nonce).unwrap();
+        let tag:String = nonce.iter().map(|b| format!("{b:02x}")).collect();
+        let root = std::env::temp_dir().join(format!("lp-helium-candidate-{tag}"));
+        let chat = "https://chatgpt.com/c/12345678-abcd-4def-9012-123456789abc";
+        let digest = chat_digest(chat);
+        assert_eq!(candidate_workspace_at(&root, &digest).unwrap(), None);
+        save_at(&root, "workspace-03", chat).unwrap();
+        assert_eq!(candidate_workspace_at(&root, &digest).unwrap(), Some("workspace-03".into()));
+        assert_eq!(candidate_workspace_at(&root, &"a".repeat(64)).unwrap(), None);
+        assert!(candidate_workspace_at(&root, "invalid").is_err());
+        let mut duplicate = read_record_at(&root, "workspace-03").unwrap().unwrap();
+        duplicate.workspace_id = "workspace-04".into();
+        write_record_at(&root, "workspace-04", &duplicate).unwrap();
+        assert_eq!(candidate_workspace_at(&root, &digest).unwrap_err(), "HELIUM_AMBIGUOUS_BOOKMARK");
+        let _ = fs::remove_dir_all(root);
+    }
+
 }

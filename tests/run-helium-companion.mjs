@@ -95,7 +95,7 @@ assert.equal(code,"FxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxc");
 assert.equal(code.length,43);
 assert.ok(validPairingCode(code));
 for(const invalid of ["123456","17".repeat(32),code+"=",code.slice(0,-1)+"B",code.slice(1)," "+code])assert.equal(validPairingCode(invalid),false);
-function fakePort({tamperChallenge=false,tamperReceipt=false,provision=false,pairSecret=secret,onProvisioned=()=>{}}={}){
+function fakePort({tamperChallenge=false,tamperReceipt=false,provision=false,pairSecret=secret,onProvisioned=()=>{},workspaceCandidate=null}={}){
  const listeners=new Set(),disconnects=new Set();
  let phase=0,client,key,host=Buffer.alloc(32,8),out=0,inc=0;
  const pair=(direction)=>createHmac("sha256",pairSecret)
@@ -132,23 +132,24 @@ function fakePort({tamperChallenge=false,tamperReceipt=false,provision=false,pai
    assert.deepEqual(Buffer.from(value.mac),mac("client-to-host",value.seq,value.payload));
    const request=JSON.parse(value.payload);
    assert.ok(["attach","detach"].includes(request.type));
+   if(request.type==="attach")assert.match(request.chatDigest,/^[0-9a-f]{64}$/);
    emit(signed(request.type==="attach"?
-    {type:"status",value:{route:request.route,status:"disconnected",bindingRevision:null}}:
+    {type:"status",value:{route:request.route,status:"disconnected",bindingRevision:null,workspaceCandidate}}:
     {type:"detached",route:request.route}));
   }
  };
 }
-const route={tabId:7,documentId:"synthetic-doc",attachId:1};
+const route={tabId:7,documentId:"synthetic-doc",attachId:1},digest="a".repeat(64);
 const peer=await openMetadataPeer({port:fakePort(),extensionId:id,code,cryptoImpl:webcrypto});
-assert.equal((await peer.attach(route)).value.bindingRevision,null);
+assert.equal((await peer.attach(route,digest)).value.bindingRevision,null);
 assert.equal((await peer.detach(route)).type,"detached");
 assert.equal(peer.send,undefined);
-await assert.rejects(peer.attach({...route,workspaceId:"workspace-01"}),/HELIUM_ROUTE_UNAVAILABLE/);
+await assert.rejects(peer.attach({...route,workspaceId:"workspace-01"},digest),/HELIUM_ROUTE_UNAVAILABLE/);
 peer.close();assert.equal(peer.isOpen(),false);
-await assert.rejects(peer.attach(route),/HELIUM_ROUTE_UNAVAILABLE/);
+await assert.rejects(peer.attach(route,digest),/HELIUM_ROUTE_UNAVAILABLE/);
 await assert.rejects(openMetadataPeer({port:fakePort({tamperChallenge:true}),extensionId:id,code,cryptoImpl:webcrypto}),/HELIUM_PAIR_HOST_PROOF/);
 const bad=await openMetadataPeer({port:fakePort({tamperReceipt:true}),extensionId:id,code,cryptoImpl:webcrypto});
-await assert.rejects(bad.attach(route),/HELIUM_SIGNED_PROOF/);
+await assert.rejects(bad.attach(route,digest),/HELIUM_SIGNED_PROOF/);
 assert.equal(bad.isOpen(),false);
 
 const worker=await read(canonical+"companion/native-worker.mjs");
@@ -190,7 +191,7 @@ await assert.rejects(webcrypto.subtle.exportKey("raw",storedTrust));
 setupPeer.close();
 const reconnectPeer=await openMetadataPeer({port:fakePort({pairSecret:expectedTrust}),extensionId:id,
  credential:storedTrust,cryptoImpl:webcrypto});
-assert.equal((await reconnectPeer.attach(route)).value.status,"disconnected");
+assert.equal((await reconnectPeer.attach(route,digest)).value.status,"disconnected");
 reconnectPeer.close();
 await assert.rejects(openMetadataPeer({port:fakePort(),extensionId:id,credential:storedTrust,cryptoImpl:webcrypto}),/HELIUM_PAIR_HOST_PROOF/);
 await assert.rejects(openMetadataPeer({port:fakePort(),extensionId:id,credential:storedTrust,code,cryptoImpl:webcrypto}),/HELIUM_PAIR_INPUT/);
@@ -198,3 +199,17 @@ let wrote=false;
 await assert.rejects(openMetadataPeer({port:fakePort({provision:true,tamperChallenge:true}),extensionId:id,code,
  persistTrust:async()=>{wrote=true;},cryptoImpl:webcrypto}),/HELIUM_PAIR_HOST_PROOF/);
 assert.equal(wrote,false);
+
+// A signed bookmark candidate is advisory, never a usable binding.
+const candidatePeer=await openMetadataPeer({port:fakePort({workspaceCandidate:"workspace-03"}),extensionId:id,code,cryptoImpl:webcrypto});
+const candidate=await candidatePeer.attach(route,digest);
+assert.equal(candidate.value.workspaceCandidate,"workspace-03");
+assert.equal(candidate.value.bindingRevision,null);
+assert.equal(candidate.value.status,"disconnected");
+candidatePeer.close();
+const wake=await read(canonical+"companion/wake.mjs");
+assert.ok(wake.includes('type:"helium.wake"'));
+assert.ok(!wake.includes("setInterval"));
+assert.ok(worker.includes('fromWake(sender)'));
+assert.ok(worker.includes('crypto.subtle.digest("SHA-256"'));
+assert.ok(nativeSource.includes('BROWSER_ACTIVATION_REQUESTED'));

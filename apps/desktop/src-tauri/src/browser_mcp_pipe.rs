@@ -211,7 +211,7 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                             object.len() == 1 && object.get("heliumEnsure").and_then(Value::as_bool) == Some(true)) {
                             Err("INVALID_HELIUM_ENSURE_REQUEST".into())
                         } else {
-                            let result = app.state::<crate::helium_native_message::HeliumLink>().ensure();
+                            let result = app.state::<crate::helium_native_message::HeliumLink>().ensure(&app);
                             Ok(match result {
                                 Ok(status) => json!({"source":"NATIVE_HOST","status":status,
                                     "workspaceBindingAvailable":false,"automationEnabled":false}),

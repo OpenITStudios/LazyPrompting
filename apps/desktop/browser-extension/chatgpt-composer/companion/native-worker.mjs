@@ -8,11 +8,14 @@ let peer=null,attempt=null,serial=Promise.resolve(),nextAttach=0;
 const entries=new Map();
 const exact=(v,keys)=>v&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).sort().join(",")===keys;
 const popup=runtime.getURL("companion/pairing.html");
+const wake=runtime.getURL("companion/wake.html");
+const fromWake=s=>s?.id===runtime.id&&s.url===wake&&s.frameId===0&&s.documentLifecycle==="active"&&
+ s.tab?.incognito===false&&Number.isInteger(s.tab.id);
 const fromPopup=s=>s?.id===runtime.id&&s.url===popup&&!s.tab&&!s.incognito;
 const eligible=url=>{
  try{
   const u=new URL(url);
-  return u.origin==="https://chatgpt.com"&&/^\/c\/[A-Za-z0-9_-]{1,128}\/?$/.test(u.pathname)&&!u.search&&!u.hash;
+  return u.origin==="https://chatgpt.com"&&!u.username&&!u.password&&/^\/c\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(u.pathname)&&!u.search&&!u.hash;
  }catch{return false;}
 };
 const senderRoute=s=>s?.id===runtime.id&&s.frameId===0&&s.origin==="https://chatgpt.com"&&
@@ -60,14 +63,18 @@ async function attachFromDocument(message,sender){
  return queue(entry,async owner=>{
   if(entry.cancelled)throw Error("HELIUM_STALE_DOCUMENT");
   const route={tabId:sender.tab.id,documentId:sender.documentId,attachId:++nextAttach};
-  await owner.attach(route);
+  // Browser-supplied exact document URL, never page text or a model argument.
+  const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(new URL(sender.url).href));
+  const digest=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
+  if(entry.cancelled||entries.get(route.tabId)!==entry||peer!==owner)throw Error("HELIUM_STALE_DOCUMENT");
+  const reply=await owner.attach(route,digest);
   if(entry.cancelled||entries.get(route.tabId)!==entry){
    await owner.detach(route);
    if(entries.size===0&&peer===owner)close();
    return {status:"DISCONNECTED"};
   }
   entry.route=route;
-  return {status:"PAIRED_METADATA_ONLY"};
+  return {status:"PAIRED_METADATA_ONLY",workspaceCandidate:reply.value.workspaceCandidate};
  });
 }
 async function requestAttach(tabId){
@@ -88,7 +95,7 @@ async function requestAttach(tabId){
   ]);
   if(result?.status!=="PAIRED_METADATA_ONLY"||entries.get(tabId)!==entry||!entry.route)
    throw Error("HELIUM_ATTACH_FAILED");
-  return status();
+  return {...status(),workspaceCandidate:result.workspaceCandidate??null};
  }catch(error){
   if(entries.get(tabId)===entry)invalidate(tabId);
   if(peer===owner&&entries.size===0)close();
@@ -128,9 +135,12 @@ async function activate(code){
 }
 // No polling, no automatic permission request, no new tab or prompt send.
 // Eligible events can authenticate the link, but never auto-attach a tab.
-// An already-idle browser cannot be awakened by this source. A host demand
-// listener must exist; no page navigation, polling or new execution grant.
+// The fixed extension-owned wake page is another demand trigger, not a
+// workspace selection. A host listener and provisioned key are still required.
 async function handle(message,sender){
+ if(fromWake(sender)&&exact(message,"type")&&message.type==="helium.wake"){
+  return peer?.isOpen()?status():attempt?{status:"PAIRING"}:activate();
+ }
  if(fromPopup(sender)){
   if(exact(message,"type")&&message.type==="helium.status")return status();
   if(exact(message,"type")&&message.type==="helium.end"){close();return status();}

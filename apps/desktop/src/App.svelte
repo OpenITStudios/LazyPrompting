@@ -54,7 +54,7 @@
     }catch{heliumStatus="Copy the code below";}
    }else if(action==="connect"){
     const value=await invoke<string>("helium_connect");
-    clearHeliumCode();heliumStatus=value==="WAITING_FOR_BROWSER_EVENT"?"Waiting for Helium":value==="PAIRED_METADATA_ONLY"?"Paired (metadata only)":"Pairing or closing";
+    clearHeliumCode();heliumStatus=value==="BROWSER_ACTIVATION_REQUESTED"?"Helium activation requested":value==="WAITING_FOR_BROWSER_EVENT"?"Waiting for Helium":value==="PAIRED_METADATA_ONLY"?"Paired (metadata only)":"Pairing or closing";
    }else if(action==="forget"){
     await invoke("helium_forget_trust");clearHeliumCode();heliumStatus="Trust removed";
    }else if(action==="end"){

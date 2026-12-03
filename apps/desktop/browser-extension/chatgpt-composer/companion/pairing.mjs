@@ -17,7 +17,8 @@ function render(result){
  currentStatus=result?.status??"ERROR";
  controls();
  status.textContent=result?.status==="PAIRED_METADATA_ONLY"?
-  "Paired (metadata only) — "+result.routes+" attached tab(s)":
+  "Paired (metadata only) — "+result.routes+" attached tab(s)"+
+   (result.workspaceCandidate?" · Saved bookmark match: "+result.workspaceCandidate:""):
   result?.status==="PAIRING"?"Pairing…":
   result?.status==="DISCONNECTED"?"Disconnected":"Connection unavailable. Check native host demand or setup.";
 }
