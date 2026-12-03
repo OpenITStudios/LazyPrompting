@@ -1,5 +1,6 @@
-// Helium package only. One native port per regular profile; no auto-reconnect.
-import {openMetadataPeer,validPairingCode} from "./native-peer.mjs";
+// Helium only. One native port; reconnect on explicit demand/eligible browser events.
+import {openMetadataPeer,validPairingCode,validTrustKey} from "./native-peer.mjs";
+import {loadTrust,saveTrust} from "./native-trust.mjs";
 const HOST="com.openitstudios.lazyprompting";
 const MAX=10;
 const runtime=chrome.runtime;
@@ -94,41 +95,49 @@ async function requestAttach(tabId){
   throw error;
  }finally{clearTimeout(timer);}
 }
-async function pair(message){
+// Shared activation path: manual one-time setup, optional manual reconnect,
+// or a browser event after MCP has opened the provisioned host listener.
+async function activate(tabId,code){
  if(peer?.isOpen()||attempt)throw Error("HELIUM_ALREADY_PAIRED");
- if(!validPairingCode(message.code))throw Error("HELIUM_PAIR_INPUT");
- // Reserve before awaits so concurrent popup requests cannot open two ports.
+ const setup=code!==undefined;
+ if(setup&&!validPairingCode(code))throw Error("HELIUM_PAIR_INPUT");
  const reservation={disconnect(){}};
  let own=reservation,connected=null;
  attempt=reservation;
  try{
-  const tab=await chrome.tabs.get(message.tabId);
+  const tab=await chrome.tabs.get(tabId);
   if(attempt!==reservation||tab.incognito!==false||!eligible(tab.url)||
      !await chrome.permissions.contains({permissions:["nativeMessaging"]}))
    throw Error("HELIUM_PAIR_UNAVAILABLE");
+  const credential=setup?undefined:await loadTrust();
+  if(!setup&&!validTrustKey(credential))throw Error("HELIUM_TRUST_NOT_PROVISIONED");
   if(attempt!==reservation)throw Error("HELIUM_PAIR_CANCELLED");
   const port=runtime.connectNative(HOST);
   attempt=port;own=port;
   port.onDisconnect.addListener(()=>{
-   // Read lastError to avoid unchecked runtime warnings; never log secrets.
    void runtime.lastError;
    if(attempt===port||(connected!==null&&peer===connected))close();
   });
-  connected=await openMetadataPeer({port,extensionId:runtime.id,code:message.code});
+  connected=await openMetadataPeer({port,extensionId:runtime.id,code,credential,
+   persistTrust:setup?saveTrust:undefined});
   if(attempt!==port||!connected.isOpen()){connected.close();throw Error("HELIUM_PAIR_CANCELLED");}
   peer=connected;attempt=null;serial=Promise.resolve();
-  return await requestAttach(message.tabId);
+  return await requestAttach(tabId);
  }catch(error){
   if(attempt===own||(connected!==null&&peer===connected))close();
   throw error;
  }
 }
+// No polling, no automatic permission request, no new tab or prompt send.
+// Presence is unbound metadata only. An idle browser cannot be awakened by
+// this source; an actual eligible document event or optional manual action
+// must occur after the host has opened a demand listener.
 async function handle(message,sender){
  if(fromPopup(sender)){
   if(exact(message,"type")&&message.type==="helium.status")return status();
   if(exact(message,"type")&&message.type==="helium.end"){close();return status();}
-  if(exact(message,"code,tabId,type")&&message.type==="helium.pair")return pair(message);
-  if(exact(message,"tabId,type")&&message.type==="helium.attach")return requestAttach(message.tabId);
+  if(exact(message,"code,tabId,type")&&message.type==="helium.pair")return activate(message.tabId,message.code);
+  if(exact(message,"tabId,type")&&message.type==="helium.attach")return peer?.isOpen()?requestAttach(message.tabId):activate(message.tabId);
   if(exact(message,"tabId,type")&&message.type==="helium.detach"){invalidate(message.tabId);return status();}
  }else if(exact(message,"token,type")&&message.type==="helium.document.attach"&&typeof message.token==="string"){
   return attachFromDocument(message,sender);
@@ -141,9 +150,11 @@ runtime.onMessage.addListener((message,sender,respond)=>{
 });
 chrome.tabs.onRemoved.addListener(invalidate);
 chrome.tabs.onReplaced.addListener((_added,removed)=>invalidate(removed));
-chrome.tabs.onUpdated.addListener((id,change)=>{
+chrome.tabs.onUpdated.addListener((id,change,tab)=>{
  // Loading or URL change invalidates the prior exact document, including SPA.
  if(change.status==="loading"||Object.hasOwn(change,"url"))invalidate(id);
+ if((change.status==="complete"||(Object.hasOwn(change,"url")&&tab?.status==="complete"))&&tab?.incognito===false&&eligible(tab.url)&&!peer?.isOpen()&&!attempt)
+  void activate(id).catch(()=>{});
 });
 chrome.permissions.onRemoved.addListener(p=>{
  if(p.permissions?.includes("nativeMessaging"))close();

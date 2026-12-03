@@ -8,7 +8,7 @@ let currentStatus="DISCONNECTED";
 function controls(){
  const paired=currentStatus==="PAIRED_METADATA_ONLY",pairing=currentStatus==="PAIRING";
  $("pair-form").hidden=paired||pairing;
- $("attach").hidden=!paired;$("detach").hidden=!paired;$("end").hidden=!paired&&!pairing;
+ $("attach").hidden=pairing;$("attach").textContent=paired?"Attach this tab":"Connect";$("detach").hidden=!paired;$("end").hidden=!paired&&!pairing;
  buttons.forEach(b=>b.disabled=busy);
 }
 let busy=false;
@@ -19,7 +19,7 @@ function render(result){
  status.textContent=result?.status==="PAIRED_METADATA_ONLY"?
   "Paired (metadata only) — "+result.routes+" attached tab(s)":
   result?.status==="PAIRING"?"Pairing…":
-  result?.status==="DISCONNECTED"?"Disconnected":"Connection failed. Check registration and desktop pairing.";
+  result?.status==="DISCONNECTED"?"Disconnected":"Connection unavailable. Check native host demand or setup.";
 }
 async function action(type,pairCode=null){
  if(busy)return;

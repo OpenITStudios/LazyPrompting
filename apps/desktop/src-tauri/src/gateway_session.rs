@@ -289,11 +289,7 @@ impl GatewaySession {
         if let Some(policy) = effect_policy {
             params["effectPolicy"] = policy;
         }
-        if native_catalog["source"] != "NATIVE_MCP_CATALOG"
-            || native_catalog["capabilities"]
-                .as_array()
-                .is_none_or(|a| a.len() != 24)
-        {
+        if native_catalog != crate::mcp_capabilities::code_mode_native_catalog() {
             return Err("CODE_MODE_NATIVE_CATALOG_INVALID".into());
         }
         params["nativeCatalog"] = native_catalog;

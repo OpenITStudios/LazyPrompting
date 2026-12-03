@@ -38,7 +38,7 @@ export async function packageHelium(){
  await mkdir(join(output,"companion"));
  const files=[...manifest.content_scripts[0].js,...manifest.content_scripts[0].css,
   manifest.background.service_worker,manifest.action.default_popup,
-  "companion/native-peer.mjs","companion/pairing.mjs"];
+  "companion/native-peer.mjs","companion/native-trust.mjs","companion/pairing.mjs"];
  for(const path of files)await copyFile(join(canonical,path),join(output,path));
  await writeFile(join(output,"manifest.json"),JSON.stringify(manifest,null,2)+"\n");
  return output;

@@ -325,6 +325,10 @@ fn main() {
             #[cfg(windows)]
             helium_native_message::helium_pair_end,
             #[cfg(windows)]
+            helium_native_message::helium_connect,
+            #[cfg(windows)]
+            helium_native_message::helium_forget_trust,
+            #[cfg(windows)]
             codex_controls::managed_codex,
             #[cfg(windows)]
             agent_worker_profiles::list_agent_worker_profiles,

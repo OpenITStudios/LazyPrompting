@@ -492,6 +492,13 @@ const nativeCatalog={source:"NATIVE_MCP_CATALOG",capabilities:[
   invocableFromCode:false}
 ]};
 assert.equal(validateNativeCodeModeCatalog(nativeCatalog).capabilities.length,4);
+const withHelium={...nativeCatalog,capabilities:[...nativeCatalog.capabilities,
+ {name:"helium_connection.ensure",description:"Request provisioned metadata link",
+  effect:"CONTROL",permission:"PROVISIONED_LOCAL_METADATA_ONLY",codeModeAlias:null,invocableFromCode:false}]};
+assert.equal(validateNativeCodeModeCatalog(withHelium).capabilities.length,5);
+assert.equal((await gateway.executeNativeCode(
+ "return await tools.helium_connection.ensure();",
+ null,null,null,null,null,withHelium)).code,"CODE_MODE_CAPABILITY_DENIED");
 const nativeCode="const c=await tools.capabilities.native({query:'goal_run',limit:2}); return c.results;";
 assert.equal((await run(nativeCode)).code,"CODE_MODE_CAPABILITY_DENIED");
 const nativeSearch=await gateway.executeNativeCode(
@@ -516,7 +523,7 @@ for(const forged of [
  {...nativeCatalog,capabilities:[{...nativeCatalog.capabilities[0],permission:"OWNER;DISABLE_STOP"}]},
  {...nativeCatalog,capabilities:[{...nativeCatalog.capabilities[0],codeModeAlias:"../../unsafe"}]},
  {...nativeCatalog,capabilities:[]},
- {...nativeCatalog,capabilities:Array.from({length:26},(_,i)=>({
+ {...nativeCatalog,capabilities:Array.from({length:33},(_,i)=>({
   name:"test.action_"+i,description:"x",effect:"READ",
   permission:"OWNED_APPROVED_GOAL",codeModeAlias:null,invocableFromCode:false
  }))},

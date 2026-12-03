@@ -38,9 +38,16 @@ function decodePairingCode(code){
  return Uint8Array.from(atob(code.replace(/-/g,"+").replace(/_/g,"/")+"="),c=>c.charCodeAt(0));
 }
 
-export async function openMetadataPeer({port,extensionId,code,cryptoImpl=globalThis.crypto}) {
+export function validTrustKey(key){
+ return key?.type==="secret"&&key.extractable===false&&key.algorithm?.name==="HMAC"&&
+ key.algorithm?.hash?.name==="SHA-256"&&key.algorithm?.length===256&&
+ key.usages?.length===2&&key.usages.includes("sign")&&key.usages.includes("verify");
+}
+
+export async function openMetadataPeer({port,extensionId,code,credential,persistTrust,cryptoImpl=globalThis.crypto}) {
  if(!port||!/^[a-p]{32}$/.test(extensionId??"")||
-    !validPairingCode(code)||!cryptoImpl?.subtle){
+    (persistTrust!==undefined&&typeof persistTrust!=="function")||
+    !(credential===undefined?validPairingCode(code):code===undefined&&validTrustKey(credential)&&persistTrust===undefined)||!cryptoImpl?.subtle){
   try{port?.disconnect()}catch{}
   throw Error("HELIUM_PAIR_INPUT");
  }
@@ -88,12 +95,15 @@ export async function openMetadataPeer({port,extensionId,code,cryptoImpl=globalT
   return JSON.parse(frame.payload);
  }
  try{
-  const raw=decodePairingCode(code);
-  code=null;
-  let secret;
-  try{secret=await importKey(raw)}finally{raw.fill(0)}
+  let secret=credential;
+  if(!secret){
+   const raw=decodePairingCode(code);
+   code=null;
+   try{secret=await importKey(raw)}finally{raw.fill(0)}
+  }
+  credential=null;
   const client=cryptoImpl.getRandomValues(new Uint8Array(32));
-  const challenge=await exchange({extensionId,clientNonce:Array.from(client)});
+  const challenge=await exchange({extensionId,clientNonce:Array.from(client),provision:!!persistTrust});
   if(!exact(challenge,"hostNonce,hostProof")||!bytes32(challenge.hostNonce)||!bytes32(challenge.hostProof))
    throw Error("HELIUM_PAIR_CHALLENGE");
   const host=new Uint8Array(challenge.hostNonce);
@@ -101,10 +111,17 @@ export async function openMetadataPeer({port,extensionId,code,cryptoImpl=globalT
    throw Error("HELIUM_PAIR_HOST_PROOF");
   const proof=await sign(secret,pairInput("client-proof",extensionId,client,host));
   const derived=new Uint8Array(await sign(secret,pairInput("session-key",extensionId,client,host)));
+  let trust=null;
+  if(persistTrust){
+   const trustBytes=new Uint8Array(await sign(secret,pairInput("provision-key",extensionId,client,host)));
+   try{trust=await importKey(trustBytes)}finally{trustBytes.fill(0)}
+  }
   secret=null;
   try{key=await importKey(derived)}finally{derived.fill(0)}
   const paired=await readSigned(await exchange(Array.from(new Uint8Array(proof))));
-  if(!exact(paired,"type")||paired.type!=="paired")throw Error("HELIUM_PAIR_RECEIPT");
+  if(!exact(paired,"type")||paired.type!==(persistTrust?"provisioned":"paired"))throw Error("HELIUM_PAIR_RECEIPT");
+  if(persistTrust){await persistTrust(trust);trust=null;}
+  if(closed)throw Error("HELIUM_LINK_CLOSED");
  }catch(error){close();throw error;}
 
  async function routeExchange(type,route){

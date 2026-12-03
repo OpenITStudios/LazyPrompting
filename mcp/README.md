@@ -12,6 +12,14 @@ The installed Windows client MCP and the packaged Node gateway are **two differe
 
 Register the installed executable as a stdio MCP in Codex as shown in [Windows setup](../apps/desktop/README.md#control-that-browser-from-codex). The desktop facade offers `workspace_browser.*` (open/navigate/location/back/forward/reload/release), Codex v1 `goal_run.*` (start/status/report/control/turn_receipt) and v2 source-only `agent_run.*` (prepare/status/stop) via `status`, `search_capabilities`, `describe_capability`, and `invoke_capability`. Actual capability admission remains owned by the native host. MCP is the primary controller; optional UI controls use the same native core. The installed `status` reports `targetBackend: HELIUM` and `heliumLink` (native metadata-only status or UNKNOWN if unavailable), without launching the desktop. The existing WEBVIEW2 backend field still describes legacy workspace operations during migration. Workspace binding and automation are false; no credential, URL or chat data is returned. Source integration, not runtime evidence.
 
+After authorized one-time setup, direct MCP can request a local metadata link:
+
+~~~json
+{"name":"invoke_capability","arguments":{"name":"helium_connection.ensure","arguments":{}}}
+~~~
+
+The existing host may start on demand. No credential is accepted or returned. Result is PAIRED_METADATA_ONLY, PAIRING_OR_CLOSING, WAITING_FOR_BROWSER_EVENT or BLOCKED with a bounded reason. The listener is bounded to 120 seconds; an eligible Helium document event can connect using saved trust without another code. No idle-browser wake or workspace binding is implemented. Optional Tauri Connect calls the same native core. Code Mode discovery lists this capability but cannot invoke it yet. Registration, provisioning and runtime tests remain NOT_EXECUTED.
+
 ## Code Mode–first capability (source only)
 
 Use `search_capabilities` with `"code_mode"`, then

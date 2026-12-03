@@ -95,10 +95,10 @@ assert.equal(code,"FxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxc");
 assert.equal(code.length,43);
 assert.ok(validPairingCode(code));
 for(const invalid of ["123456","17".repeat(32),code+"=",code.slice(0,-1)+"B",code.slice(1)," "+code])assert.equal(validPairingCode(invalid),false);
-function fakePort({tamperChallenge=false,tamperReceipt=false}={}){
+function fakePort({tamperChallenge=false,tamperReceipt=false,provision=false,pairSecret=secret,onProvisioned=()=>{}}={}){
  const listeners=new Set(),disconnects=new Set();
  let phase=0,client,key,host=Buffer.alloc(32,8),out=0,inc=0;
- const pair=(direction)=>createHmac("sha256",secret)
+ const pair=(direction)=>createHmac("sha256",pairSecret)
   .update("lazyprompting-helium-pair-v1\0"+direction+"\0"+id)
   .update(client).update(host).digest();
  const mac=(direction,seq,payload)=>{
@@ -118,13 +118,15 @@ function fakePort({tamperChallenge=false,tamperReceipt=false}={}){
   disconnect(){for(const f of [...disconnects])f();},
   postMessage(value){
    if(phase===0){
-    assert.equal(value.extensionId,id);client=Buffer.from(value.clientNonce);
+    assert.equal(value.extensionId,id);assert.equal(value.provision,provision);client=Buffer.from(value.clientNonce);
     const proof=pair("host-proof");if(tamperChallenge)proof[0]^=1;
     phase++;emit({hostNonce:Array.from(host),hostProof:Array.from(proof)});return;
    }
    if(phase===1){
     assert.deepEqual(Buffer.from(value),pair("client-proof"));
-    key=pair("session-key");phase++;emit(signed({type:"paired"}));return;
+    key=pair("session-key");
+    if(provision)onProvisioned(pair("provision-key"));
+    phase++;emit(signed({type:provision?"provisioned":"paired"}));return;
    }
    assert.equal(value.seq,++inc);
    assert.deepEqual(Buffer.from(value.mac),mac("client-to-host",value.seq,value.payload));
@@ -161,3 +163,26 @@ assert.ok(!session.includes("connectNative"));
 assert.ok(!session.includes("MutationObserver"));
 assert.ok(!session.includes("code:"));
 assert.ok(!worker.includes("chrome.storage"));
+assert.ok(worker.includes("loadTrust"));
+assert.ok(worker.includes("void activate(id)"));
+
+// Initial setup derives the same persistent key on independent peers.
+// A fresh handshake uses that key without a second code or browser export.
+let storedTrust,expectedTrust;
+const setupPeer=await openMetadataPeer({port:fakePort({provision:true,onProvisioned:key=>{expectedTrust=key;}}),
+ extensionId:id,code,persistTrust:async key=>{storedTrust=key;},cryptoImpl:webcrypto});
+assert.equal(storedTrust.extractable,false);
+assert.equal(expectedTrust.length,32);
+assert.notDeepEqual(expectedTrust,secret);
+await assert.rejects(webcrypto.subtle.exportKey("raw",storedTrust));
+setupPeer.close();
+const reconnectPeer=await openMetadataPeer({port:fakePort({pairSecret:expectedTrust}),extensionId:id,
+ credential:storedTrust,cryptoImpl:webcrypto});
+assert.equal((await reconnectPeer.attach(route)).value.status,"disconnected");
+reconnectPeer.close();
+await assert.rejects(openMetadataPeer({port:fakePort(),extensionId:id,credential:storedTrust,cryptoImpl:webcrypto}),/HELIUM_PAIR_HOST_PROOF/);
+await assert.rejects(openMetadataPeer({port:fakePort(),extensionId:id,credential:storedTrust,code,cryptoImpl:webcrypto}),/HELIUM_PAIR_INPUT/);
+let wrote=false;
+await assert.rejects(openMetadataPeer({port:fakePort({provision:true,tamperChallenge:true}),extensionId:id,code,
+ persistTrust:async()=>{wrote=true;},cryptoImpl:webcrypto}),/HELIUM_PAIR_HOST_PROOF/);
+assert.equal(wrote,false);

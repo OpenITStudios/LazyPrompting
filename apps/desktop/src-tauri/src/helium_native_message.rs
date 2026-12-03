@@ -329,6 +329,7 @@ fn pair_mac(
 struct PairHello {
     extension_id: String,
     client_nonce: [u8; 32],
+    provision: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -357,6 +358,102 @@ fn pairing_code(secret: &[u8; 32]) -> String {
         }
     }
     result
+}
+
+// Provisioning key is separate from both the one-use secret and session key.
+// One installation/profile credential; never serialize it to MCP, UI or logs.
+struct ProvisionedTrust {
+    extension_id: String,
+    key: [u8; 32],
+}
+
+impl Drop for ProvisionedTrust {
+    fn drop(&mut self) { self.key.fill(0); }
+}
+
+impl ProvisionedTrust {
+    fn offer(&self) -> PairingOffer {
+        PairingOffer {
+            secret: self.key,
+            extension_id: self.extension_id.clone(),
+            expires: Instant::now() + PAIR_TTL,
+        }
+    }
+}
+
+// Use the existing Windows user credential vault, not a plaintext app file
+// or a second application database. Same-user malware is outside this boundary.
+#[cfg(windows)]
+mod trust_vault {
+    use super::*;
+    use windows_sys::Win32::Security::Credentials::{
+        CredReadW, CredWriteW, CredDeleteW, CredFree, CREDENTIALW,
+        CRED_TYPE_GENERIC, CRED_PERSIST_LOCAL_MACHINE,
+    };
+
+    fn target() -> Vec<u16> {
+        "OpenITStudios/LazyPrompting/HeliumMetadata".encode_utf16().chain(Some(0)).collect()
+    }
+
+    pub(super) fn load() -> Result<Option<ProvisionedTrust>, &'static str> {
+        let mut raw: *mut CREDENTIALW = std::ptr::null_mut();
+        if unsafe { CredReadW(target().as_ptr(), CRED_TYPE_GENERIC, 0, &mut raw) } == 0 {
+            return if std::io::Error::last_os_error().raw_os_error() == Some(1168) {
+                Ok(None)
+            } else { Err("HELIUM_TRUST_UNAVAILABLE") };
+        }
+        if raw.is_null() { return Err("HELIUM_TRUST_INVALID"); }
+        let record = unsafe { &*raw };
+        let result = (|| {
+            if record.Type != CRED_TYPE_GENERIC || record.Persist != CRED_PERSIST_LOCAL_MACHINE
+                || record.CredentialBlobSize != 64 || record.CredentialBlob.is_null() {
+                return Err("HELIUM_TRUST_INVALID");
+            }
+            let bytes = unsafe { std::slice::from_raw_parts(record.CredentialBlob, 64) };
+            let id = std::str::from_utf8(&bytes[..32]).map_err(|_| "HELIUM_TRUST_INVALID")?;
+            if !matches_extension_origin(id, &format!("chrome-extension://{id}/")) {
+                return Err("HELIUM_TRUST_INVALID");
+            }
+            let mut key = [0; 32];
+            key.copy_from_slice(&bytes[32..]);
+            Ok(Some(ProvisionedTrust { extension_id: id.into(), key }))
+        })();
+        unsafe {
+            if record.CredentialBlobSize == 64 && !record.CredentialBlob.is_null() {
+                std::slice::from_raw_parts_mut(record.CredentialBlob, 64).fill(0);
+            }
+            CredFree(raw.cast());
+        }
+        result
+    }
+
+    pub(super) fn save(trust: &ProvisionedTrust) -> Result<(), &'static str> {
+        // Setup cannot silently replace a different provisioned identity.
+        if load()?.is_some() { return Err("HELIUM_TRUST_ALREADY_PROVISIONED"); }
+        if !matches_extension_origin(&trust.extension_id, &format!("chrome-extension://{}/", trust.extension_id)) {
+            return Err("HELIUM_TRUST_INVALID");
+        }
+        let mut name = target();
+        let mut blob = [0u8; 64];
+        blob[..32].copy_from_slice(trust.extension_id.as_bytes());
+        blob[32..].copy_from_slice(&trust.key);
+        let mut record: CREDENTIALW = unsafe { std::mem::zeroed() };
+        record.Type = CRED_TYPE_GENERIC;
+        record.TargetName = name.as_mut_ptr();
+        record.CredentialBlobSize = blob.len() as u32;
+        record.CredentialBlob = blob.as_mut_ptr();
+        record.Persist = CRED_PERSIST_LOCAL_MACHINE;
+        let ok = unsafe { CredWriteW(&record, 0) } != 0;
+        blob.fill(0);
+        if ok { Ok(()) } else { Err("HELIUM_TRUST_WRITE_FAILED") }
+    }
+
+    pub(super) fn forget() -> Result<(), &'static str> {
+        if unsafe { CredDeleteW(target().as_ptr(), CRED_TYPE_GENERIC, 0) } != 0
+            || std::io::Error::last_os_error().raw_os_error() == Some(1168) {
+            Ok(())
+        } else { Err("HELIUM_TRUST_DELETE_FAILED") }
+    }
 }
 
 struct PairingOffer {
@@ -419,6 +516,11 @@ impl PendingProof {
     // The peer must first verify the host proof. Only this consuming method
     // can create a session; there is no browser-supplied authenticated flag.
     fn finish(self, proof: &[u8; 32]) -> Result<PairedRoutes, &'static str> {
+        self.finish_with_trust(proof, false).map(|(routes, _)| routes)
+    }
+
+    fn finish_with_trust(self, proof: &[u8; 32], provision: bool)
+        -> Result<(PairedRoutes, Option<ProvisionedTrust>), &'static str> {
         if Instant::now() >= self.deadline {
             return Err("HELIUM_PAIR_EXPIRED");
         }
@@ -427,7 +529,12 @@ impl PendingProof {
             .verify_slice(proof).map_err(|_| "HELIUM_PAIR_PROOF")?;
         let key = pair_mac(&self.offer.secret, b"session-key", &self.offer.extension_id,
             &self.hello.client_nonce, &self.host_nonce).finalize().into_bytes().into();
-        Ok(PairedRoutes { key, incoming: 0, outgoing: 0, routes: ConnectionRoutes::default(), closed: false })
+        let trust = provision.then(|| ProvisionedTrust {
+            extension_id: self.offer.extension_id.clone(),
+            key: pair_mac(&self.offer.secret, b"provision-key", &self.offer.extension_id,
+                &self.hello.client_nonce, &self.host_nonce).finalize().into_bytes().into(),
+        });
+        Ok((PairedRoutes { key, incoming: 0, outgoing: 0, routes: ConnectionRoutes::default(), closed: false }, trust))
     }
 }
 
@@ -576,7 +683,7 @@ impl Drop for PairedRoutes {
 // Windows local metadata transport. Reuse the existing logon-SID protected
 // named-pipe constructor, but never the privileged MCP or gateway pipe.
 #[cfg(windows)]
-fn metadata_pipe_name() -> Result<String, &'static str> {
+fn metadata_pipe_name(provision: bool) -> Result<String, &'static str> {
     let mut session = 0;
     if unsafe {
         windows_sys::Win32::System::RemoteDesktop::ProcessIdToSessionId(
@@ -587,7 +694,7 @@ fn metadata_pipe_name() -> Result<String, &'static str> {
     }
     // Disjoint from the existing MCP u128::MAX - session namespace.
     Ok(format!(r"\\.\pipe\lazyprompting-{:032x}",
-        u128::MAX - (1u128 << 64) - u128::from(session)))
+        u128::MAX - ((if provision { 1u128 } else { 2u128 }) << 64) - u128::from(session)))
 }
 
 #[cfg(windows)]
@@ -645,11 +752,66 @@ impl HeliumLink {
     // No registration, credential, route identity or provider authority.
     pub(crate) fn status(&self) -> Result<&'static str, &'static str> {
         let slot = self.active.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
-        Ok(match slot.as_ref() {
+        Ok(Self::active_status(slot.as_ref()))
+    }
+
+    fn active_status(link: Option<&ActiveLink>) -> &'static str {
+        match link {
             Some(link) if !link.closing && !link.task.is_finished() && link.paired.load(std::sync::atomic::Ordering::Acquire) => "PAIRED_METADATA_ONLY",
             Some(link) if !link.task.is_finished() => "PAIRING_OR_CLOSING",
             _ => "DISCONNECTED",
-        })
+        }
+    }
+
+    // Begin only after explicit setup or an authenticated demand. The
+    // credential never leaves this owner; both entrypoints share one task.
+    fn begin(&self, offer: PairingOffer, provision: bool) -> Result<(), &'static str> {
+        let mut slot = self.active.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
+        Self::begin_locked(&mut slot, offer, provision)
+    }
+
+    fn begin_locked(slot: &mut Option<ActiveLink>, offer: PairingOffer, provision: bool)
+        -> Result<(), &'static str> {
+        if slot.as_ref().is_some_and(|link| !link.task.is_finished()) {
+            return Err("HELIUM_LINK_ALREADY_ACTIVE");
+        }
+        if provision && trust_vault::load()?.is_some() {
+            return Err("HELIUM_TRUST_ALREADY_PROVISIONED");
+        }
+        let name = metadata_pipe_name(provision)?;
+        let listener = crate::native_ipc_pipe::NativePipeListener::bind(&name)
+            .map_err(|_| "HELIUM_PIPE_UNAVAILABLE")?;
+        let paired = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let flag = paired.clone();
+        let task = tokio::spawn(async move {
+            let _ = serve_pairing(listener.server, offer, provision, flag.clone()).await;
+            flag.store(false, std::sync::atomic::Ordering::Release);
+        });
+        *slot = Some(ActiveLink { task, paired, closing: false });
+        Ok(())
+    }
+
+    // Noninteractive, metadata-only demand. No browser launch, credential
+    // output or execution admission. A current browser event must connect.
+    pub(crate) fn ensure(&self) -> Result<&'static str, &'static str> {
+        // Hold the same lock across lookup and listener creation: Forget
+        // cannot revoke a key and then race with a stale loaded credential.
+        let mut slot = self.active.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
+        let status = Self::active_status(slot.as_ref());
+        if status != "DISCONNECTED" {
+            return Ok(status);
+        }
+        let trust = trust_vault::load()?.ok_or("HELIUM_TRUST_NOT_PROVISIONED")?;
+        Self::begin_locked(&mut slot, trust.offer(), false)?;
+        Ok("WAITING_FOR_BROWSER_EVENT")
+    }
+
+    fn forget(&self) -> Result<(), &'static str> {
+        let slot = self.active.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
+        if slot.as_ref().is_some_and(|link| !link.task.is_finished()) {
+            return Err("HELIUM_DISCONNECT_BEFORE_FORGET");
+        }
+        trust_vault::forget()
     }
 
     pub(crate) fn stop(&self) -> Result<(), &'static str> {
@@ -667,6 +829,7 @@ impl HeliumLink {
 async fn serve_pairing(
     mut pipe: tokio::net::windows::named_pipe::NamedPipeServer,
     offer: PairingOffer,
+    provision: bool,
     paired: std::sync::Arc<std::sync::atomic::AtomicBool>,
 ) -> Result<(), &'static str> {
     tokio::time::timeout_at(tokio::time::Instant::from_std(offer.expires), pipe.connect())
@@ -679,6 +842,7 @@ async fn serve_pairing(
             .map_err(|_| "HELIUM_PAIR_HELLO")?;
         Ok::<_, &'static str>((origin, hello))
     }).await.map_err(|_| "HELIUM_PAIR_EXPIRED")??;
+    if hello.provision != provision { return Err("HELIUM_PAIR_MODE"); }
     let (pending, challenge) = offer.challenge(&origin, hello)?;
     let challenge = serde_json::to_vec(&challenge).map_err(|_| "HELIUM_SERIALIZE_FAILED")?;
     write_pipe_payload(&mut pipe, &challenge).await?;
@@ -686,9 +850,14 @@ async fn serve_pairing(
         &tokio::time::timeout_at(tokio::time::Instant::from_std(pending.deadline),
             read_pipe_payload(&mut pipe)).await.map_err(|_| "HELIUM_PAIR_EXPIRED")??
     ).map_err(|_| "HELIUM_PAIR_PROOF")?;
-    let mut routes = pending.finish(&proof)?;
+    let (mut routes, trust) = pending.finish_with_trust(&proof, provision)?;
+    if let Some(trust) = trust {
+        // A partial setup is a hold: explicit Forget/re-provision, never
+        // silently overwrite an existing credential or reuse the offer.
+        trust_vault::save(&trust)?;
+    }
     // Signed acknowledgement proves the host accepted the peer proof.
-    let receipt = routes.seal(&serde_json::json!({"type":"paired"}))?;
+    let receipt = routes.seal(&serde_json::json!({"type":if provision {"provisioned"} else {"paired"}}))?;
     write_pipe_payload(&mut pipe, &receipt).await?;
     paired.store(true, std::sync::atomic::Ordering::Release);
     loop {
@@ -710,22 +879,9 @@ pub(crate) async fn helium_pair_begin(
     if webview.label() != "main" {
         return Err("HELIUM_MAIN_WINDOW_REQUIRED".into());
     }
-    let mut slot = state.active.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
-    if slot.as_ref().is_some_and(|link| !link.task.is_finished()) {
-        return Err("HELIUM_LINK_ALREADY_ACTIVE".into());
-    }
     let offer = PairingOffer::issue(&extension_id)?;
     let code = offer.operator_code()?;
-    let name = metadata_pipe_name()?;
-    let listener = crate::native_ipc_pipe::NativePipeListener::bind(&name)
-        .map_err(|_| "HELIUM_PIPE_UNAVAILABLE")?;
-    let paired = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let flag = paired.clone();
-    let task = tokio::spawn(async move {
-        let _ = serve_pairing(listener.server, offer, flag.clone()).await;
-        flag.store(false, std::sync::atomic::Ordering::Release);
-    });
-    *slot = Some(ActiveLink { task, paired, closing: false });
+    state.begin(offer, true)?;
     Ok(code)
 }
 
@@ -751,6 +907,28 @@ pub(crate) fn helium_pair_end(
     state.stop().map_err(str::to_owned)
 }
 
+#[cfg(windows)]
+#[tauri::command]
+pub(crate) async fn helium_connect(
+    webview: tauri::WebviewWindow, state: tauri::State<'_, HeliumLink>,
+) -> Result<&'static str, String> {
+    if webview.label() != "main" {
+        return Err("HELIUM_MAIN_WINDOW_REQUIRED".into());
+    }
+    state.ensure().map_err(str::to_owned)
+}
+
+#[cfg(windows)]
+#[tauri::command]
+pub(crate) fn helium_forget_trust(
+    webview: tauri::WebviewWindow, state: tauri::State<'_, HeliumLink>,
+) -> Result<(), String> {
+    if webview.label() != "main" {
+        return Err("HELIUM_MAIN_WINDOW_REQUIRED".into());
+    }
+    state.forget().map_err(str::to_owned)
+}
+
 // Browser-launched mode of the same executable. The adapter only relays
 // bounded bytes, never starts the desktop, interprets routes or invokes MCP.
 // Full duplex is required to propagate host shutdown even with idle stdin.
@@ -762,14 +940,22 @@ pub(crate) fn run_native_relay(origin: &str) -> Result<(), &'static str> {
     if !matches_extension_origin(id, origin) {
         return Err("HELIUM_PAIR_ORIGIN");
     }
-    let name = metadata_pipe_name()?;
+    // Select the setup or reconnect listener from the exact first hello.
+    // An old browser credential cannot consume a new setup offer.
+    let bytes = read_payload(&mut std::io::stdin().lock())?
+        .ok_or("HELIUM_PAIR_HELLO")?;
+    let hello: PairHello = serde_json::from_slice(&bytes).map_err(|_| "HELIUM_PAIR_HELLO")?;
+    if hello.extension_id != id { return Err("HELIUM_PAIR_ORIGIN"); }
+    let name = metadata_pipe_name(hello.provision)?;
     let pipe = tauri::async_runtime::block_on(async {
         tokio::net::windows::named_pipe::ClientOptions::new()
+            .security_qos_flags(windows_sys::Win32::Storage::FileSystem::SECURITY_ANONYMOUS)
             .open(&name).map_err(|_| "HELIUM_PAIR_NOT_STARTED")
     })?;
     let (mut reader, mut writer) = tokio::io::split(pipe);
     let origin = serde_json::to_vec(origin).map_err(|_| "HELIUM_PAIR_ORIGIN")?;
     tauri::async_runtime::block_on(write_pipe_payload(&mut writer, &origin))?;
+    tauri::async_runtime::block_on(write_pipe_payload(&mut writer, &bytes))?;
     std::thread::spawn(move || {
         let mut input = std::io::stdin().lock();
         while let Ok(Some(bytes)) = read_payload(&mut input) {
@@ -1008,7 +1194,7 @@ mod tests {
         let id = offer.extension_id.clone();
         let nonce = [9; 32];
         let (pending, challenge) = offer.challenge(&format!("chrome-extension://{id}/"),
-            PairHello { extension_id: id.clone(), client_nonce: nonce }).unwrap();
+            PairHello { extension_id: id.clone(), client_nonce: nonce, provision: true }).unwrap();
         pair_mac(&secret, b"host-proof", &id, &nonce, &challenge.host_nonce)
             .verify_slice(&challenge.host_proof).unwrap();
         let proof = pair_mac(&secret, b"client-proof", &id, &nonce, &challenge.host_nonce)
@@ -1027,7 +1213,7 @@ mod tests {
     #[test]
     fn pairing_rejects_wrong_origin_expiry_and_reflected_proof() {
         let id = "a".repeat(32);
-        let hello = || PairHello { extension_id: id.clone(), client_nonce: [9; 32] };
+        let hello = || PairHello { extension_id: id.clone(), client_nonce: [9; 32], provision: true };
         let origin = format!("chrome-extension://{id}/");
         assert!(PairingOffer::issue(&id).unwrap()
             .challenge("chrome-extension://bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/", hello()).is_err());
@@ -1127,6 +1313,30 @@ mod tests {
         assert!(link.active.lock().unwrap().is_none());
         link.stop().unwrap();
         assert_eq!(link.status(), Ok("DISCONNECTED"));
+    }
+
+    #[test]
+    fn provisioned_key_is_distinct_and_reconnect_uses_fresh_session() {
+        let offer = PairingOffer::issue(&"a".repeat(32)).unwrap();
+        let secret = offer.secret;
+        let id = offer.extension_id.clone();
+        let nonce = [7; 32];
+        let origin = format!("chrome-extension://{id}/");
+        let (pending, challenge) = offer.challenge(&origin,
+            PairHello { extension_id: id.clone(), client_nonce: nonce, provision: true }).unwrap();
+        let proof = pair_mac(&secret, b"client-proof", &id, &nonce, &challenge.host_nonce)
+            .finalize().into_bytes().into();
+        let (first, trust) = pending.finish_with_trust(&proof, true).unwrap();
+        let trust = trust.unwrap();
+        assert_ne!(trust.key, secret);
+        assert_ne!(trust.key, first.key);
+        let (pending, challenge) = trust.offer().challenge(&origin,
+            PairHello { extension_id: id.clone(), client_nonce: [8; 32], provision: false }).unwrap();
+        let proof = pair_mac(&trust.key, b"client-proof", &id, &[8; 32], &challenge.host_nonce)
+            .finalize().into_bytes().into();
+        let next = pending.finish(&proof).unwrap();
+        assert_ne!(first.key, next.key);
+        assert!(next.routes.entries.is_empty());
     }
 
 }

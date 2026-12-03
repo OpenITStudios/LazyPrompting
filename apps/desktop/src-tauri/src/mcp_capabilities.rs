@@ -1,7 +1,8 @@
 use serde_json::{json, Value};
 
 // Installed Rust MCP discovery metadata; neither an approval nor a dispatch.
-pub(crate) const CAPABILITIES: [(&str, &str); 25] = [
+pub(crate) const CAPABILITIES: [(&str, &str); 26] = [
+    ("helium_connection.ensure", "Request one local metadata link using provisioned trust; no browser launch, workspace binding or execution grant"),
     ("code_mode.catalog", "Discover the bounded read-only Code Mode SDK and available tools"),
     ("code_mode.execute", "Compose bounded reads and, with native owner lease, stage one operator-reviewed manual draft; no ChatGPT send"),
     ("goal_run.start", "Review and persist a goal run scope in the Windows host"),
@@ -45,6 +46,7 @@ pub(crate) const CAPABILITIES: [(&str, &str); 25] = [
 // metadata is exposed to the confined Code Mode; no grant or raw arguments.
 fn code_mode_native_policy(name: &str) -> (&'static str, &'static str, Option<&'static str>) {
     match name {
+        "helium_connection.ensure" => ("CONTROL", "PROVISIONED_LOCAL_METADATA_ONLY", None),
         "code_mode.catalog" => ("READ", "HOST_CATALOG_ONLY", None),
         "code_mode.execute" => ("COMPOSITION_OR_HOST_DRAFT", "NATIVE_EFFECT_BROKER", None),
         "goal_run.status" => ("READ", "OWNED_APPROVED_GOAL", Some("goal.status")),
@@ -115,7 +117,6 @@ mod tests {
     #[test]
     fn catalog_is_unique_classified_and_never_code_invocable() {
         use std::collections::HashSet;
-        assert_eq!(CAPABILITIES.len(), 25);
         let mut names = HashSet::new();
         for (name, _) in CAPABILITIES {
             assert!(names.insert(name), "duplicate capability: {name}");

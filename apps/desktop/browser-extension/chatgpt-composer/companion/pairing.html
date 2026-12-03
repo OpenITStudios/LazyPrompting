@@ -3,8 +3,8 @@
 <title>LazyPrompting connection</title>
 <style>body{font:13px system-ui;width:290px;padding:12px;margin:0;color:CanvasText;background:Canvas;color-scheme:light dark}h1{font-size:15px;margin:0 0 10px}label,output{display:block;margin:8px 0}input{box-sizing:border-box;width:100%;padding:7px}[hidden]{display:none!important}button{margin:4px 4px 4px 0;padding:6px}code{overflow-wrap:anywhere}p{line-height:1.45}</style></head>
 <body><h1>LazyPrompting connection</h1><details><summary>First-time setup</summary><p>Extension ID: <code id="extension-id"></code></p></details>
-<p>In Desktop → Connections, choose Copy pairing code. Paste it here and select Pair.</p>
-<form id="pair-form"><label>Pairing code<input id="code" type="password" autocomplete="off" spellcheck="false" maxlength="43" required></label><button id="pair" type="submit">Pair</button></form>
-<button id="attach" type="button">Attach this tab</button><button id="detach" type="button">Detach this tab</button><button id="end" type="button">Disconnect</button>
-<output id="status" role="status">Checking…</output><p>Local metadata only. No automated prompt or chat content access.</p>
+<p>In Desktop → Connections, choose Set up trusted connection. Paste it here and select Pair.</p>
+<form id="pair-form"><label>Pairing code<input id="code" type="password" autocomplete="off" spellcheck="false" maxlength="43" required></label><button id="pair" type="submit">Set up connection</button></form>
+<button id="attach" type="button">Connect / attach this tab</button><button id="detach" type="button">Detach this tab</button><button id="end" type="button">Disconnect</button>
+<output id="status" role="status">Checking…</output><p>One-time setup remembers a local metadata key. Local metadata only. No automated prompt or chat content access.</p>
 <script type="module" src="pairing.mjs"></script></body></html>

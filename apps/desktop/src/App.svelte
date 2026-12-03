@@ -36,7 +36,7 @@
  let heliumBusy=$state(false);
  let heliumExpiry:ReturnType<typeof setTimeout>|undefined;
  function clearHeliumCode(){heliumCode="";clearTimeout(heliumExpiry);heliumExpiry=undefined;}
- async function heliumPair(action:"begin"|"status"|"end"){
+ async function heliumPair(action:"begin"|"status"|"end"|"forget"|"connect"){
   if(!nativeDesktop||heliumBusy)return;
   heliumBusy=true;
   try{
@@ -52,6 +52,11 @@
      await navigator.clipboard.writeText(code);
      heliumStatus="Code copied — paste in Companion";
     }catch{heliumStatus="Copy the code below";}
+   }else if(action==="connect"){
+    const value=await invoke<string>("helium_connect");
+    clearHeliumCode();heliumStatus=value==="WAITING_FOR_BROWSER_EVENT"?"Waiting for Helium":value==="PAIRED_METADATA_ONLY"?"Paired (metadata only)":"Pairing or closing";
+   }else if(action==="forget"){
+    await invoke("helium_forget_trust");clearHeliumCode();heliumStatus="Trust removed";
    }else if(action==="end"){
     await invoke("helium_pair_end");clearHeliumCode();heliumStatus="Disconnect requested";
    }else{
@@ -60,7 +65,14 @@
      value==="PAIRING_OR_CLOSING"?"Pairing or closing":"Disconnected";
     if(value!=="PAIRING_OR_CLOSING")clearHeliumCode();
    }
-  }catch{clearHeliumCode();heliumStatus="Unavailable — check native host and extension ID";}
+  }catch(error){
+    clearHeliumCode();
+    const reason=String(error);
+    heliumStatus=reason.includes("HELIUM_TRUST_ALREADY_PROVISIONED")?"Already provisioned — connect or forget trust first":
+     reason.includes("HELIUM_TRUST_NOT_PROVISIONED")?"One-time setup required":
+     reason.includes("HELIUM_DISCONNECT_BEFORE_FORGET")?"Disconnect before forgetting trust":
+     "Unavailable — check native host and extension ID";
+   }
   finally{heliumBusy=false;}
  }
  type BrowserPanel="menu"|"activity"|"library"|"downloads"|"permissions";
@@ -1830,10 +1842,13 @@
       <details bind:open={heliumSetupOpen}><summary>Extension setup</summary><label>Companion extension ID
        <input bind:value={heliumExtensionId} maxlength="32" autocomplete="off" spellcheck={false} disabled={heliumBusy}/>
       </label></details>
-      <button type="button" class="lp-focus-button" disabled={!nativeDesktop||heliumBusy||!(/^[a-p]{32}$/).test(heliumExtensionId.trim())} onclick={()=>heliumPair("begin")}>Copy pairing code</button>
-      {#if heliumCode}<p>Paste the one-use code into Companion (expires in 120 seconds).</p><input aria-label="Pairing code" readonly value={heliumCode} autocomplete="off" spellcheck={false}/>{/if}
+      <button type="button" class="lp-focus-button" disabled={!nativeDesktop||heliumBusy||!(/^[a-p]{32}$/).test(heliumExtensionId.trim())} onclick={()=>heliumPair("begin")}>Set up trusted connection</button>
+      <p>One-time setup stores a local metadata key in Windows and Companion, not a ChatGPT credential.</p>
+      {#if heliumCode}<p>Paste the one-use setup code into Companion (expires in 120 seconds). This authorizes a remembered local metadata credential.</p><input aria-label="Pairing code" readonly value={heliumCode} autocomplete="off" spellcheck={false}/>{/if}
+      <button type="button" class="lp-focus-button" disabled={!nativeDesktop||heliumBusy} onclick={()=>heliumPair("connect")}>Connect</button>
       <button type="button" class="lp-focus-button" disabled={!nativeDesktop||heliumBusy} onclick={()=>heliumPair("status")}>Refresh</button>
       <button type="button" class="lp-focus-button" disabled={!nativeDesktop||heliumBusy} onclick={()=>heliumPair("end")}>Disconnect</button>
+      <button type="button" class="lp-focus-button" disabled={!nativeDesktop||heliumBusy} onclick={()=>heliumPair("forget")}>Forget trusted connection</button>
       <p>Metadata only. Workspace binding and automated prompting are unavailable.</p>
      </div>
     </div>

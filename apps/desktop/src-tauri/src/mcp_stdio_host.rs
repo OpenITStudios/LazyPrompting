@@ -171,6 +171,17 @@ fn call(params: &Value) -> Result<Value, String> {
                 .iter()
                 .find(|(candidate, _)| *candidate == name)
                 .ok_or("UNKNOWN_CAPABILITY")?;
+            if name == "helium_connection.ensure" {
+                if params["name"] == "describe_capability" {
+                    return Ok(json!({"name":name,"description":description,
+                        "inputSchema":{"type":"object","properties":{},"additionalProperties":false}}));
+                }
+                let args = object_or_parsed(&input["arguments"])?;
+                if args.as_object().is_none_or(|object| !object.is_empty()) {
+                    return Err("INVALID_ARGUMENTS".into());
+                }
+                return crate::browser_mcp_pipe::request(json!({"heliumEnsure":true}));
+            }
             if let Some(action) = name.strip_prefix("code_mode.") {
                 if !matches!(action, "catalog" | "execute") {
                     return Err("UNKNOWN_CAPABILITY".into());
@@ -542,7 +553,7 @@ mod tests {
         assert_eq!(tools().as_array().unwrap().len(), 4);
         let native = super::code_mode_native_catalog();
         assert_eq!(native["source"], "NATIVE_MCP_CATALOG");
-        assert_eq!(native["capabilities"].as_array().unwrap().len(), 25);
+        assert_eq!(native["capabilities"].as_array().unwrap().len(), super::CAPABILITIES.len());
         assert!(native["capabilities"]
             .as_array()
             .unwrap()
@@ -841,6 +852,20 @@ mod tests {
             assert_eq!(result["status"], "UNKNOWN");
             assert_eq!(result["source"], "UNAVAILABLE");
             assert_eq!(result["automationEnabled"], false);
+        }
+    }
+
+    #[test]
+    fn helium_connection_ensure_discovery_and_invalid_args_do_not_start_host() {
+        let spec = super::call(&json!({"name":"describe_capability",
+            "arguments":{"name":"helium_connection.ensure"}})).unwrap();
+        assert_eq!(spec["inputSchema"]["additionalProperties"], false);
+        assert_eq!(spec["inputSchema"]["properties"], json!({}));
+        for extra in [json!({"code":"fixture"}), json!({"workspaceId":"workspace-01"}),
+                      json!({"approved":true})] {
+            assert_eq!(super::call(&json!({"name":"invoke_capability",
+                "arguments":{"name":"helium_connection.ensure","arguments":extra}})),
+                Err("INVALID_ARGUMENTS".into()));
         }
     }
 

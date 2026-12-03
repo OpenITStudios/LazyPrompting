@@ -206,6 +206,19 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                 .map(|status| json!({"status":status}))
                                 .map_err(str::to_owned)
                         }
+                    } else if value.get("heliumEnsure").is_some() {
+                        if !value.as_object().is_some_and(|object|
+                            object.len() == 1 && object.get("heliumEnsure").and_then(Value::as_bool) == Some(true)) {
+                            Err("INVALID_HELIUM_ENSURE_REQUEST".into())
+                        } else {
+                            let result = app.state::<crate::helium_native_message::HeliumLink>().ensure();
+                            Ok(match result {
+                                Ok(status) => json!({"source":"NATIVE_HOST","status":status,
+                                    "workspaceBindingAvailable":false,"automationEnabled":false}),
+                                Err(reason) => json!({"source":"NATIVE_HOST","status":"BLOCKED","reason":reason,
+                                    "workspaceBindingAvailable":false,"automationEnabled":false}),
+                            })
+                        }
                     } else if let Some(action) = value["goalAction"].as_str() {
                         match goal_request_key(action, &value["arguments"]) {
                             Ok(key) => match leases.authorize(&key, client.unwrap(), false) {
@@ -280,9 +293,7 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                         let catalog=&value["nativeCatalog"];
                         let valid=value.as_object().is_some_and(|o|
                             o.len()==3 && o.contains_key("nativeCatalog")) &&
-                            catalog["source"]=="NATIVE_MCP_CATALOG" &&
-                            catalog["capabilities"].as_array().is_some_and(|items|
-                                items.len()==25) &&
+                            catalog == &crate::mcp_capabilities::code_mode_native_catalog() &&
                             args.as_object().is_some_and(|o|{
                                 if action=="catalog"{return o.is_empty()}
                                 action=="execute" && o.len()>=1 && o.len()<=9 &&
@@ -1017,6 +1028,7 @@ mod multi_client_tests {
     #[test]
     fn effectful_native_calls_do_not_use_read_only_reply_timeouts() {
         for request in [
+            json!({"heliumEnsure":true}),
             json!({"goalAction":"start"}),
             json!({"goalAction":"control"}),
             json!({"agentRunAction":"prepare"}),
