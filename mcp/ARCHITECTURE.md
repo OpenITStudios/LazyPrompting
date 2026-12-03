@@ -72,10 +72,7 @@ or arbitrary globals. Code Mode cannot navigate a workspace browser,
 read its page contents or cookies, reach ChatGPT, dispatch Codex/agent V2
 workers, mutate checkpoints, run arbitrary commands or send ChatGPT
 messages. The sole integrated effect is an operator-reviewed manual draft.
-A native-only `code_mode.execute.workspaceId` may project the selected
-**HTTPS supporting-tab origin** (not path/query/fragment or protected main)
-through `tools.workspace.location()`. It requires a pre-existing owner lease,
-rechecks native tab identity and refuses stale results after navigation.
+The installed legacy `code_mode.execute.workspaceId` scope is retired and denied before gateway work. The former supporting-tab origin projection remains an offline compatibility fixture only; use `heliumWorkspaceId` and `tools.helium.binding()` for a native metadata receipt.
 An optional native-only `code_mode.execute.runId` uses the same verified MCP
 peer and **pre-existing owner lease** as Codex V1. Native `goal_runs.rs`
 checks persisted approval and emits only a bounded, sanitized status snapshot;
@@ -165,14 +162,14 @@ Any local MCP client (Codex / OpenCode / Claude / other)
    -> Windows desktop stdio facade (Rust; 4 public tools)
    -> same-user/session-checked native named pipe
    -> Tauri host
-       -> browser_mcp_pipe.rs -> embedded_webview.rs -> workspace WebView2
+       -> browser_mcp_pipe.rs -> HeliumLink -> Helium Companion (metadata only)
        -> goal_runs.rs -> operator scope review -> bounded Codex/worktrees
 
 Desktop-owned, packaged internal gateway (separate session)
    Tauri gateway_session.rs -> authenticated Node child
    -> src/gateway/mcp-gateway.mjs (4 public discovery/invocation tools)
    -> capability-router.mjs -> trusted native grant / scoped backend
-   -> private Lightpanda preview (not a WebView2 tab)
+   -> bounded source/recovery/Code Mode services (Lightpanda retired)
 
 Opt-in experiments (neither is the installed desktop MCP):
    src/mcp/server.mjs           legacy standalone MCP
@@ -326,7 +323,7 @@ is still required before claiming an absolute wall-clock bound.
 
 ## Universal MCP clients → ordinary ChatGPT target — NOT AUTOMATED
 
-The operator-selected [canonical chat-first product](../docs/architecture/universal-chatgpt-workflow.md) accepts **any actually verified compatible MCP client** for an authorized goal, while the conversational destination remains **ordinary persistent ChatGPT Chat (non-temporary)**. Client, optional planner/worker, native host and ChatGPT session are separate identity and capability domains. The existing browser MCP can open WebView2; this is not a supported arbitrary consumer ChatGPT send/result API. Legacy `goal_run.*` remains Codex V1; `agent_run.*` V2 is preparation/status only; planned `chat_goal.*` and `workspace_chat.submit` are **not registered**. See [universal acceptance gates](../docs/validation/universal-chatgpt-acceptance.md). No ChatGPT Web auto-loop is enabled.
+The operator-selected [canonical chat-first product](../docs/architecture/universal-chatgpt-workflow.md) accepts **any actually verified compatible MCP client** for an authorized goal, while the conversational destination remains **ordinary persistent ChatGPT Chat (non-temporary)**. Client, optional planner/worker, native host and ChatGPT session are separate identity and capability domains. The regular browser MCP now binds an existing saved Helium workspace; legacy embedded navigation and observation are unavailable. Manual desktop views and explicit debug fixtures remain migration-pending. This is not a supported consumer ChatGPT send/result API. Legacy `goal_run.*` remains Codex V1; `agent_run.*` V2 is preparation/status only; planned `chat_goal.*` and `workspace_chat.submit` are **not registered**. See [universal acceptance gates](../docs/validation/universal-chatgpt-acceptance.md). No ChatGPT Web auto-loop is enabled.
 
 ## Synthetic MCP-to-host fixture (source-only, not normal desktop runtime)
 

@@ -6,11 +6,11 @@ use serde_json::{json, Value};
 const USAGE: &str =
     "Usage: lazyprompting-desktop.exe browser <action> <workspace-01..10> [argument]\n\
 Actions:\n\
-  open [https-url]       Open ChatGPT main; public URLs need operator tab approval\n\
-  navigate <https-url>   Navigate selected supporting tab only\n\
-  location               Read selected tab address (query/fragment removed)\n\
-  back | forward | reload  Act on selected supporting tab only\n\
-  observe [compact|delta]  Use one preapproved supporting-tab snapshot\n\
+  open                  Bind an existing saved Helium workspace (metadata only)\n\
+  navigate <https-url>   Unavailable during Helium migration\n\
+  location               Unavailable during Helium migration\n\
+  back | forward | reload  Unavailable during Helium migration\n\
+  observe [compact|delta]  Unavailable during Helium migration\n\
   release                Release this client's workspace lease\n";
 
 fn command(args: &[String]) -> Result<Value, String> {
@@ -19,14 +19,16 @@ fn command(args: &[String]) -> Result<Value, String> {
     }
     let action = args[1].as_str();
     let workspace = &args[2];
-    crate::embedded_webview::label_for(workspace)?;
+    crate::workspace_id::validate(workspace)?;
     let mut req = json!({"workspaceId":workspace,"action":action});
     match (action, args.get(3).map(String::as_str)) {
         ("open", None) => {}
         ("open", Some(url)) | ("navigate", Some(url)) => {
             // Avoid reserving a client lease for invalid addresses. The native host
             // independently revalidates the complete request and selected-tab policy.
-            if url.len() > 2048 || crate::embedded_webview::browser_address(url).is_err() {
+            if url.len() > 2048 || tauri::Url::parse(url).ok().is_none_or(|parsed|
+                !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none() ||
+                !parsed.username().is_empty() || parsed.password().is_some()) {
                 return Err("BROWSER_CLI_INVALID_ADDRESS".into());
             }
             req["address"] = json!(url);
@@ -53,6 +55,9 @@ pub(crate) fn run() -> Result<(), String> {
         return Ok(());
     }
     let request = command(&args)?;
+    if !matches!(request["action"].as_str(), Some("open" | "release")) || request.get("address").is_some() {
+        return Err("HELIUM_LEGACY_BROWSER_UNAVAILABLE".into());
+    }
     // Same authenticated pipe, verified executable identity, source owner,
     // workspace lease, operator consent and ChatGPT main policy as stdio MCP.
     let reply = crate::browser_mcp_pipe::request(request)?;

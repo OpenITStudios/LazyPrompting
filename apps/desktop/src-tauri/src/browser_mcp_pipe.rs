@@ -1,5 +1,3 @@
-use crate::browser_support_tabs::{control_active, BrowserCaller};
-use crate::embedded_webview::control_browser;
 use crate::mcp_workspace_leases::{trusted_client_identity, McpWorkspaceLeases};
 use crate::native_ipc_frame::{read_frame_async, write_frame_async};
 use crate::native_ipc_pipe::NativePipeListener;
@@ -142,6 +140,40 @@ struct BrowserRequest {
     mode: Option<String>,
 }
 
+// Both the existing direct Helium capability and workspace_browser.open
+// use one native owner. No embedded browser fallback or implicit URL.
+async fn helium_ensure(app: &tauri::AppHandle, leases: &Arc<McpWorkspaceLeases>,
+    caller: crate::mcp_workspace_leases::ClientIdentity, selected: Option<&str>)
+    -> Result<Value, String> {
+    let host = app.state::<crate::helium_native_message::HeliumLink>();
+    let result = if let Some(workspace) = selected {
+        match leases.authorize(workspace, caller, false) {
+            Ok(()) => {
+                let owner = leases.clone();
+                let key = workspace.to_owned();
+                host.ensure_workspace(app, workspace, move || owner.require_owned(&key, caller))
+                    .await.and_then(|revision| {
+                        leases.require_owned(workspace, caller)?;
+                        Ok(("BOUND_METADATA_ONLY", Some(revision)))
+                    })
+            }
+            Err(error) => Err(error),
+        }
+    } else {
+        host.ensure(app).map(|status| (status, None))
+    };
+    let mut response = match result {
+        Ok((status, revision)) => json!({"source":"NATIVE_HOST","status":status,
+            "localBindingRevision":revision,
+            "workspaceBindingAvailable":false,"automationEnabled":false}),
+        Err(reason) => json!({"source":"NATIVE_HOST","status":"BLOCKED","reason":reason,
+            "localBindingRevision":null,
+            "workspaceBindingAvailable":false,"automationEnabled":false}),
+    };
+    if let Some(workspace) = selected { response["workspaceId"] = json!(workspace); }
+    Ok(response)
+}
+
 pub(crate) fn start(app: tauri::AppHandle) -> io::Result<()> {
     start_at(app, pipe_name()?)
 }
@@ -214,38 +246,7 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                         if !valid {
                             Err("INVALID_HELIUM_ENSURE_REQUEST".into())
                         } else {
-                            let host = app.state::<crate::helium_native_message::HeliumLink>();
-                            let selected = value["workspaceId"].as_str();
-                            let result = if let Some(workspace) = selected {
-                                // Use the existing lease table at preflight and
-                                // again in the authenticated selection handler.
-                                let caller = client.unwrap();
-                                match leases.authorize(workspace, caller, false) {
-                                    Ok(()) => {
-                                        let owner = leases.clone();
-                                        let key = workspace.to_owned();
-                                        let binding = host.ensure_workspace(&app, workspace,
-                                            move || owner.require_owned(&key, caller)).await;
-                                        binding.and_then(|revision| {
-                                            leases.require_owned(workspace, caller)?;
-                                            Ok(("BOUND_METADATA_ONLY", Some(revision)))
-                                        })
-                                    }
-                                    Err(error) => Err(error),
-                                }
-                            } else { host.ensure(&app).map(|status| (status, None)) };
-                            let mut response = match result {
-                                Ok((status, revision)) => json!({"source":"NATIVE_HOST","status":status,
-                                    "localBindingRevision":revision,
-                                    "workspaceBindingAvailable":false,"automationEnabled":false}),
-                                Err(reason) => json!({"source":"NATIVE_HOST","status":"BLOCKED","reason":reason,
-                                    "localBindingRevision":null,
-                                    "workspaceBindingAvailable":false,"automationEnabled":false}),
-                            };
-                            if let Some(workspace) = selected {
-                                response["workspaceId"] = json!(workspace);
-                            }
-                            Ok(response)
+                            helium_ensure(&app, &leases, client.unwrap(), value["workspaceId"].as_str()).await
                         }
                     } else if let Some(action) = value["goalAction"].as_str() {
                         match goal_request_key(action, &value["arguments"]) {
@@ -372,7 +373,9 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                                 b"_:-".contains(&c))))))
                             });
                         if !valid {Err("CODE_MODE_INVALID_ARGUMENTS".into())}
-                        else {
+                        else if args.get("workspaceId").is_some() {
+                            Err("HELIUM_LEGACY_BROWSER_UNAVAILABLE".into())
+                        } else {
                             async {
                                 let (goal,goal_key)=if let Some(id)=args["runId"].as_str(){
                                     let key=goal_request_key("status",&json!({"runId":id}))
@@ -458,14 +461,6 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                         .map_err(str::to_owned)?;
                                     Some(status)
                                 }else{None};
-                                let (browser,workspace_key)=if let Some(ws)=args["workspaceId"].as_str(){
-                                    leases.require_owned(ws,client.unwrap())
-                                        .map_err(str::to_owned)?;
-                                    let origin=crate::browser_support_tabs::code_mode_support_origin(&app,ws)?;
-                                    leases.require_owned(ws,client.unwrap())
-                                        .map_err(str::to_owned)?;
-                                    (Some(origin),Some(ws.to_owned()))
-                                }else{(None,None)};
                                 let (handoff_workspace,handoff_status)=
                                     if let Some(ws)=args["handoffWorkspaceId"].as_str(){
                                         leases.require_owned(ws,client.unwrap())
@@ -516,7 +511,6 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                             .map_err(str::to_owned)?;
                                         (Some(status),Some(ws.to_owned()))
                                     }else{(None,None)};
-                                let origin_before=browser.clone();
                                 let agent_before=agent.clone();
                                 let effect_policy_before=effect_policy.clone();
                                 let repository_before=repository.clone();
@@ -544,7 +538,7 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                     }
                                     let app_for_effect=host.clone();
                                     gateway.request_code_mode(&action,args["code"].as_str(),
-                                        goal,browser,agent,receipt,repository,
+                                        goal,None,agent,receipt,repository,
                                         effect_policy,native_catalog,handoff_status,
                                         workspace_goal_status,helium_binding,workspace_for_host.as_deref(),
                                         move |capability,effect_args|{
@@ -660,12 +654,6 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                     crate::chat_manual_handoff::code_mode_confirm_result(
                                         before,&latest,&output).map_err(str::to_owned)?;
                                 }
-                                if let (Some(ws),Some(origin))=(workspace_key,origin_before){
-                                    leases.require_owned(&ws,client.unwrap())
-                                        .map_err(str::to_owned)?;
-                                    let latest=crate::browser_support_tabs::code_mode_support_origin(&app,&ws)?;
-                                    if latest!=origin{return Err("CODE_MODE_WORKSPACE_CHANGED".into());}
-                                }
                                 if let (Some(id),Some(before))=(
                                     value["arguments"]["agentRunId"].as_str(),
                                     effect_policy_before){
@@ -775,30 +763,15 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                (request.action=="release"&&request.address.is_some()){
                                 return Err("INVALID_BROWSER_REQUEST".into())
                             }
-                            // Denied observations cannot reserve someone else's
-                            // workspace lease; then apply the existing trusted client gate.
-                            if request.action=="observe"{
-                                crate::browser_observation::preflight(&app,&request.workspace_id)?;
-                            }
-                            // Existing trusted stdio caller and workspace lease own
-                            // access for CLI/MCP; one-shot UI approval is additional.
-                            leases.authorize(&request.workspace_id,client.unwrap(),
-                                request.action=="release").map_err(str::to_owned)?;
-                            if request.action=="release" {
-                                return Ok(json!({"workspaceId":request.workspace_id,"released":true}));
-                            }
-                            if request.action=="observe" {
-                                return crate::browser_observation::observe(
-                                    &app,&request.workspace_id,
-                                    request.mode.as_deref().unwrap_or("compact"),"mcp").await;
-                            }
-                            if request.action=="open" {
-                                control_browser(&app,&request.workspace_id,
-                                    "open",request.address.as_deref())
-                            }else{
-                                control_active(&app,&request.workspace_id,
-                                    &request.action,request.address.as_deref(),
-                                    BrowserCaller::InstalledMcp)
+                            match (request.action.as_str(), request.address.as_deref()) {
+                                ("release", None) => {
+                                    leases.authorize(&request.workspace_id, client.unwrap(), true)
+                                        .map_err(str::to_owned)?;
+                                    Ok(json!({"workspaceId":request.workspace_id,"released":true}))
+                                }
+                                ("open", None) => helium_ensure(&app, &leases, client.unwrap(),
+                                    Some(&request.workspace_id)).await,
+                                _ => Err("HELIUM_LEGACY_BROWSER_UNAVAILABLE".into()),
                             }
                         }.await
                     };

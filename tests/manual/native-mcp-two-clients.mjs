@@ -1,4 +1,4 @@
-// Explicit operator-only Windows acceptance. Opens workspace-10, no navigation.
+// Explicit operator-only Windows acceptance. Uses workspace-10 manual draft owner, no browser activation.
 // Do NOT add this to automated test:* scripts.
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
@@ -59,8 +59,6 @@ let a,b;
 try{
   a=await mcpClient("qa-client-a");
   b=await mcpClient("qa-client-b");
-  const opened=await a.invoke("workspace_browser.open",{workspaceId});
-  assert.notEqual(opened.isError,true,JSON.stringify(opened));
   const handoff=await a.invoke("workspace_chat.prepare_handoff",{
     workspaceId,
     goal:"Inspect the scoped source",
@@ -81,13 +79,14 @@ try{
   assert.match(JSON.stringify(crossClientHandoff),/WORKSPACE_OWNED_BY_OTHER_CLIENT/);
   const denied=await b.invoke("workspace_browser.location",{workspaceId});
   assert.equal(denied.isError,true,JSON.stringify(denied));
-  assert.match(JSON.stringify(denied),/WORKSPACE_OWNED_BY_OTHER_CLIENT/);
+  assert.match(JSON.stringify(denied),/HELIUM_LEGACY_BROWSER_UNAVAILABLE/);
   const released=await a.invoke("workspace_browser.release",{workspaceId});
   assert.notEqual(released.isError,true,JSON.stringify(released));
-  const adopted=await b.invoke("workspace_browser.location",{workspaceId});
+  const sameDraft={workspaceId,goal:"Inspect the scoped source",acceptance:["Report source evidence without changing files"]};
+  const adopted=await b.invoke("workspace_chat.prepare_handoff",sameDraft);
   assert.notEqual(adopted.isError,true,JSON.stringify(adopted));
   await b.close();b=null;
-  const reclaimed=await a.invoke("workspace_browser.location",{workspaceId});
+  const reclaimed=await a.invoke("workspace_chat.prepare_handoff",sameDraft);
   assert.notEqual(reclaimed.isError,true,JSON.stringify(reclaimed));
   console.log("PASS: two installed stdio clients, manual draft isolation, ownership, release, and reclaim after exit");
   console.log("Operator must inspect/copy/dismiss the main-window draft separately; this script does not prove UI delivery.");

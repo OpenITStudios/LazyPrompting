@@ -55,7 +55,7 @@ const METADATA = Object.freeze({
   },
   "workspace.location": {
     name:"workspace.location", effect:"READ", requiresNativeWorkspaceLease:true,
-    description:"Read only the HTTPS origin of the current approved supporting tab; never the ChatGPT main view, URL path, query or page content",
+    description:"Legacy fixture-only supporting-tab origin projection; unavailable on installed Helium MCP",
     inputSchema:{type:"object",properties:{},additionalProperties:false}
   },
   "goal.report": {

@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 pub(crate) const CAPABILITIES: [(&str, &str); 26] = [
     ("helium_connection.ensure", "Ensure the provisioned Helium link; optionally bind one saved workspace's unique existing tab as metadata after recovery checks, no navigation or execution grant"),
     ("code_mode.catalog", "Discover the bounded read-only Code Mode SDK and available tools"),
-    ("code_mode.execute", "Compose bounded reads and, with native owner lease, stage one operator-reviewed manual draft; no ChatGPT send"),
+    ("code_mode.execute", "Compose bounded reads, an explicit local Helium binding preflight, or one native manual draft; no ChatGPT send"),
     ("goal_run.start", "Review and persist a goal run scope in the Windows host"),
     ("goal_run.turn_receipt", "Read an approved Codex goal turn's correlated durable receipt (no QA or dispatch authority)"),
     ("goal_run.status", "Read the current status of a goal run"),
@@ -18,26 +18,26 @@ pub(crate) const CAPABILITIES: [(&str, &str); 26] = [
     ("workspace_goal.status", "Read the native-owned approved ChatGPT goal checkpoint for one leased workspace; never verify ChatGPT delivery"),
     (
         "workspace_browser.open",
-        "Open the protected ChatGPT workspace; an external HTTP(S) address is offered to the operator for a supporting tab (not automatically loaded)",
+        "Bind the saved workspace's unique existing Helium tab as metadata; address arguments unavailable during migration",
     ),
     (
         "workspace_browser.navigate",
-        "Navigate the operator-selected supporting browser tab; cannot navigate the protected ChatGPT main tab",
+        "Unavailable during Helium migration; embedded supporting-tab navigation retired from installed MCP",
     ),
     (
         "workspace_browser.location",
-        "Read the address of the native selected browser tab (query and fragment omitted)",
+        "Unavailable during Helium migration; legacy embedded tab location retired from installed MCP",
     ),
-    ("workspace_browser.back", "Go back in the selected supporting tab; MCP cannot change ChatGPT main navigation"),
+    ("workspace_browser.back", "Unavailable during Helium migration; embedded back operation retired from installed MCP"),
     (
         "workspace_browser.forward",
-        "Go forward in the selected supporting tab; MCP cannot change ChatGPT main navigation",
+        "Unavailable during Helium migration; embedded forward operation retired from installed MCP",
     ),
-    ("workspace_browser.reload", "Reload the selected supporting tab; MCP cannot reload ChatGPT main"),
+    ("workspace_browser.reload", "Unavailable during Helium migration; embedded reload retired from installed MCP"),
     ("workspace_browser.release", "Release this MCP client's ownership of one workspace without closing its tab"),
-    ("workspace_browser.observe", "Read one manually approved, token-bounded compact or delta accessibility snapshot from an active HTTPS supporting tab; never ChatGPT main"),
+    ("workspace_browser.observe", "Unavailable during Helium migration; embedded supporting-tab observation retired from installed MCP"),
     ("workspace_chat.prepare_handoff", "Prepare an operator-reviewed ordinary ChatGPT prompt; manual copy only, no send or reply access"),
-    ("workspace_chat.rollover_status", "Read operator-reported chat-length estimate and full-chat hold for one native workspace; no transcript or send grant"),
+    ("workspace_chat.rollover_status", "Read saved bookmark rollover state only; no live browser proof, transcript or send grant"),
     ("workspace_chat.fixture_send", "Debug-only Send to owned localhost synthetic chat (not ChatGPT)"),
     ("workspace_chat.fixture_status", "Read debug-only synthetic chat observation; not a verified reply"),
 ];
@@ -60,13 +60,13 @@ fn code_mode_native_policy(name: &str) -> (&'static str, &'static str, Option<&'
         "agent_run.stop" => ("CONTROL", "NATIVE_STOP", None),
         "workspace_goal.prepare" => ("APPROVAL", "NATIVE_GOAL_OPERATOR_REVIEW", None),
         "workspace_goal.status" => ("READ", "OWNED_WORKSPACE", Some("workspace_goal.status")),
-        "workspace_browser.location" => ("READ", "OWNED_WORKSPACE", Some("workspace.location")),
-        "workspace_browser.observe" => ("SENSITIVE_READ", "NATIVE_ONE_SHOT_OPERATOR_GRANT", None),
-        "workspace_browser.open"
-        | "workspace_browser.navigate"
+        "workspace_browser.location" => ("READ", "HELIUM_MIGRATION_UNAVAILABLE", None),
+        "workspace_browser.observe" => ("SENSITIVE_READ", "HELIUM_MIGRATION_UNAVAILABLE", None),
+        "workspace_browser.open" => ("CONTROL", "PROVISIONED_LOCAL_METADATA_ONLY", None),
+        "workspace_browser.navigate"
         | "workspace_browser.back"
         | "workspace_browser.forward"
-        | "workspace_browser.reload" => ("NAVIGATION", "OWNED_SUPPORTING_TAB", None),
+        | "workspace_browser.reload" => ("NAVIGATION", "HELIUM_MIGRATION_UNAVAILABLE", None),
         "workspace_browser.release" => ("CONTROL", "OWNED_WORKSPACE", None),
         "workspace_chat.prepare_handoff" => {
             ("DRAFT", "OWNED_MANUAL_HANDOFF", Some("handoff.prepare"))

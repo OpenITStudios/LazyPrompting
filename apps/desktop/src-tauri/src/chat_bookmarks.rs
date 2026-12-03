@@ -258,6 +258,10 @@ fn rollover_status_at(root: &Path, id: &str, actual: &Url) -> Result<Value, Stri
     if chat_url(actual).as_deref() != Some(record.chat_url.as_str()) {
         return Ok(rollover_status_json(id, "UNBOUND", None, false, false));
     }
+    Ok(rollover_record_status(id, &record))
+}
+
+fn rollover_record_status(id: &str, record: &Bookmark) -> Value {
     let status = if record.full_chat_digests.contains(&chat_digest(&record.chat_url)) {
         "FULL_CONFIRMED"
     } else if record.estimated_tokens.is_some_and(|n| n >= CHAT_ESTIMATE_CAP_TOKENS) {
@@ -267,8 +271,8 @@ fn rollover_status_at(root: &Path, id: &str, actual: &Url) -> Result<Value, Stri
     } else if record.estimated_tokens.is_some_and(|n| n >= CHAT_LONG_ADVISORY_TOKENS) {
         "LONG_CHAT_ADVISORY"
     } else { "ACTIVE" };
-    Ok(rollover_status_json(id, status, record.estimated_tokens,
-        record.rollover_prepared, record.cleanup_candidate.is_some()))
+    rollover_status_json(id, status, record.estimated_tokens,
+        record.rollover_prepared, record.cleanup_candidate.is_some())
 }
 fn rollover_status_json(
     id: &str, status: &str, estimated_tokens: Option<u32>,
@@ -298,27 +302,32 @@ fn ensure_send_allowed_at(root: &Path, id: &str, actual: &Url) -> Result<String,
     Ok(bound)
 }
 
-// Read-only, caller-lease-scoped MCP projection. No raw URL, notes, transcript,
-// cookie, model output or authority fields leave the native bookmark owner.
-// The live displayed URL must still match the saved ordinary chat URL.
-pub(crate) fn rollover_status_for_mcp(
-    app: &tauri::AppHandle,
-    workspace: &str,
-) -> Result<Value, String> {
-    let label = crate::embedded_webview::label_for(workspace)?;
-    let view = app.get_webview(&label).ok_or("CHAT_ROLLOVER_BROWSER_CLOSED")?;
-    let url = view.url().map_err(|_| "CHAT_ROLLOVER_URL_UNKNOWN")?;
-    let root = app.path().app_local_data_dir()
-        .map_err(|_| "BOOKMARK_DATA_DIR_UNAVAILABLE")?
-        .join("chat-bookmarks");
-    let _lock = LOCK.lock().map_err(|_| "BOOKMARK_BUSY")?;
-    let mut report = rollover_status_at(&root, workspace, &url)?;
+// Read-only saved bookmark projection for MCP; never query an embedded
+// browser or treat a saved URL as current browser/account evidence.
+fn saved_rollover_status(root: &Path, workspace: &str) -> Result<Value, String> {
+    let record = read_record_at(root, workspace)?;
+    let mut report = match record.as_ref() {
+        Some(record) => rollover_record_status(workspace, record),
+        None => rollover_status_json(workspace, "UNBOUND", None, false, false),
+    };
     report["source"] = json!("NATIVE_BOOKMARK_OPERATOR_REPORT");
-    report["chatIdentity"] = json!("URL_BOUND_ONLY");
+    report["chatIdentity"] = json!(if record.is_some() {"SAVED_BOOKMARK_ONLY"} else {"UNBOUND"});
+    report["sendBlocked"] = json!(true);
     report["sourceVerified"] = json!(false);
     report["resultVerified"] = json!(false);
     report["qa"] = json!("NOT_EXECUTED");
     Ok(report)
+}
+
+pub(crate) fn rollover_status_for_mcp(
+    app: &tauri::AppHandle,
+    workspace: &str,
+) -> Result<Value, String> {
+    let root = app.path().app_local_data_dir()
+        .map_err(|_| "BOOKMARK_DATA_DIR_UNAVAILABLE")?
+        .join("chat-bookmarks");
+    let _lock = LOCK.lock().map_err(|_| "BOOKMARK_BUSY")?;
+    saved_rollover_status(&root, workspace)
 }
 
 // Validate before reserving. Read-only status/recovery operations continue
@@ -1126,6 +1135,26 @@ mod tests {
         write_record_at(&root, "workspace-04", &duplicate).unwrap();
         assert_eq!(candidate_workspace_at(&root, &digest).unwrap_err(), "HELIUM_AMBIGUOUS_BOOKMARK");
         let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn mcp_rollover_snapshot_does_not_require_or_claim_live_browser() {
+        let mut nonce=[0u8;16];
+        getrandom::getrandom(&mut nonce).unwrap();
+        let tag:String=nonce.iter().map(|b|format!("{b:02x}")).collect();
+        let root=std::env::temp_dir().join(format!("lp-rollover-snapshot-{tag}"));
+        let empty=saved_rollover_status(&root,"workspace-01").unwrap();
+        assert_eq!(empty["chatIdentity"],"UNBOUND");
+        assert_eq!(empty["sendBlocked"],true);
+        let url="https://chatgpt.com/c/12345678-abcd-4def-9012-123456789abc";
+        save_at(&root,"workspace-01",url).unwrap();
+        let report=saved_rollover_status(&root,"workspace-01").unwrap();
+        assert_eq!(report["chatIdentity"],"SAVED_BOOKMARK_ONLY");
+        assert_eq!(report["state"],"ACTIVE");
+        assert_eq!(report["sendBlocked"],true);
+        assert_eq!(report["nextPromptAllowed"],false);
+        assert!(!report.to_string().contains(url));
+        let _=fs::remove_dir_all(root);
     }
 
 }

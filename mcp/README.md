@@ -10,7 +10,7 @@ The installed Windows client MCP and the packaged Node gateway are **two differe
 | Synthetic ChatGPT transport experiment | `npm run start:mcp:probe` | Opt-in, arithmetic-only; never a production automation path |
 | ChatGPT goal-bound plugin contract (source-only) | `src/mcp/chat-goal/` | Not exposed as an HTTP endpoint; requires OAuth and authenticated native host adapter |
 
-Register the installed executable as a stdio MCP in Codex as shown in [Windows setup](../apps/desktop/README.md#control-that-browser-from-codex). The desktop facade offers `workspace_browser.*` (open/navigate/location/back/forward/reload/release), Codex v1 `goal_run.*` (start/status/report/control/turn_receipt) and v2 source-only `agent_run.*` (prepare/status/stop) via `status`, `search_capabilities`, `describe_capability`, and `invoke_capability`. Actual capability admission remains owned by the native host. MCP is the primary controller; optional UI controls use the same native core. The installed `status` reports `targetBackend: HELIUM` and `heliumLink` (native metadata-only status or UNKNOWN if unavailable), without launching the desktop. The existing WEBVIEW2 backend field still describes legacy workspace operations during migration. Workspace binding and automation are false; no credential, URL or chat data is returned. Source integration, not runtime evidence.
+Register the installed executable as a stdio MCP in Codex as shown in [Windows setup](../apps/desktop/README.md#control-that-browser-from-codex). The desktop facade offers `workspace_browser.*` (open/navigate/location/back/forward/reload/release), Codex v1 `goal_run.*` (start/status/report/control/turn_receipt) and v2 source-only `agent_run.*` (prepare/status/stop) via `status`, `search_capabilities`, `describe_capability`, and `invoke_capability`. Actual capability admission remains owned by the native host. MCP is the primary controller; optional UI controls use the same native core. The installed `status` reports `targetBackend: HELIUM` and `heliumLink` (native metadata-only status or UNKNOWN if unavailable), without launching the desktop. The backend and targetBackend fields now identify HELIUM; legacyDesktopWorkspaceViews is MIGRATION_PENDING. The regular workspace_browser MCP/CLI path never falls back to embedded views. `open` with workspaceId only returns the same native metadata-only binding result as helium_connection.ensure; inspect status, not merely RPC success. `release` releases the caller lease without closing the tab. Other former browser operations (including address-bearing open) return HELIUM_LEGACY_BROWSER_UNAVAILABLE without dispatch. `workspace_chat.rollover_status` reports only the saved bookmark state, with sendBlocked true and no current browser proof. The manual desktop views and explicit debug fixtures still await removal. Workspace binding and automation are false; no credential, URL or chat data is returned. Source integration, not runtime evidence.
 
 After authorized one-time setup, direct MCP can request a local metadata link:
 
@@ -58,14 +58,7 @@ transport capability. Node's standalone public Code Mode never accepts this
 `runId` field. No lease is created by Code Mode. See
 [Code Mode runtime](../docs/architecture/code-mode-runtime.md).
 
-**Owner-bound supporting-tab origin:** An installed native MCP client may
-add `workspaceId` to `code_mode.execute` only when it already owns that
-workspace lease. `tools.workspace.location()` then returns the selected
-HTTPS supporting tab's `origin` and `tabId`, with path, query, fragment
-and page contents omitted. The protected ChatGPT main tab and OpenAI login
-origins are denied; no navigation or browser observation is performed.
-Code Mode rechecks ownership and unchanged origin before returning.
-Standalone Node MCP cannot pass `workspaceId` to the public Code Mode tool.
+**Retired supporting-tab origin:** The installed `code_mode.execute.workspaceId` scope now returns HELIUM_LEGACY_BROWSER_UNAVAILABLE. Use the existing `heliumWorkspaceId` preflight and `tools.helium.binding()` for a local metadata snapshot. The old `tools.workspace.location()` projection is retained only for offline compatibility fixtures, not available from the installed native host.
 
 **Additional read-only composition (source):** `tools.goal.report()`
 returns the existing sanitized V1 task/check status, not raw worker text.
@@ -276,7 +269,7 @@ The installed **same four MCP tools** now advertise `workspace_chat.prepare_hand
 
 The native host validates the entire request first, then checks the stdio client's executable identity and holds the existing **workspace client lease** before returning a bounded draft; a second live MCP client cannot seize that workspace. The receipt is **`DRAFT_ONLY`**, with `delivery=MANUAL_COPY_PASTE`, `sent=false`, `sessionVerified=false`, `resultVerified=false`, `qa=NOT_EXECUTED`. The operator reviews the prompt and pastes it into the desired **ordinary ChatGPT Chat**. This capability neither creates a chat nor contacts ChatGPT, reads replies, records a worker receipt, alters a Git repository, or constitutes scope approval. A client-supplied base SHA is explicitly *unverified*.
 
-The existing `workspace_browser.open` can show the signed-in ChatGPT page. It is a separate browser operation and does not prove actual ChatGPT chat mode or exact conversation ID. The ChatGPT consumer auto-send/result transport remains disabled; Codex V1 `goal_run.*` continues to run only its separately approved coding worktrees; the OpenCode execution-worker V2 remains source-only. Native Rust tests and latest Windows installed acceptance must be executed on the new SHA.
+The current `workspace_browser.open` requests binding of one saved existing Helium tab (metadata only); it cannot prove provider/account access or navigate a chat. The ChatGPT consumer auto-send/result transport remains disabled; Codex V1 `goal_run.*` continues to run only its separately approved coding worktrees; the OpenCode execution-worker V2 remains source-only. Native Rust tests and latest Windows installed acceptance must be executed on the new SHA.
 
 The desktop UI also supplies **Save chat link / Reopen saved / Forget link** controls. These operate on a validated URL of an ordinary ChatGPT conversation **only after a user click**. They are not MCP operations, do not capture account sessions or replies, and never send prompts. [Desktop recovery guide](../apps/desktop/README.md#remember-or-reopen-an-existing-chatgpt-conversation).
 

@@ -156,7 +156,8 @@ fn helium_status_projection(result: Result<Value, String>) -> Value {
 fn call(params: &Value) -> Result<Value, String> {
     let input = object_or_parsed(&params["arguments"])?;
     match params["name"].as_str() {
-        Some("status") => Ok(json!({"backend":"WEBVIEW2","openBrowserIn":"LazyPrompting",
+        Some("status") => Ok(json!({"backend":"HELIUM","openBrowserIn":"Helium",
+                   "legacyDesktopWorkspaceViews":"MIGRATION_PENDING",
                    "targetBackend":"HELIUM","heliumLink":helium_status_projection(crate::browser_mcp_pipe::read_helium_status()),
                    "goalRun":"CODEX_V1_WORKTREE_WRITE_OR_READ_ONLY",
                    "agentV2":"SOURCE_ONLY_PREPARE_STATUS_STOP_NO_DISPATCH",
@@ -204,7 +205,7 @@ fn call(params: &Value) -> Result<Value, String> {
                                 "description":"Existing Codex V1 goal lease owned by this MCP client; optional"},
                             "workspaceId":{"type":"string",
                                 "pattern":"^workspace-(0[1-9]|10)$",
-                                "description":"Existing workspace lease for a selected HTTPS supporting tab"},
+                                "description":"Retired embedded supporting-tab scope; use heliumWorkspaceId"},
                             "agentRunId":{"type":"string","minLength":69,"maxLength":69,
                                 "description":"Existing Agent V2 source-only run lease; never worker dispatch"},
                             "effectPolicy":{"type":"boolean","const":true,
@@ -326,6 +327,9 @@ fn call(params: &Value) -> Result<Value, String> {
                         return Err("INVALID_ARGUMENTS".into());
                     }
                 }
+                if action == "execute" && object.contains_key("workspaceId") {
+                    return Err("HELIUM_LEGACY_BROWSER_UNAVAILABLE".into());
+                }
                 return crate::browser_mcp_pipe::request(
                     json!({"codeModeAction":action,"arguments":arguments,
                            "nativeCatalog":code_mode_native_catalog()}),
@@ -426,7 +430,8 @@ fn call(params: &Value) -> Result<Value, String> {
                     schema["properties"]["mode"] = json!({"type":"string",
                        "enum":["compact","delta"],"default":"compact"});
                 }
-                return Ok(json!({"name":name,"description":description,"inputSchema":schema}));
+                return Ok(json!({"name":name,"description":description,"inputSchema":schema,
+                    "availability":if matches!(action,"open"|"release") {"HELIUM_METADATA_ONLY"} else {"UNAVAILABLE_DURING_MIGRATION"}}));
             }
             let args = object_or_parsed(&input["arguments"])?;
             let args = args.as_object().ok_or("INVALID_ARGUMENTS")?;
@@ -434,6 +439,7 @@ fn call(params: &Value) -> Result<Value, String> {
                 .get("workspaceId")
                 .and_then(Value::as_str)
                 .ok_or("INVALID_WORKSPACE")?;
+            crate::workspace_id::validate(workspace)?;
             let mut request = json!({"workspaceId":workspace,"action":action});
             if action == "observe" {
                 if args.len() > 2 {
@@ -446,7 +452,7 @@ fn call(params: &Value) -> Result<Value, String> {
                     }
                     request["mode"] = json!(mode);
                 }
-                return crate::browser_mcp_pipe::request(request);
+                return Err("HELIUM_LEGACY_BROWSER_UNAVAILABLE".into());
             }
             if matches!(action, "open" | "navigate") && args.len() == 2 {
                 request["address"] = json!(args
@@ -455,6 +461,9 @@ fn call(params: &Value) -> Result<Value, String> {
                     .ok_or("INVALID_BROWSER_ADDRESS")?);
             } else if action == "navigate" || args.len() != 1 {
                 return Err("INVALID_ARGUMENTS".into());
+            }
+            if !matches!(action, "open" | "release") || request.get("address").is_some() {
+                return Err("HELIUM_LEGACY_BROWSER_UNAVAILABLE".into());
             }
             crate::browser_mcp_pipe::request(request)
         }
@@ -898,6 +907,23 @@ mod tests {
         ] {
             assert_eq!(super::call(&json!({"name":"invoke_capability","arguments":{
                 "name":"code_mode.execute","arguments":args}})), Err("INVALID_ARGUMENTS".into()));
+        }
+    }
+
+    #[test]
+    fn retired_browser_facade_never_dispatches_to_embedded_views() {
+        for (name, args) in [
+            ("workspace_browser.open", json!({"workspaceId":"workspace-01","address":"https://example.org"})),
+            ("workspace_browser.navigate", json!({"workspaceId":"workspace-01","address":"https://example.org"})),
+            ("workspace_browser.location", json!({"workspaceId":"workspace-01"})),
+            ("workspace_browser.observe", json!({"workspaceId":"workspace-01","mode":"compact"})),
+            ("workspace_browser.back", json!({"workspaceId":"workspace-01"})),
+            ("workspace_browser.forward", json!({"workspaceId":"workspace-01"})),
+            ("workspace_browser.reload", json!({"workspaceId":"workspace-01"})),
+            ("code_mode.execute", json!({"workspaceId":"workspace-01","code":"return await tools.workspace.location();"})),
+        ] {
+            assert_eq!(super::call(&json!({"name":"invoke_capability","arguments":{
+                "name":name,"arguments":args}})), Err("HELIUM_LEGACY_BROWSER_UNAVAILABLE".into()));
         }
     }
 
