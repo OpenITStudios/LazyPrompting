@@ -297,6 +297,9 @@ impl ConnectionRoutes {
 // The existing desktop host must own issuance, secret display and expiry;
 // no browser frame can create an offer. This is not provider authorization.
 const PAIR_TTL: std::time::Duration = std::time::Duration::from_secs(120);
+// Pairing is independent of workspace selection. An unused authenticated
+// connection has the same finite demand window as an unpaired listener.
+const UNBOUND_LINK_TTL: std::time::Duration = PAIR_TTL;
 const HANDSHAKE_TTL: std::time::Duration = std::time::Duration::from_secs(5);
 const MAX_SIGNED_PAYLOAD: usize = 2048;
 const PAIR_LABEL: &[u8] = b"lazyprompting-helium-pair-v1";
@@ -861,7 +864,14 @@ async fn serve_pairing(
     write_pipe_payload(&mut pipe, &receipt).await?;
     paired.store(true, std::sync::atomic::Ordering::Release);
     loop {
-        let bytes = read_pipe_payload(&mut pipe).await?;
+        // No additional polling or heartbeat. A paired link with no routes
+        // waits at most one demand window; attached routes keep the port.
+        let bytes = if routes.routes.entries.is_empty() {
+            tokio::time::timeout(UNBOUND_LINK_TTL, read_pipe_payload(&mut pipe))
+                .await.map_err(|_| "HELIUM_UNBOUND_IDLE")??
+        } else {
+            read_pipe_payload(&mut pipe).await?
+        };
         let response = routes.exchange(&bytes)?;
         write_pipe_payload(&mut pipe, &response).await?;
     }

@@ -18,7 +18,7 @@ After authorized one-time setup, direct MCP can request a local metadata link:
 {"name":"invoke_capability","arguments":{"name":"helium_connection.ensure","arguments":{}}}
 ~~~
 
-The existing host may start on demand. No credential is accepted or returned. Result is PAIRED_METADATA_ONLY, PAIRING_OR_CLOSING, WAITING_FOR_BROWSER_EVENT or BLOCKED with a bounded reason. The listener is bounded to 120 seconds; an eligible Helium document event can connect using saved trust without another code. No idle-browser wake or workspace binding is implemented. Optional Tauri Connect calls the same native core. Code Mode discovery lists this capability but cannot invoke it yet. Registration, provisioning and runtime tests remain NOT_EXECUTED.
+The existing host may start on demand. No credential is accepted or returned. Result is PAIRED_METADATA_ONLY, PAIRING_OR_CLOSING, WAITING_FOR_BROWSER_EVENT or BLOCKED with a bounded reason. The listener is bounded to 120 seconds; an eligible Helium document event can authenticate using saved trust without another code. This does not auto-attach the event's tab, and a paired link with no routes expires after 120 seconds. No idle-browser wake or workspace binding is implemented. Optional Tauri Connect calls the same native core. Code Mode discovery lists this capability but cannot invoke it yet. Registration, provisioning and runtime tests remain NOT_EXECUTED.
 
 ## Code Mode–first capability (source only)
 

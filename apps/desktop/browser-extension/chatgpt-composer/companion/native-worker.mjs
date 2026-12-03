@@ -95,9 +95,9 @@ async function requestAttach(tabId){
   throw error;
  }finally{clearTimeout(timer);}
 }
-// Shared activation path: manual one-time setup, optional manual reconnect,
-// or a browser event after MCP has opened the provisioned host listener.
-async function activate(tabId,code){
+// Authenticate the single profile link independently of any ChatGPT tab.
+// A route is requested separately; pairing never chooses a workspace.
+async function activate(code){
  if(peer?.isOpen()||attempt)throw Error("HELIUM_ALREADY_PAIRED");
  const setup=code!==undefined;
  if(setup&&!validPairingCode(code))throw Error("HELIUM_PAIR_INPUT");
@@ -105,9 +105,7 @@ async function activate(tabId,code){
  let own=reservation,connected=null;
  attempt=reservation;
  try{
-  const tab=await chrome.tabs.get(tabId);
-  if(attempt!==reservation||tab.incognito!==false||!eligible(tab.url)||
-     !await chrome.permissions.contains({permissions:["nativeMessaging"]}))
+  if(!await chrome.permissions.contains({permissions:["nativeMessaging"]}))
    throw Error("HELIUM_PAIR_UNAVAILABLE");
   const credential=setup?undefined:await loadTrust();
   if(!setup&&!validTrustKey(credential))throw Error("HELIUM_TRUST_NOT_PROVISIONED");
@@ -122,22 +120,23 @@ async function activate(tabId,code){
    persistTrust:setup?saveTrust:undefined});
   if(attempt!==port||!connected.isOpen()){connected.close();throw Error("HELIUM_PAIR_CANCELLED");}
   peer=connected;attempt=null;serial=Promise.resolve();
-  return await requestAttach(tabId);
+  return status();
  }catch(error){
   if(attempt===own||(connected!==null&&peer===connected))close();
   throw error;
  }
 }
 // No polling, no automatic permission request, no new tab or prompt send.
-// Presence is unbound metadata only. An idle browser cannot be awakened by
-// this source; an actual eligible document event or optional manual action
-// must occur after the host has opened a demand listener.
+// Eligible events can authenticate the link, but never auto-attach a tab.
+// An already-idle browser cannot be awakened by this source. A host demand
+// listener must exist; no page navigation, polling or new execution grant.
 async function handle(message,sender){
  if(fromPopup(sender)){
   if(exact(message,"type")&&message.type==="helium.status")return status();
   if(exact(message,"type")&&message.type==="helium.end"){close();return status();}
-  if(exact(message,"code,tabId,type")&&message.type==="helium.pair")return activate(message.tabId,message.code);
-  if(exact(message,"tabId,type")&&message.type==="helium.attach")return peer?.isOpen()?requestAttach(message.tabId):activate(message.tabId);
+  if(exact(message,"code,type")&&message.type==="helium.pair")return activate(message.code);
+  if(exact(message,"type")&&message.type==="helium.connect")return peer?.isOpen()?status():activate();
+  if(exact(message,"tabId,type")&&message.type==="helium.attach")return requestAttach(message.tabId);
   if(exact(message,"tabId,type")&&message.type==="helium.detach"){invalidate(message.tabId);return status();}
  }else if(exact(message,"token,type")&&message.type==="helium.document.attach"&&typeof message.token==="string"){
   return attachFromDocument(message,sender);
@@ -154,7 +153,7 @@ chrome.tabs.onUpdated.addListener((id,change,tab)=>{
  // Loading or URL change invalidates the prior exact document, including SPA.
  if(change.status==="loading"||Object.hasOwn(change,"url"))invalidate(id);
  if((change.status==="complete"||(Object.hasOwn(change,"url")&&tab?.status==="complete"))&&tab?.incognito===false&&eligible(tab.url)&&!peer?.isOpen()&&!attempt)
-  void activate(id).catch(()=>{});
+  void activate().catch(()=>{});
 });
 chrome.permissions.onRemoved.addListener(p=>{
  if(p.permissions?.includes("nativeMessaging"))close();

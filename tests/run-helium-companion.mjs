@@ -164,7 +164,19 @@ assert.ok(!session.includes("MutationObserver"));
 assert.ok(!session.includes("code:"));
 assert.ok(!worker.includes("chrome.storage"));
 assert.ok(worker.includes("loadTrust"));
-assert.ok(worker.includes("void activate(id)"));
+assert.ok(worker.includes("void activate()"));
+// Authentication is profile-scoped; it cannot attach or choose a chat.
+const activateSource=worker.slice(worker.indexOf("async function activate(code)"),worker.indexOf("async function handle(message,sender)"));
+assert.ok(activateSource.includes("return status()"));
+assert.ok(!activateSource.includes("chrome.tabs.get("));
+assert.ok(!activateSource.includes("requestAttach("));
+assert.ok(worker.includes('message.type==="helium.connect"'));
+assert.ok(worker.includes('message.type==="helium.attach")return requestAttach(message.tabId)'));
+const nativeSource=await read("apps/desktop/src-tauri/src/helium_native_message.rs");
+assert.ok(nativeSource.includes("timeout(UNBOUND_LINK_TTL, read_pipe_payload"));
+const popupSource=await read(canonical+"companion/pairing.mjs");
+assert.ok(popupSource.includes('call({type,code:pairCode})'));
+assert.ok(popupSource.includes('type==="helium.end"||type==="helium.connect"'));
 
 // Initial setup derives the same persistent key on independent peers.
 // A fresh handshake uses that key without a second code or browser export.
