@@ -19,7 +19,7 @@ pub(crate) const CAPABILITIES: [(&str, &str); 25] = [
     ("workspace_goal.status", "Read the native-owned approved ChatGPT goal checkpoint for one leased workspace; never verify ChatGPT delivery"),
     (
         "workspace_browser.open",
-        "Bind the saved workspace's unique existing Helium tab as metadata; address arguments unavailable during migration",
+        "Bind the saved workspace's unique existing Helium tab as metadata in one call (starts host if needed); workspaceId only, no address or navigation",
     ),
     (
         "workspace_browser.navigate",

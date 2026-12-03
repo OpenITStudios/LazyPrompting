@@ -18,7 +18,13 @@ For explicit desktop startup independent of browser activation, invoke `desktop.
 {"name":"invoke_capability","arguments":{"name":"desktop.ensure","arguments":{}}}
 ```
 
-After authorized one-time setup, direct MCP can request a local metadata link:
+**Shortest workspace path after authorized one-time setup:** invoke `workspace_browser.open` with only `workspaceId`. The same native request starts LazyPrompting if necessary, performs recovery checks and requests provisioned Helium metadata binding. Do not precede this with a separate `desktop.ensure` or link-only `helium_connection.ensure` call: a link still pairing can return `HELIUM_LINK_BUSY`. Inspect passive `status` and reconcile before retrying. The open schema no longer advertises unsupported address input. Existing legacy address-bearing requests remain denied.
+
+```json
+{"name":"invoke_capability","arguments":{"name":"workspace_browser.open","arguments":{"workspaceId":"workspace-01"}}}
+```
+
+For link-only activation without selecting a workspace, direct MCP can request a local metadata link:
 
 ~~~json
 {"name":"invoke_capability","arguments":{"name":"helium_connection.ensure","arguments":{}}}

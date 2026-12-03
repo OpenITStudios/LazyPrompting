@@ -66,6 +66,8 @@ Native registration preparation: reuse the existing Helium packager to emit a na
 
 Desktop startup discovery increment: expose `desktop.ensure` through the existing four-tool native MCP facade. It accepts only empty arguments, reuses the existing detached singleton startup and authenticated Helium status request, and returns host response evidence without claiming window visibility, browser activation or automation. Code Mode discovers but cannot invoke it internally. Passive status/discovery stay unchanged; no new IPC command, process launcher, permission, UI or dependency. Regression source authored, NOT_EXECUTED. Registration, installed Helium handshake, consumer transport and legacy desktop viewer holds remain unchanged.
 
+MCP discovery correction: `workspace_browser.open` advertises only the canonical workspace ID, matching its already implemented metadata-only dispatch. The old optional address field was misleading; legacy address-bearing calls still fail before host startup. Native MCP initialization and README now prefer the direct selected-workspace call (host startup and provisioned link handled together), rather than an unnecessary separate startup/pairing sequence that can encounter HELIUM_LINK_BUSY. No new capability, effect, permission, transport, UI or dependency. Regression source authored, NOT_EXECUTED. Installed registration and consumer transport holds remain unchanged.
+
 ## Open issues for the Codex workflow
 
 [Bukti Windows dan feedback perbaikan](../validation/windows-evidence-2026-11-21/README.md) memuat hasil teknis yang dapat dibagikan serta urutan pemeriksaan pada aplikasi terpasang.

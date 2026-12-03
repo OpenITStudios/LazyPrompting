@@ -16,7 +16,7 @@ pub(crate) fn run() -> Result<(), Box<dyn std::error::Error>> {
 // of assuming the Codex request order.
 const PROTOCOL_VERSION: &str = "2025-03-26";
 
-const INSTRUCTIONS: &str = "LazyPrompting desktop control. Use status for passive discovery, desktop.ensure for explicit native host startup, and helium_connection.ensure or workspace_browser.open for provisioned metadata-only Helium access. Prefer code_mode.catalog and code_mode.execute for bounded composition. Discovery and invocation remain available through four public MCP tools. Native receipts do not grant browser navigation, page contents, writes, ChatGPT send, or worker dispatch. All existing native permissions and STOP gates remain authoritative.";
+const INSTRUCTIONS: &str = "LazyPrompting desktop control. Use status for passive discovery. For a saved workspace, call workspace_browser.open with only workspaceId; it starts the native host and requests provisioned Helium metadata binding in one operation. Do not pre-start a separate pairing request. Use desktop.ensure for host-only startup or helium_connection.ensure without workspaceId for link-only activation. If pairing or closing is in progress, inspect status instead of blindly retrying. Prefer code_mode.catalog and code_mode.execute for bounded composition. Discovery and invocation remain available through four public MCP tools. Native receipts do not grant browser navigation, page contents, writes, ChatGPT send, or worker dispatch. All existing native permissions and STOP gates remain authoritative.";
 
 fn run_with(input: &mut impl BufRead, output: &mut impl Write) -> io::Result<()> {
     let mut line = Vec::new();
@@ -431,10 +431,10 @@ fn call(params: &Value) -> Result<Value, String> {
             let action = name.trim_start_matches("workspace_browser.");
             if params["name"] == "describe_capability" {
                 let mut schema = json!({"type":"object","properties":{"workspaceId":{"type":"string","pattern":"^workspace-(0[1-9]|10)$"}},"required":["workspaceId"],"additionalProperties":false});
-                if matches!(action, "open" | "navigate") {
-                    schema["properties"]["address"] = json!({"type":"string","maxLength":2048});
-                }
+                // Open uses the existing saved bookmark only. Keep the old
+                // unavailable navigate contract discoverable for compatibility.
                 if action == "navigate" {
+                    schema["properties"]["address"] = json!({"type":"string","maxLength":2048});
                     schema["required"] = json!(["workspaceId", "address"]);
                 }
                 if action == "observe" {
@@ -968,6 +968,27 @@ mod tests {
                     Err("UNKNOWN_CAPABILITY".into()));
             }
         }
+    }
+
+    #[test]
+    fn workspace_open_discovery_matches_metadata_only_arguments() {
+        let spec = super::call(&json!({"name":"describe_capability",
+            "arguments":{"name":"workspace_browser.open"}})).unwrap();
+        assert_eq!(spec["availability"], "HELIUM_METADATA_ONLY");
+        assert_eq!(spec["inputSchema"], json!({"type":"object",
+            "properties":{"workspaceId":{"type":"string","pattern":"^workspace-(0[1-9]|10)$"}},
+            "required":["workspaceId"],"additionalProperties":false}));
+        // Legacy address-bearing requests must still fail before host startup.
+        for args in [json!({"workspaceId":"workspace-01","address":"https://example.org"}),
+                     json!({"workspaceId":"workspace-01","address":"https://chatgpt.com/"})] {
+            assert_eq!(super::call(&json!({"name":"invoke_capability","arguments":{
+                "name":"workspace_browser.open","arguments":args}})),
+                Err("HELIUM_LEGACY_BROWSER_UNAVAILABLE".into()));
+        }
+        let navigation = super::call(&json!({"name":"describe_capability",
+            "arguments":{"name":"workspace_browser.navigate"}})).unwrap();
+        assert_eq!(navigation["availability"], "UNAVAILABLE_DURING_MIGRATION");
+        assert_eq!(navigation["inputSchema"]["required"], json!(["workspaceId","address"]));
     }
 
     #[test]
