@@ -1,6 +1,9 @@
-# LazyPrompting Companion — shared Helium / WebView2 extension
+# LazyPrompting Companion — single Helium extension
 
 One canonical MV3 extension, seven scripts, one CSS file, one observer, no settings, storage permission, background worker or periodic polling.
+
+## Product boundary
+Helium is the only active extension development target. User-facing monitoring and controls are internal modules; future AutoPrompt is an independent internal capability, not a second extension. Context estimation must become self-contained in the next module increment; the existing optional external meter signal is transitional and never a prerequisite for AutoPrompt. The loopback fixture is development-only and excluded from the production package. Existing desktop consumers remain untouched until a separate integration change.
 
 ## History and rendering
 At document_start, recognize mounted conversation turns. Keep six latest turns (approximately three exchanges), using a verified sibling container and CSS positional selection or a class-based fallback. No reveal control, scroll deferral, forced scroll or deletion. Unknown structures may remain visible. ChatGPT still owns DOM creation and model context. Decorative CSS targets documented thinking label, disclaimer and non-Copy action controls; live coverage is unverified.
@@ -12,7 +15,7 @@ Context is an estimate from the independent Usage Meter, not an official limit. 
 One chat lifecycle resets history, timer and status. Structural changes reconcile immediately; other relevant changes coalesce via the existing scheduler. Ordinary streamed text does not trigger history processing. Document-wide observation remains for discovery and dynamic alerts. The side response timer measures observed generation duration using a monotonic timestamp, one temporary visual timeout, no DOM queries per tick, no background visual ticks and no idle timer. Neutral ended state does not imply success. Short generations can be missed. Background status remains available to native Work. Narrow toolbar layouts wrap controls using CSS.
 
 ## Setup and authority
-Use the existing Helium packaging script or WebView2 opt-in loader (LAZY_OPERATOR_COMPOSER_ENABLE=1, optional LAZY_OPERATOR_COMPOSER_DIR). Native byte pins and resource maps use the same canonical files. Native Work reads the bounded status enum as an untrusted UI hint, never send/delete/rebind authority. Do not run a legacy overlapping companion alongside this one. The independent Usage Meter remains outside Companion control. No package or installer produced.
+Use the Helium packaging script only for active extension development. Existing desktop resource consumers are retained for compatibility, not an active extension target. Native Work reads the bounded status enum as an untrusted UI hint, never send/delete/rebind authority. Do not run a legacy overlapping companion alongside this one. The independent Usage Meter remains outside Companion control. No package or installer produced.
 
 ## Evidence
 Source review and authored tests only. Live selector coverage, first-paint history, short-generation timing, scroll, narrow layouts, meter freshness, coexistence and net CPU/GPU/RAM savings remain NOT_EXECUTED. No private endpoints, transcript extraction, credentials or automatic retry.

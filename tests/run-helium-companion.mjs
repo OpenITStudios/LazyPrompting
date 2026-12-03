@@ -1,4 +1,4 @@
-/* Single-source Helium/WebView2 manifest contract, authored not run. */
+/* Single production Helium manifest contract, authored not run. */
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {heliumManifest} from "../scripts/package-helium-companion.mjs";
@@ -7,6 +7,17 @@ const canonical="apps/desktop/browser-extension/chatgpt-composer/";
 const source=JSON.parse(await read(canonical+"manifest.json"));
 const helium=heliumManifest(source);
 assert.deepEqual(helium,source);
+for(const mutate of [
+ m=>m.name="Other extension",
+ m=>m.content_scripts[0].matches.push("http://127.0.0.1/*"),
+ m=>m.content_scripts[0].js.push("../content-script.js"),
+ m=>m.content_scripts[0].js.push(m.content_scripts[0].js[0]),
+ m=>m.content_scripts[0].all_frames=true,
+ m=>m.externally_connectable={matches:["https://chatgpt.com/*"]}
+]){
+ const candidate=structuredClone(source);mutate(candidate);
+ assert.throws(()=>heliumManifest(candidate),/HELIUM_CANONICAL_MANIFEST_REQUIRED/);
+}
 assert.equal(helium.name,"LazyPrompting Companion");
 assert.deepEqual(helium.permissions,[]);
 assert.deepEqual(helium.host_permissions,["https://chatgpt.com/*"]);
@@ -66,5 +77,5 @@ const notice=await read(canonical+"companion/limit-notice.js");
 assert.ok(notice.includes("observeLatestError,isGenerating,retryControl"));
 assert.ok(!visible.includes("Show earlier messages"));
 assert.ok(!toolbar.includes("Bookmark"));
-console.log("Helium shares the canonical WebView2 extension source (source-only assertion).");
+console.log("Helium packages one canonical Companion (source-only assertion).");
 

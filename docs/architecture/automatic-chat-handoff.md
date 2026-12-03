@@ -12,7 +12,7 @@ Tests authored but not executed. No live handoff claim.
 
 ## AutoPrompt — approved minimal extension contract
 
-Extension-first scope (2026-12-03): one Companion package, one connection owner, one shared DOM observer. Host integration and scheduler optimization are deferred. Native Messaging is the intended transport; the matching adapter is not yet present in verified source. No simulated Connected state.
+Extension-first scope (2026-12-03): Helium only; one Companion package, one connection owner, one shared DOM observer. Host integration and scheduler optimization are deferred. Native Messaging is the intended transport; the matching adapter is not yet present in verified source. No simulated Connected state.
 
 Connection follows workspace/tab identity, not conversation URL. Authenticate and reconcile before dispatch. On transient disconnect hold new sends, retain the conversation, reconnect immediately then after 1, 2, 4, 8, 16 and at most 30 seconds with bounded jitter; one attempt/timer, initial attempt timeout 5 seconds. Stop retrying permanent identity/authentication failures until authorization changes. No execution polling or extra heartbeat when transport provides liveness.
 
@@ -22,4 +22,4 @@ Only confirmed chat-length exhaustion triggers automatic handoff; other errors h
 
 UI: one fixed right-side indicator aligned with composer, without overlap at narrow widths; Disconnected, Connected, Error only. No settings, prompt input, transcript log or animation. Connected requires authenticated ready transport, not merely an open port.
 
-Acceptance: startup before host, restart, disconnect during generation and after completion, duplicate prompt, confirmed limit, empty chat bootstrap, new ID, disconnect during handoff, reload, manual prompt isolation, STOP, no rollover at estimated 4M, idle overhead and narrow viewport. Preserve Helium/WebView2 packaging and existing manual controls. Runtime and performance remain NOT_EXECUTED. This contract supersedes predictive context pressure for automatic AutoPrompt only; other host workflows are unchanged.
+Acceptance: startup before host, restart, disconnect during generation and after completion, duplicate prompt, confirmed limit, empty chat bootstrap, new ID, disconnect during handoff, reload, manual prompt isolation, STOP, no rollover at estimated 4M, idle overhead and narrow viewport. Preserve the single Helium package and existing manual controls. Legacy desktop consumers remain unchanged until separately scoped integration work. Runtime and performance remain NOT_EXECUTED. This contract supersedes predictive context pressure for automatic AutoPrompt only; other host workflows are unchanged.
