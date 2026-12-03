@@ -10,6 +10,12 @@ Project context is recovered from the project's existing GitHub records using th
 
 **Universality means compatible clients and optional approved planning/worker adapters — not replacing ChatGPT with another model.** Codex, OpenCode, Claude Code, Gemini CLI or editors can act as clients only when their actual MCP integration is installed and verified. Acting as an MCP client is *not* evidence that a provider can execute `AgentBackend` jobs or control consumer ChatGPT sessions.
 
+### Operator correction — 3 December 2026: unattended MCP/Code Mode-first target
+
+Once the installation and goal scope are explicitly authorized, the normal job must require zero interactive steps. MCP is the client-facing interface; Code Mode composes bounded approved capabilities; native Rust owns identity, admission, workspace selection, connection, reconciliation and STOP. No clipboard pairing, manual tab attach, per-turn copy/paste or routine UI confirmation is part of target acceptance. Tauri provides status, configuration and emergency STOP, not a required workflow. Existing manual handoff is a transitional capability, not proof of the target.
+
+This does not authorize installation, account login, consent bypass, automatic scope expansion or unsupported consumer ChatGPT transport. Missing authorization, identity or verified delivery is a bounded hold, not a request to invent success or silently fall back to another engine. Gate 0 remains blocked. The current Code Mode catalog is confined; its future composition must reuse existing native owners rather than adding a parallel executor.
+
 ## Adaptive ChatGPT prompting — source design, 20 November 2026
 
 The canonical [Prompting Contract v1](prompt-only-supervisor.md#chatgpt-prompting-contract-v1--normative-source-design-20-november-2026)

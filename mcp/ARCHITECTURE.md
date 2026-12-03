@@ -53,6 +53,10 @@ source-only until its OAuth and native authorization owners are proven.
 
 The retired Codex preview dynamic tools and Lightpanda callback channel are no longer registered. The existing authenticated native callbacks for Code Mode and Agent remain.
 
+## Unattended operating target (3 December 2026)
+
+The four existing public MCP tool names remain fixed. MCP supplies the admitted goal; Code Mode composes bounded capabilities, and the existing native host owns effects, connection lifecycle, workspace/session binding, reconciliation and STOP. Routine work must not require manual pairing, popup/tab clicks, clipboard handoff or repeated UI confirmation after provisioning and goal admission. The current manual draft and pairing routes are transitional; do not claim unattended operation from their existence. Required initial consent and secure provisioning remain separate from execution; return structured blocked status on missing trust, scope or supported transport. Do not expose pairing secrets or generic native authority to MCP/Code Mode. The current confined Code Mode effect allowlist and consumer transport hold are unchanged. See [product contract](../docs/architecture/universal-chatgpt-workflow.md) and [connection contract](../docs/architecture/automatic-chat-handoff.md).
+
 ## Code Mode ownership (source integration)
 
 Both Rust MCP facade and internal Node gateway advertise
