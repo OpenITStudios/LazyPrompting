@@ -81,6 +81,9 @@ mod mcp_stdio_host;
 mod mcp_workspace_leases;
 #[cfg(windows)]
 mod workspace_goal_native;
+// Offline Native Messaging protocol foundation; no production endpoint.
+#[cfg(test)]
+mod helium_native_message;
 mod native_ipc_auth;
 mod native_ipc_frame;
 #[cfg(windows)]

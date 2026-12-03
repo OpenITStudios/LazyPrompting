@@ -12,7 +12,7 @@ Tests authored but not executed. No live handoff claim.
 
 ## AutoPrompt — approved minimal extension contract
 
-Extension-first scope (2026-12-03): Helium only; one Companion package, one connection owner, one shared DOM observer. Host integration and scheduler optimization are deferred. Native Messaging is the intended **local extension-to-host link**; the matching adapter is not yet present in verified source. It is not itself an approved ChatGPT consumer-session transport. No simulated Connected state.
+Extension-first scope (2026-12-03): Helium only; one Companion package, one connection owner, one shared DOM observer. Host integration and scheduler optimization are deferred. Native Messaging is the intended **local extension-to-host link**; the bounded metadata codec is source-authored, but the authenticated adapter is not yet connected. It is not itself an approved ChatGPT consumer-session transport. No simulated Connected state.
 
 ### Connection ownership and activation gate
 
@@ -30,7 +30,7 @@ Two internal responsibilities, not two controllers per tab:
 
 Browser Native Messaging uses browser-started native stdio with a native-endian 32-bit JSON length prefix. The current `native_ipc_frame.rs` instead uses a version byte and big-endian length, and `native_ipc_pipe.rs` authenticates an application-launched child using a protected secret and PID. Do not point a browser registration at that gateway pipe or reuse its credentials/framing as if the browser were the launched child. A future thin native adapter must validate the registered extension origin and establish an explicitly authorized local link to the existing host; the host retains admission and does not expose its privileged gateway pipe directly. No new host executable, registration or secret channel is claimed by this design. See [Native Messaging protocol](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging).
 
-#### Minimal lifecycle message contract (metadata only; not implemented)
+#### Minimal lifecycle message contract (metadata only; codec source authored)
 
 | Direction | Event | Meaning |
 | --- | --- | --- |
@@ -40,6 +40,8 @@ Browser Native Messaging uses browser-started native stdio with a native-endian 
 | Session → Connection → Host | `uiHint` | Optional changed advisory enum from the existing observer, only for a bound route; never a result, receipt, grant, prompt or answer. |
 
 Use a discriminated message type and an exact allowlist of fields. Reject unknown types/extra fields, missing sender identity, non-top-level frames, unexpected origin, incognito/temporary or unsupported targets, and unbound/stale routes. The worker gets sender tab ID, document ID and origin from browser metadata; never trust page-supplied equivalents. A host-issued binding revision and current connection identity distinguish stale routes even when the tab/document ID remains unchanged across SPA navigation. On replacement or navigation, invalidate the previous route before any further forwarding. Host status must target that exact route; never broadcast to every tab. No raw chat text, prompt, arbitrary selector/script, credential, or authorization Boolean in metadata messages.
+
+The offline Rust module `apps/desktop/src-tauri/src/helium_native_message.rs` implements the native-endian frame codec and strict typed metadata envelopes. It is included only in the existing Cargo unit-test target, not an active production endpoint. The chosen local cap is 4 KiB per frame, below the browser protocol ceiling and sufficient for bounded metadata; clean EOF is distinct from truncated/invalid frames. The wire request has `type` plus `route: {tabId, documentId, attachId}`; `uiHint` additionally carries `bindingRevision` and `hint`. `attachId` is a fresh request identity scoped to the connection, including same-document navigation. A status reply has `type: "status"` and `value: {route, status, bindingRevision}` (nullable revision before binding). No browser-supplied workspace identity or execution commands are accepted. The codec checks bounded shape and origin syntax/equality only; it cannot authenticate a caller, verify an actual browser sender, enforce current route freshness or grant readiness. The future authenticated connection and host must enforce these checks, route teardown and I/O deadlines before invoking it. The optional UI hint allowlist excludes the estimate-based `switch` warning. Authored unit tests cover frame bounds, clean EOF, truncation, unknown/duplicate fields, direction, origin matching, identifiers and connected projection shape. They are NOT_EXECUTED. No registry key, host manifest, worker or app command is added.
 
 #### Demand, retry and cleanup
 
