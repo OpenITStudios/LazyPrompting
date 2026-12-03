@@ -5,6 +5,21 @@ const manifest={kind:"SUPPORTED_CHAT_SESSION_HOST",providerId:"provider",integra
  approved:true,documented:true,unattendedUseApproved:true,supportsExistingConsumerChats:true,capabilities};
 const hostAttestation={trusted:true,providerId:"provider",integrationId:"integration",sessionBindingVerified:true,existingChatBindingVerified:true};
 assert.equal(assessChatTransport({manifest,hostAttestation}).ready,true);
+// Native Messaging is a local channel, not an approved consumer Chat transport.
+assert.equal(assessChatTransport({
+ manifest:{kind:"NATIVE_MESSAGING",providerId:"provider",integrationId:"integration",connected:true},
+ hostAttestation
+}).reason,"UNRECOGNIZED_HOST");
+for(const key of ["approved","documented","unattendedUseApproved"]){
+ assert.equal(assessChatTransport({manifest:{...manifest,[key]:false},hostAttestation}).reason,"TRANSPORT_APPROVAL_MISSING");
+}
+for(const key of ["usesWebScraping","usesUndocumentedEndpoint"]){
+ assert.equal(assessChatTransport({manifest:{...manifest,[key]:true},hostAttestation}).reason,"PROHIBITED_TRANSPORT");
+}
+assert.equal(assessChatTransport({manifest}).ready,false);
+assert.equal(assessChatTransport({manifest,hostAttestation:{...hostAttestation,trusted:false}}).reason,"HOST_ATTESTATION_REQUIRED");
+assert.equal(assessChatTransport({manifest,hostAttestation:{...hostAttestation,integrationId:"other"}}).reason,"HOST_ATTESTATION_REQUIRED");
+assert.equal(assessChatTransport({manifest,hostAttestation:{...hostAttestation,sessionBindingVerified:false}}).reason,"HOST_ATTESTATION_REQUIRED");
 assert.equal(assessChatTransport({manifest:{...manifest,supportsExistingConsumerChats:false},hostAttestation}).ready,false);
 assert.equal(assessChatTransport({manifest:{...manifest,capabilities:{...capabilities,lookupDelivery:false}},hostAttestation}).ready,false);
 assert.equal(assessChatTransport({manifest,hostAttestation:{...hostAttestation,existingChatBindingVerified:false}}).ready,false);
