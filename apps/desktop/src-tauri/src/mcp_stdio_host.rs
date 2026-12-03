@@ -132,10 +132,32 @@ fn object_or_parsed(value: &Value) -> Result<Cow<'_, Value>, String> {
     }
 }
 
+// Validate the bounded host projection; never trust arbitrary IPC fields.
+fn helium_status_projection(result: Result<Value, String>) -> Value {
+    let status = result.ok().and_then(|value| {
+        if value.as_object().is_none_or(|object| object.len() != 1) {
+            return None;
+        }
+        match value["status"].as_str()? {
+            "DISCONNECTED" => Some("DISCONNECTED"),
+            "PAIRING_OR_CLOSING" => Some("PAIRING_OR_CLOSING"),
+            "PAIRED_METADATA_ONLY" => Some("PAIRED_METADATA_ONLY"),
+            _ => None,
+        }
+    });
+    json!({
+        "source":if status.is_some() {"NATIVE_HOST"} else {"UNAVAILABLE"},
+        "status":status.unwrap_or("UNKNOWN"),
+        "workspaceBindingAvailable":false,
+        "automationEnabled":false
+    })
+}
+
 fn call(params: &Value) -> Result<Value, String> {
     let input = object_or_parsed(&params["arguments"])?;
     match params["name"].as_str() {
         Some("status") => Ok(json!({"backend":"WEBVIEW2","openBrowserIn":"LazyPrompting",
+                   "targetBackend":"HELIUM","heliumLink":helium_status_projection(crate::browser_mcp_pipe::read_helium_status()),
                    "goalRun":"CODEX_V1_WORKTREE_WRITE_OR_READ_ONLY",
                    "agentV2":"SOURCE_ONLY_PREPARE_STATUS_STOP_NO_DISPATCH",
                    "chatgptTransport":"MANUAL_HANDOFF_ONLY_NO_AUTHENTICATED_SESSION"})),
@@ -801,4 +823,25 @@ mod tests {
         assert_eq!(replies[1]["error"]["code"], -32601);
         assert_eq!(replies[2]["result"]["tools"].as_array().unwrap().len(), 4);
     }
+    #[test]
+    fn helium_status_projection_never_implies_execution_or_binding() {
+        for status in ["DISCONNECTED", "PAIRING_OR_CLOSING", "PAIRED_METADATA_ONLY"] {
+            let result = super::helium_status_projection(Ok(json!({"status":status})));
+            assert_eq!(result["source"], "NATIVE_HOST");
+            assert_eq!(result["status"], status);
+            assert_eq!(result["workspaceBindingAvailable"], false);
+            assert_eq!(result["automationEnabled"], false);
+        }
+        for invalid in [
+            Ok(json!({"status":"CONNECTED"})),
+            Ok(json!({"status":"PAIRED_METADATA_ONLY","secret":"fixture"})),
+            Err("UNAVAILABLE".into()),
+        ] {
+            let result = super::helium_status_projection(invalid);
+            assert_eq!(result["status"], "UNKNOWN");
+            assert_eq!(result["source"], "UNAVAILABLE");
+            assert_eq!(result["automationEnabled"], false);
+        }
+    }
+
 }

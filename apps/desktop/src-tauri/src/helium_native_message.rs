@@ -641,6 +641,17 @@ struct ActiveLink {
 
 #[cfg(windows)]
 impl HeliumLink {
+    // Same read-only projection for desktop UI and authenticated MCP clients.
+    // No registration, credential, route identity or provider authority.
+    pub(crate) fn status(&self) -> Result<&'static str, &'static str> {
+        let slot = self.active.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
+        Ok(match slot.as_ref() {
+            Some(link) if !link.closing && !link.task.is_finished() && link.paired.load(std::sync::atomic::Ordering::Acquire) => "PAIRED_METADATA_ONLY",
+            Some(link) if !link.task.is_finished() => "PAIRING_OR_CLOSING",
+            _ => "DISCONNECTED",
+        })
+    }
+
     pub(crate) fn stop(&self) -> Result<(), &'static str> {
         let mut slot = self.active.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
         if let Some(link) = slot.as_mut() {
@@ -726,12 +737,7 @@ pub(crate) fn helium_pair_status(
     if webview.label() != "main" {
         return Err("HELIUM_MAIN_WINDOW_REQUIRED".into());
     }
-    let slot = state.active.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
-    Ok(match slot.as_ref() {
-        Some(link) if !link.closing && !link.task.is_finished() && link.paired.load(std::sync::atomic::Ordering::Acquire) => "PAIRED_METADATA_ONLY",
-        Some(link) if !link.task.is_finished() => "PAIRING_OR_CLOSING",
-        _ => "DISCONNECTED",
-    })
+    state.status().map_err(str::to_owned)
 }
 
 #[cfg(windows)]
@@ -1111,6 +1117,16 @@ mod tests {
         assert_eq!(pairing_code(&[0; 32]), "A".repeat(43));
         assert_eq!(pairing_code(&[255; 32]), format!("{}8", "_".repeat(42)));
         assert_eq!(pairing_code(&[0x17; 32]), "FxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxc");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn shared_link_status_does_not_start_pairing() {
+        let link = HeliumLink::default();
+        assert_eq!(link.status(), Ok("DISCONNECTED"));
+        assert!(link.active.lock().unwrap().is_none());
+        link.stop().unwrap();
+        assert_eq!(link.status(), Ok("DISCONNECTED"));
     }
 
 }

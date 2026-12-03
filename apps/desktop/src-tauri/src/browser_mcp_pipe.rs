@@ -21,7 +21,15 @@ const EFFECT_REPLY_DEADLINE: Duration = Duration::from_secs(120);
 // Only known, read-only requests use the short response deadline.
 // An unknown request is conservatively effectful: a lost acknowledgement
 // must not be described as proof that no operation occurred.
+fn helium_status_request(value: &Value) -> bool {
+    value.as_object().is_some_and(|object|
+        object.len() == 1 && object.get("heliumStatus").and_then(Value::as_bool) == Some(true))
+}
+
 fn native_request_may_have_effect(value: &Value) -> bool {
+    if helium_status_request(value) {
+        return false;
+    }
     if value["hostPing"] == true {
         return false;
     }
@@ -189,6 +197,15 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                     let client = trusted_client_identity(&connection, &executable);
                     let result = if client.is_none() {
                         Err("BROWSER_MCP_CLIENT_NOT_TRUSTED".to_owned())
+                    } else if value.get("heliumStatus").is_some() {
+                        if !helium_status_request(&value) {
+                            Err("INVALID_HELIUM_STATUS_REQUEST".into())
+                        } else {
+                            app.state::<crate::helium_native_message::HeliumLink>()
+                                .status()
+                                .map(|status| json!({"status":status}))
+                                .map_err(str::to_owned)
+                        }
                     } else if let Some(action) = value["goalAction"].as_str() {
                         match goal_request_key(action, &value["arguments"]) {
                             Ok(key) => match leases.authorize(&key, client.unwrap(), false) {
@@ -898,8 +915,29 @@ fn host_present(name: &str) -> bool {
     std::io::Error::last_os_error().raw_os_error() != Some(2)
 }
 
+// Read-only status never launches the desktop or retries an unavailable pipe.
+pub(crate) fn read_helium_status() -> Result<Value, String> {
+    let name = pipe_name().map_err(|_| "WINDOWS_SESSION_UNAVAILABLE")?;
+    tauri::async_runtime::block_on(async {
+        timeout(Duration::from_secs(1), async {
+            let pipe = ClientOptions::new()
+                .security_qos_flags(windows_sys::Win32::Storage::FileSystem::SECURITY_ANONYMOUS)
+                .open(name)
+                .map_err(|_| "HELIUM_HOST_UNAVAILABLE".to_owned())?;
+            exchange_request(pipe, json!({"heliumStatus":true})).await
+        }).await.map_err(|_| "HELIUM_STATUS_TIMEOUT".to_owned())?
+    })
+}
+
 pub(crate) async fn request_at(name: &str, value: Value) -> Result<Value, String> {
-    let mut pipe = connect_with_wait(name).await?;
+    let pipe = connect_with_wait(name).await?;
+    exchange_request(pipe, value).await
+}
+
+async fn exchange_request(
+    mut pipe: tokio::net::windows::named_pipe::NamedPipeClient,
+    value: Value,
+) -> Result<Value, String> {
     let effectful = native_request_may_have_effect(&value);
     // Once a request is handed to the pipe, a lost reply is NOT evidence
     // that a native effect was cancelled. Never authorize a blind retry.
@@ -998,6 +1036,7 @@ mod multi_client_tests {
         }
         for request in [
             json!({"hostPing":true}),
+            json!({"heliumStatus":true}),
             json!({"goalAction":"status"}),
             json!({"goalAction":"report"}),
             json!({"goalAction":"turn_receipt"}),
@@ -1009,6 +1048,20 @@ mod multi_client_tests {
             assert!(!native_request_may_have_effect(&request), "{request}");
         }
         assert!(EFFECT_REPLY_DEADLINE > DEADLINE);
+    }
+
+    #[test]
+    fn helium_status_is_exact_and_read_only() {
+        assert!(helium_status_request(&json!({"heliumStatus":true})));
+        for invalid in [
+            json!({"heliumStatus":false}),
+            json!({"heliumStatus":"true"}),
+            json!({"heliumStatus":true,"action":"open"}),
+            json!({"heliumStatus":true,"goalAction":"start"}),
+            json!({}),
+        ] {
+            assert!(!helium_status_request(&invalid));
+        }
     }
 
     #[test]
