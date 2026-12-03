@@ -1,45 +1,34 @@
-/* Scalar UI interop with a separately installed ChatGPT Usage Meter.
- * No private ChatGPT endpoints, model text, cookies, interception or storage.
- * The same source runs in Helium and native WebView2; if the meter is
- * absent, Context remains unavailable instead of fabricated. */
+/* Local mounted-text estimate. Legacy asset filename retained for native packaging.
+ * Only Text.length is counted; no transcript, private API, layout read or persistence.
+ * The approximation is not the model's context window or a usage-limit signal. */
 (() => {
   "use strict";
-  if(globalThis.__lpCompanionUsageSignal)return;
-  const LONG="#chatgpt-usage-overlay .cgum-tokens";
-  const SHORT='#chatgpt-usage-overlay .cgum-summary .cgum-mini[title^="This chat:"]';
-  function parse(value){
-    if(typeof value!=="string"||value.length>400)return null;
-    const t=value.trim();
-    const full=/^This chat is about\s+([\d,]+)\s+tokens?\b/i.exec(t);
-    let n;
-    if(full){
-      if(!/^(?:\d{1,9}|\d{1,3}(?:,\d{3})+)$/.test(full[1]))return null;
-      n=Number(full[1].replace(/,/g,""));
-    }else{
-      const short=/^(?:This chat:\s*)?~?\s*(\d{1,3}(?:\.\d{1,3})?)\s*([kKmM])(?:\s+tokens?)?$/i.exec(t);
-      if(!short)return null;
-      n=Math.round(Number(short[1])*(short[2].toLowerCase()==="m"?1_000_000:1_000));
+  if(globalThis.__lpCompanionContext)return;
+  const C=globalThis.__lpCompanionCore;
+  if(!C)return;
+  const MAX_TEXT_NODES=100_000;
+  function estimate(doc,turns,previousTurn=null){
+    // SPA navigation may change the URL before the old conversation unmounts.
+    if(!turns.length||turns.includes(previousTurn))return null;
+    let chars=0,nodes=0;
+    for(const turn of turns){
+      for(const message of turn.querySelectorAll(C.MESSAGE)){
+        if(message.parentElement?.closest(C.MESSAGE))continue;
+        // SHOW_TEXT: no concatenation or read of actual message contents.
+        const walker=doc.createTreeWalker(message,4);
+        for(let node=walker.nextNode();node;node=walker.nextNode()){
+          if(++nodes>MAX_TEXT_NODES)return null;
+          chars+=node.length;
+        }
+      }
     }
-    return Number.isSafeInteger(n)&&n>0&&n<=100_000_000?n:null;
-  }
-  function observe(doc){
-    const overlay=doc?.querySelector?.("#chatgpt-usage-overlay");
-    if(!overlay)return null;
-    const tokens=overlay.querySelector?.(".cgum-tokens")??
-      overlay.querySelector?.('.cgum-summary .cgum-mini[title^="This chat:"]');
-    const count=tokens?
-      parse(tokens.getAttribute?.("title"))??parse(tokens.querySelector?.(".cgum-val")?.textContent):
-      null;
-    const hit=overlay.querySelector?.(".cgum-hit");
-    const limit=hit&&/limit hit/i.test(hit.textContent??"")?true:false;
-    return {tokens:count,limit,source:"USAGE_METER_RENDERED_SCALAR"};
+    return chars>0?Math.ceil(chars/4):null;
   }
   function format(n){
     if(!Number.isSafeInteger(n)||n<1)return "—";
-    if(n>=1_000_000)return "~"+(n/1_000_000).toFixed(2).replace(/0+$/,"").replace(/\.$/,"")+"M";
+    if(n>=1_000_000)return "~"+(n/1_000_000).toFixed(1).replace(/\.0$/,"")+"M";
     if(n>=1_000)return "~"+(n/1_000).toFixed(1).replace(/\.0$/,"")+"K";
     return "~"+n.toLocaleString("en-US");
   }
-  globalThis.__lpCompanionUsageSignal=Object.freeze({LONG,SHORT,parse,observe,format});
+  globalThis.__lpCompanionContext=Object.freeze({estimate,format});
 })();
-

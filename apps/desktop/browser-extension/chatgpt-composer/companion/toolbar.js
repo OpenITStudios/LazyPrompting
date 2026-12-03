@@ -1,24 +1,22 @@
-/* One ChatGPT Companion UI shared byte-for-byte by Helium and WebView2.
- * The existing original Usage Meter may supply a visible token estimate;
- * without it, Context is unknown. No transcript/endpoint interception. */
+/* Shared Companion UI. Local approximate mounted-text count; no transcript or endpoints. */
 (() => {
   "use strict";
   if(globalThis.__lpCompanionActive)return;
   const C=globalThis.__lpCompanionCore;
   const H=globalThis.__lpHistoryVisibility;
-  const U=globalThis.__lpCompanionUsageSignal;
+  const M=globalThis.__lpCompanionContext;
   const L=globalThis.__lpCompanionLimit;
   const R=globalThis.__lpCompanionNewChat;
   const P=globalThis.__lpCompanionStatusResolver;
-  if(!C||!H||!U||!L||!R||!P)return;
+  if(!C||!H||!M||!L||!R||!P)return;
   globalThis.__lpCompanionActive=true;
   let current=null,bar=null,context=null,chats=null,status=null;
   let statusText=null,retryButton=null,lastRetryKey=null,newChatErrorFor=null;
   let scheduled=null,lastScan=0;
   let timerBox=null,timerText=null,timerIcon=null,timerTick=null,startedAt=null,elapsed=null,timerState="idle";
   let latest=null,count=null;
-  let dirty=C.ALL,usage=null,pageStatus={};
-  let cachedHref=null,cachedChat=null,meterPending=false;
+  let dirty=C.ALL,tokens=null,pageStatus={};
+  let cachedHref=null,cachedChat=null,previousTurn=null;
   function chatId(){if(cachedHref!==location.href){cachedHref=location.href;cachedChat=C.safeChatId(cachedHref);}return cachedChat;}
   function el(tag,className,text){
     const item=document.createElement(tag);
@@ -98,8 +96,7 @@
     if(!event?.isTrusted||!current||C.safeChatId(location.href)!==current)return;
     const notice=L.observe(document);
     if(!latest||C.turns(document,1)[0]!==latest||!responseErrorPresent(notice)||
-       ["USAGE_CAP_POSSIBLE","CHAT_LENGTH_POSSIBLE"].includes(notice?.status)||
-       U.observe(document)?.limit)return;
+       ["USAGE_CAP_POSSIBLE","CHAT_LENGTH_POSSIBLE"].includes(notice?.status))return;
     const control=L.retryControl(document,latest);
     const key=currentRetryKey();
     if(!control||lastRetryKey===key)return;
@@ -158,7 +155,7 @@
     const dot=el("span","lp-context-dot");
     dot.setAttribute("aria-hidden","true");
     context=el("strong","lp-context","—");
-    context.title="Automatic estimate unavailable. No private ChatGPT API is called.";
+    context.title="Mounted-text token estimate unavailable.";
     contextMetric.append(dot,el("span","lp-metric-label","Context"),context);
     const chatMetric=el("span","lp-metric lp-chat-metric");
     chats=el("strong","lp-chat-count","—");
@@ -197,31 +194,36 @@
   }
   function refreshStatus(flags=C.ALL){
     if(!bar?.isConnected)return;
-    if((flags&C.METER_CHANGE)&&!meterPending)usage=U.observe(document);
-    const tokens=usage?.tokens??null;
-    if(!document.hidden&&(flags&(C.METER_CHANGE|C.STRUCTURE|C.UI))){
-    const tokenText=U.format(tokens);
-    if(context.textContent!==tokenText)context.textContent=tokenText;
-    const contextTitle=tokens===null?
-      "Automatic token estimate unavailable. No chat content is read.":
-      "Approximate chat tokens from the separately installed Usage Meter, not the official model context limit.";
-    if(context.title!==contextTitle)context.title=contextTitle;
-    const countValue=count??chatCount([]);
-    if(chats.textContent!==countValue.label)chats.textContent=countValue.label;
-    if(chats.title!==countValue.title)chats.title=countValue.title;
-    document.documentElement.classList.toggle("lp-companion-has-meter",tokens!==null);
-    }
-    if(flags&(C.STATUS|C.STRUCTURE)){
+    if(flags&(C.STATUS|C.STRUCTURE|C.CONTEXT)){
       const notice=L.observe(document);
       const responseError=responseErrorPresent(notice);
       const generating=L.isGenerating(document);
+      if(timerState==="active"&&!generating)flags|=C.CONTEXT;
       observeTimer(generating,responseError);
       if(!responseError)lastRetryKey=null;
       pageStatus={notice:notice?.status??null,responseError,
         retryAvailable:responseError&&!generating&&Boolean(L.retryControl(document,latest,generating))};
     }
+    if(flags&C.CONTEXT){
+      // Retain only the pending flag; no text scan while hidden or generating.
+      if(document.hidden||timerState==="active")dirty|=C.CONTEXT;
+      else{
+        tokens=M.estimate(document,C.turns(document,Infinity),previousTurn);
+      }
+    }
+    if(!document.hidden&&(flags&(C.CONTEXT|C.STRUCTURE|C.UI))){
+      const tokenText=M.format(tokens);
+      if(context.textContent!==tokenText)context.textContent=tokenText;
+      const contextTitle=tokens===null?
+        "Mounted-text token estimate unavailable.":
+        "Approximate tokens of mounted message text at last settled refresh (4 UTF-16 units per token). Not full model context; excludes unloaded messages and hidden model/tool context.";
+      if(context.title!==contextTitle)context.title=contextTitle;
+      const countValue=count??chatCount([]);
+      if(chats.textContent!==countValue.label)chats.textContent=countValue.label;
+      if(chats.title!==countValue.title)chats.title=countValue.title;
+    }
     const chosen=P.resolve({
-      ...pageStatus,meterLimit:usage?.limit===true,tokens,
+      ...pageStatus,tokens,
       retryAvailable:pageStatus.retryAvailable===true&&lastRetryKey!==currentRetryKey(),
       newChatUnavailable:newChatErrorFor===current
     });
@@ -244,7 +246,7 @@
     let flags=dirty;dirty=0;
     const chat=chatId();
     if(reconcileChat(chat)){syncHistory();flags=C.ALL;}
-    if(!chat){document.documentElement.classList.remove("lp-companion-has-meter");bar.remove();return;}
+    if(!chat){bar.remove();return;}
     const wasConnected=bar.isConnected;
     if(!wasConnected||((flags&C.UI)&&!document.hidden)){
     const editor=document.querySelector('#prompt-textarea,[data-testid="composer-text-input"]');
@@ -263,11 +265,11 @@
   }
   function reconcileChat(chat){
     if(chat===current)return false;
-    meterPending=current!==null||meterPending;
+    if(current&&latest?.isConnected)previousTurn=latest;
     H.reset(document);resetTimer();
     current=chat;latest=null;count=null;lastRetryKey=null;newChatErrorFor=null;
-    usage=null;pageStatus={};
-    document.documentElement?.classList.remove("lp-companion-has-meter");
+    tokens=null;pageStatus={};
+    if(previousTurn&&!previousTurn.isConnected)previousTurn=null;
     if(bar){bar.dataset.statusKind="none";bar.remove();}
     return true;
   }
@@ -278,12 +280,13 @@
   }
   function schedule(flags=C.STATUS){
     if(reconcileChat(chatId()))flags=C.ALL;
-    dirty|=flags;
     if(flags&C.STRUCTURE){
       syncHistory();
-      dirty|=C.STRUCTURE|C.STATUS;
+      flags|=C.CONTEXT|C.STATUS;
     }
+    dirty|=flags;
     if(!bar||scheduled!==null)return;
+    if(flags===C.CONTEXT&&(document.hidden||timerState==="active"))return;
     scheduled=setTimeout(sync,Math.max(50,850-(Date.now()-lastScan)));
   }
   const observer=new MutationObserver(records=>{
@@ -292,12 +295,12 @@
     if(chat!==current){schedule(C.ALL);return;}
     H.releaseDetached();
     let change=C.mutationKind(records);
-    if(change&C.METER_CHANGE)meterPending=false;
+    if(previousTurn&&!previousTurn.isConnected){previousTurn=null;change|=C.CONTEXT;}
     if(latest&&!latest.isConnected){latest=null;count=null;change|=C.STRUCTURE|C.STATUS;}
     if(bar&&!bar.isConnected){cancelTimerTick();change|=C.UI;}
     if(change)schedule(change);
   });
-  observer.observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeOldValue:true,attributeFilter:["title","data-testid","data-turn","role","data-sonner-toast","aria-label","disabled","data-theme"]});
+  observer.observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeOldValue:true,attributeFilter:["data-testid","data-turn","data-message-author-role","role","data-sonner-toast","aria-label","disabled","data-theme"]});
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden)cancelTimerTick();
     else schedule(C.STATUS|C.UI);

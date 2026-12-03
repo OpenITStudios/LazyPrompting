@@ -19,32 +19,22 @@ Windows source preflight, not executed on this revision. See the
 
 ## One lightweight ChatGPT Companion (source-only)
 
-The original single `chatgpt-composer` extension bundle has been rebuilt
-as **LazyPrompting Companion**: a compact, accessible in-chat toolbar with
-structural turn navigation, operator-authored decision bookmarks, browser
-selection copy, notes-only Markdown export, one-click manual HTTPS
-reference review, and opt-in **Compact History** for rendering older mounted
-turns more conservatively. The previous standalone extension Send popup is no longer
-loaded: the existing native Send once, PromptOutbox and STOP remain the only
-approved application send path. The extension has no network interception,
-transcript reader, private ChatGPT API, second AI model or extra service.
-See [Companion contract](apps/desktop/browser-extension/chatgpt-composer/README.md).
+The active Helium target is one canonical MV3 **LazyPrompting Companion**
+package: a compact in-chat toolbar, six recent mounted turns, a local
+approximate mounted-text token estimate, a structural chat count, advisory
+status, manual Retry/New Chat and an observed response timer. No periodic
+polling, background worker, extra extension, private ChatGPT API, network
+interception, transcript storage or additional AI model. Old turns stay in
+the DOM; hiding them is not proof of memory savings.
 
-The **Chat Length** chip shows loaded turns only, not total chat tokens.
-Operator-reported total token estimates (including values over 1M) and
-FULL-chat holds stay in native Work. An unverified 1M+ count is merely
-a checkpoint advisory. Codex can read that native state through the
-lease-scoped `workspace_chat.rollover_status` capability on the original
-four-tool MCP facade; it cannot grant sending or assert ChatGPT completion.
-Compact History is **off by default** per conversation. It uses a
-byte-pinned source-owned script and `content-visibility:auto` only;
-it never removes, caches, intercepts or exports ChatGPT messages.
-It keeps eight recent turns plus streaming, selected and focused
-content at normal rendering, and processes older turns in small
-48-turn batches rather than forcing one large synchronous layout pass. It is not proof of RAM savings;
-native WebView2 memory readings and input/scroll responsiveness need
-matched Windows comparison before enabling it by default.
-All source checks are authored but **NOT_EXECUTED** on Windows/WebView2.
+The Context estimate counts text-node lengths only, not the actual model
+context window. It excludes unloaded messages and hidden model/tool context;
+unknown structures return unknown. The 4M estimate warning is advisory only.
+Native Work retains its independent host-owned permission, outbox and STOP
+boundaries; AutoPrompt transport is not connected. Legacy desktop asset
+paths are retained. See the [Companion contract](apps/desktop/browser-extension/chatgpt-composer/README.md)
+and [Helium setup](apps/desktop/browser-extension/helium/README.md).
+Current runtime and performance acceptance are **NOT_EXECUTED**.
 
 ## Delete Previous Chat after successful rollover — source-only
 

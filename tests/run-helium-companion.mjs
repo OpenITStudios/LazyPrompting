@@ -67,7 +67,10 @@ assert.ok(toolbarCss.includes(".lp-brand svg"));
 assert.ok(!toolbarCss.includes(".lp-settings-icon"));
 
 const statusSource=await read(canonical+"companion/status-resolver.js");
-assert.ok(statusSource.includes('status("limit","Limit hit"'));
+assert.ok(statusSource.includes('status("possible-usage","Possible limit"'));
+assert.ok(!statusSource.includes("meterLimit"));
+assert.ok(toolbar.includes("__lpCompanionContext"));
+assert.ok(!toolbarCss.includes("chatgpt-usage-overlay"));
 assert.ok(statusSource.includes('status("error","Error","error"'));
 assert.ok(toolbar.includes("P.resolve({"));
 assert.ok(toolbar.includes("bar.dataset.statusKind=chosen.id"));

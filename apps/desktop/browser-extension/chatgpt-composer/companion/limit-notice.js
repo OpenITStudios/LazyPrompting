@@ -52,14 +52,16 @@
   }
   function observe(root){
     if(!root?.querySelectorAll)return null;
-    let inspected=0;
+    let inspected=0,error=null;
     for(const el of root.querySelectorAll(SELECTOR)){
       if(++inspected>24)break;
       if(!el?.closest||el.closest(TURN)||el.closest("#lp-companion"))continue;
       const status=classify(el.textContent);
-      if(status)return {status,source:"UNVERIFIED_PAGE_UI_ALERT"};
+      if(status==="USAGE_CAP_POSSIBLE"||status==="CHAT_LENGTH_POSSIBLE")
+        return {status,source:"UNVERIFIED_PAGE_UI_ALERT"};
+      if(status==="RESPONSE_ERROR_POSSIBLE")error={status,source:"UNVERIFIED_PAGE_UI_ALERT"};
     }
-    return null;
+    return error;
   }
   globalThis.__lpCompanionLimit=Object.freeze({classify,observe,observeLatestError,isGenerating,retryControl});
 })();

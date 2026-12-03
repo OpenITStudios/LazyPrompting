@@ -7,15 +7,11 @@
   const NONE=Object.freeze({id:"none",label:"",level:"",title:"",retry:false});
   const status=(id,label,level,title,retry=false)=>({id,label,level,title,retry});
   function resolve({
-    meterLimit=false,responseError=false,notice=null,retryAvailable=false,
+    responseError=false,notice=null,retryAvailable=false,
     tokens=null,
     newChatUnavailable=false
   }={}){
-    // Explicit source order: confirmed limit > response error >
-    // possible limit > context thresholds > normal.
-    if(meterLimit===true)
-      return status("limit","Limit hit","limit",
-        "Limit hit reported by the separate Usage Meter; confirm in ChatGPT.");
+    // Page error > possible limit > context advisory > normal.
     if(responseError===true||notice==="RESPONSE_ERROR_POSSIBLE")
       return status("error","Error","error",
         "ChatGPT response error. Retry uses the original Regenerate control.",
@@ -32,7 +28,7 @@
         "New Chat could not start. The current chat remains unchanged.");
     if(Number.isSafeInteger(tokens)&&tokens>=4_000_000)
       return status("switch","Switch chat","switch",
-        "Planning warning from estimated tokens, not an official hard limit.");
+        "Planning warning from estimated mounted message text, not an official hard limit.");
     return NONE;
   }
   globalThis.__lpCompanionStatusResolver=Object.freeze({resolve});

@@ -18,7 +18,7 @@ assert.ok(!manifest.background&&!manifest.action&&!manifest.externally_connectab
 const core=await read("companion/core.js");
 const notice=await read("companion/limit-notice.js");
 const history=await read("companion/history-visibility.js");
-const usage=await read("companion/usage-meter-signal.js");
+const contextSource=await read("companion/usage-meter-signal.js");
 const rolloverSource=await read("companion/new-chat.js");
 const statusSource=await read("companion/status-resolver.js");
 const toolbar=await read("companion/toolbar.js");
@@ -28,7 +28,7 @@ const sandbox={URL,CSS:{supports:(property,value)=>
 runInNewContext(core,sandbox,{timeout:1000});
 runInNewContext(notice,sandbox,{timeout:1000});
 runInNewContext(history,sandbox,{timeout:1000});
-runInNewContext(usage,sandbox,{timeout:1000});
+runInNewContext(contextSource,sandbox,{timeout:1000});
 runInNewContext(rolloverSource,sandbox,{timeout:1000});
 runInNewContext(statusSource,sandbox,{timeout:1000});
 // One pure priority owner — conflicting states never stack status chips.
@@ -39,8 +39,7 @@ const picked=patch=>P.resolve({...statusInput,...patch});
 assert.equal(picked({}).id,"none");
 assert.equal(picked({tokens:4_200_000}).id,"switch");
 assert.equal(picked({tokens:null}).id,"none");
-assert.equal(picked({meterLimit:true,responseError:true,notice:"USAGE_CAP_POSSIBLE",
- tokens:4_500_000}).id,"limit");
+assert.equal(picked({notice:"USAGE_CAP_POSSIBLE",tokens:4_500_000}).id,"possible-usage");
 assert.equal(picked({responseError:true,notice:"CHAT_LENGTH_POSSIBLE",
  tokens:4_500_000}).id,"error");
 assert.equal(picked({responseError:true,retryAvailable:true}).retry,true);
@@ -71,6 +70,10 @@ for(const message of [
  "Terjadi kesalahan saat membuat respons"
 ]) assert.equal(LN.classify(message),"RESPONSE_ERROR_POSSIBLE",message);
 assert.equal(LN.classify("Our team is reviewing an error report"),null);
+assert.equal(LN.observe({querySelectorAll:()=>[
+ {textContent:"Something went wrong",closest:()=>null},
+ {textContent:"This conversation has reached its maximum length",closest:()=>null}
+]})?.status,"CHAT_LENGTH_POSSIBLE","A limit must not be masked by an earlier error alert");
 // Native error only in latest mounted ChatGPT turn; never replay an old error.
 const errorMarker={disabled:false,getClientRects:()=>[{}]};
 const lastErrored={querySelectorAll:q=>q.includes("response-error")?[errorMarker]:[]};
@@ -112,11 +115,11 @@ assert.equal(C.turnMarker(null),null);
 const turnRoot={querySelectorAll:s=>s.includes("data-testid^=")?[fakeTurn]:[]};
 assert.equal(C.turns(turnRoot).length,1);
 assert.equal(C.turns({querySelectorAll:()=>[]}).length,0);
-// Structural changes and meter changes are distinct; streaming text is ignored.
-const target=(kind)=>({nodeType:1,closest:s=>kind==="turn"&&s.includes("conversation-turn")?{}:kind==="meter"&&s.includes("usage-overlay")?{}:null,matches:()=>false});
-const change=(kind)=>({type:"characterData",target:target(kind)});
-assert.equal(C.mutationKind([change("turn")]),0);
-assert.equal(C.mutationKind([change("meter")]),C.METER_CHANGE);
+// Text changes mark only the numeric estimate, not history structure.
+const target=kind=>({nodeType:1,closest:s=>kind==="message"&&s.includes("data-message-author-role")?{}:null,matches:()=>false});
+const change=kind=>({type:"characterData",target:target(kind)});
+assert.equal(C.mutationKind([change("other")]),0);
+assert.equal(C.mutationKind([change("message")]),C.CONTEXT);
 let lookups=0;
 const plainText={nodeType:1,closest:()=>{lookups++;return null;}};
 assert.equal(C.mutationKind([{type:"characterData",target:plainText}]),0);
@@ -133,28 +136,29 @@ assert.equal(seq[0].classList.contains(V.CLASS),false);
 assert.equal(seq[1].classList.contains(V.CLASS),false);
 V.reset(doc);
 assert.ok(Object.isFrozen(V));
-const U=sandbox.__lpCompanionUsageSignal;
-assert.ok(Object.isFrozen(U));
-for(const [input,expected] of [
- ["This chat is about 1,511,340 tokens — estimate",1_511_340],
- ["~1.51M tokens",1_510_000],["35.7K",35_700],["This chat: ~4.44M tokens",4_440_000]
-])assert.equal(U.parse(input),expected,input);
-for(const input of ["",null,"~1000M","not a number","4M and more"])
- assert.equal(U.parse(input),null);
-assert.equal(U.format(1_511_340),"~1.51M");
-assert.equal(U.format(null),"—");
-const tokenElement={
- getAttribute:name=>name==="title"?"This chat is about 1,511,340 tokens — estimate":null,
- querySelector:name=>name===".cgum-val"?{textContent:"~1.51M tokens"}:null
-};
-const meterOverlay={
- querySelector:name=>name===".cgum-tokens"?tokenElement:
-  name===".cgum-hit"?{textContent:"Limit hit · GPT"}:null
-};
-const meterDocument={querySelector:name=>name==="#chatgpt-usage-overlay"?meterOverlay:null};
-assert.equal(U.observe(meterDocument).tokens,1_511_340);
-assert.equal(U.observe(meterDocument).limit,true);
-assert.equal(U.observe({querySelector:()=>null}),null);
+const M=sandbox.__lpCompanionContext;
+assert.ok(Object.isFrozen(M));
+const textNode=length=>({length,get data(){throw Error("Must not read contents");},get textContent(){throw Error("Must not read contents");}});
+const message=(lengths,nested=false)=>({nodes:lengths.map(textNode),parentElement:{closest:()=>nested?{}:null}});
+const turn=(...messages)=>({querySelectorAll:selector=>selector===C.MESSAGE?messages:[]});
+const estimateDoc={createTreeWalker:(node,what)=>{
+ assert.equal(what,4);
+ let i=0;
+ return {nextNode:()=>node.nodes[i++]??null};
+}};
+const first=turn(message([4,8]),message([100],true));
+const second=turn(message([5]));
+assert.equal(M.estimate(estimateDoc,[first,second]),5);
+assert.equal(M.estimate(estimateDoc,[first,second],first),null,"Old SPA turn must suppress estimate");
+assert.equal(M.estimate(estimateDoc,[second],first),2);
+assert.equal(M.estimate(estimateDoc,[]),null);
+assert.equal(M.estimate(estimateDoc,[turn()]),null);
+assert.equal(M.estimate(estimateDoc,[turn(message([0]))]),null);
+const oversized=turn(message(Array(100_001).fill(1)));
+assert.equal(M.estimate(estimateDoc,[oversized]),null,"Bounded scan must fail closed");
+assert.equal(M.format(1_511_340),"~1.5M");
+assert.equal(M.format(35_700),"~35.7K");
+assert.equal(M.format(null),"—");
 const R=sandbox.__lpCompanionNewChat;
 assert.ok(Object.isFrozen(R));
 assert.equal(typeof R.begin,"function");
@@ -187,8 +191,11 @@ assert.ok(!toolbar.includes("scrollTo("));
 assert.ok(!toolbar.includes("scrollTop="));
 assert.ok(history.includes("const KEEP=6"));
 assert.equal(manifest.content_scripts[0].run_at,"document_start");
-assert.ok(toolbar.includes("if((flags&C.METER_CHANGE)&&!meterPending)usage=U.observe(document)"));
-assert.ok(toolbar.includes("if(flags&(C.STATUS|C.STRUCTURE))"));
+assert.ok(toolbar.includes("if(document.hidden||timerState===\"active\")dirty|=C.CONTEXT"));
+assert.ok(toolbar.includes("if(flags===C.CONTEXT&&(document.hidden||timerState===\"active\"))return"));
+assert.ok(toolbar.includes("if(timerState===\"active\"&&!generating)flags|=C.CONTEXT"));
+assert.ok(toolbar.includes("M.estimate(document,C.turns(document,Infinity),previousTurn)"));
+assert.ok(toolbar.includes("if(flags&(C.STATUS|C.STRUCTURE|C.CONTEXT))"));
 assert.ok(toolbar.includes("cachedHref!==location.href"));
 assert.ok(history.includes("function releaseDetached()"));
 assert.ok(toolbar.includes("H.releaseDetached()"));
@@ -205,7 +212,7 @@ assert.ok(toolbar.includes("lastRetryKey===key"));
 assert.ok(toolbar.includes("control.click()"));
 assert.equal(P.resolve({tokens:3_999_999}).id,"none");
 assert.equal(P.resolve({tokens:4_000_000}).id,"switch");
-for(const src of [core,history,notice,usage,rolloverSource,statusSource,toolbar])
+for(const src of [core,history,notice,contextSource,rolloverSource,statusSource,toolbar])
  for(const forbidden of ["backend-api","document.cookie","window.fetch","XMLHttpRequest","setInterval(","chrome.storage"])
   assert.ok(!src.includes(forbidden),forbidden);
 // Native WebView2 status observer must use the same latest-turn boundary.
@@ -294,5 +301,11 @@ assert.ok(toolbar.includes("lastRetryKey!==currentRetryKey()"));
 assert.ok(history.includes("const NATIVE=Boolean("));
 
 assert.equal(LN.retryControl(uniqueRetry,{querySelectorAll:()=>[]}),null);
-assert.ok(toolbar.includes("meterPending"));
+assert.ok(!toolbar.includes("meterPending"));
+for(const source of [core,contextSource,toolbar,statusSource,css])
+ for(const name of ["chatgpt-usage-overlay","__lpCompanionUsageSignal","meterLimit","lp-companion-has-meter"])
+  assert.ok(!source.includes(name),name);
+assert.ok(!contextSource.includes("MutationObserver"));
+assert.ok(!contextSource.includes("textContent"));
+assert.ok(!contextSource.includes("innerText"));
 assert.ok(toolbar.includes("timerText.firstChild.data=value"));
