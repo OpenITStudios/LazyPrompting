@@ -7,7 +7,7 @@ use std::{
         io::{AsRawHandle, FromRawHandle, OwnedHandle},
     },
     path::Path,
-    sync::Mutex,
+    sync::{Arc, Mutex},
 };
 use tokio::net::windows::named_pipe::NamedPipeServer;
 use windows_sys::Win32::Foundation::FILETIME;
@@ -108,7 +108,7 @@ fn owner_alive(owner: ClientIdentity) -> bool {
 
 #[derive(Default)]
 pub(crate) struct McpWorkspaceLeases {
-    entries: Mutex<HashMap<String, ClientIdentity>>,
+    entries: Mutex<HashMap<String, Arc<ClientIdentity>>>,
 }
 
 impl McpWorkspaceLeases {
@@ -126,13 +126,37 @@ impl McpWorkspaceLeases {
         caller: ClientIdentity,
         alive: F,
     ) -> Result<(), &'static str> {
-        let entries = self
-            .entries
-            .lock()
-            .map_err(|_| "WORKSPACE_LEASE_UNAVAILABLE")?;
-        match entries.get(key).copied() {
-            Some(owner) if owner == caller && alive(owner) => Ok(()),
-            Some(owner) if alive(owner) => Err("WORKSPACE_OWNED_BY_OTHER_CLIENT"),
+        self.capture_owned_with(key, caller, alive).map(|_| ())
+    }
+
+    // Allocation identity is the lease lifetime, not just the process ID.
+    // A released/reclaimed lease can never revive an older async request.
+    pub(crate) fn capture_owned(&self, key: &str, caller: ClientIdentity)
+        -> Result<Arc<ClientIdentity>, &'static str> {
+        self.capture_owned_with(key, caller, owner_alive)
+    }
+
+    fn capture_owned_with(&self, key: &str, caller: ClientIdentity,
+        alive: impl Fn(ClientIdentity) -> bool) -> Result<Arc<ClientIdentity>, &'static str> {
+        let entries = self.entries.lock().map_err(|_| "WORKSPACE_LEASE_UNAVAILABLE")?;
+        match entries.get(key) {
+            Some(owner) if **owner == caller && alive(**owner) => Ok(owner.clone()),
+            Some(owner) if alive(**owner) => Err("WORKSPACE_OWNED_BY_OTHER_CLIENT"),
+            _ => Err("GOAL_LEASE_REQUIRED"),
+        }
+    }
+
+    pub(crate) fn require_current(&self, key: &str, lease: &Arc<ClientIdentity>)
+        -> Result<(), &'static str> {
+        self.require_current_with(key, lease, owner_alive)
+    }
+
+    fn require_current_with(&self, key: &str, lease: &Arc<ClientIdentity>,
+        alive: impl Fn(ClientIdentity) -> bool) -> Result<(), &'static str> {
+        let entries = self.entries.lock().map_err(|_| "WORKSPACE_LEASE_UNAVAILABLE")?;
+        match entries.get(key) {
+            Some(current) if Arc::ptr_eq(current, lease) && alive(**current) => Ok(()),
+            Some(current) if **current != **lease && alive(**current) => Err("WORKSPACE_OWNED_BY_OTHER_CLIENT"),
             _ => Err("GOAL_LEASE_REQUIRED"),
         }
     }
@@ -152,18 +176,30 @@ impl McpWorkspaceLeases {
         release: bool,
         alive: F,
     ) -> Result<(), &'static str> {
+        self.change_lease(workspace, caller, release, alive).map(|_| ())
+    }
+
+    pub(crate) fn claim_owned(&self, key: &str, caller: ClientIdentity)
+        -> Result<Arc<ClientIdentity>, &'static str> {
+        self.change_lease(key, caller, false, owner_alive)?.ok_or("GOAL_LEASE_REQUIRED")
+    }
+
+    // Return the claimed identity under the same lock as the mutation.
+    fn change_lease(&self, workspace: &str, caller: ClientIdentity, release: bool,
+        alive: impl Fn(ClientIdentity) -> bool) -> Result<Option<Arc<ClientIdentity>>, &'static str> {
         let mut entries = self
             .entries
             .lock()
             .map_err(|_| "WORKSPACE_LEASE_UNAVAILABLE")?;
-        if let Some(existing) = entries.get(workspace).copied() {
-            if existing == caller {
+        if let Some(existing) = entries.get(workspace) {
+            if **existing == caller {
                 if release {
                     entries.remove(workspace);
+                    return Ok(None);
                 }
-                return Ok(());
+                return Ok(Some(existing.clone()));
             }
-            if alive(existing) {
+            if alive(**existing) {
                 return Err("WORKSPACE_OWNED_BY_OTHER_CLIENT");
             }
         }
@@ -171,13 +207,14 @@ impl McpWorkspaceLeases {
             return Err("WORKSPACE_NOT_OWNED");
         }
         if entries.len() >= 512 {
-            entries.retain(|_, owner| alive(*owner));
+            entries.retain(|_, owner| alive(**owner));
             if entries.len() >= 512 {
                 return Err("MCP_LEASE_CAPACITY");
             }
         }
-        entries.insert(workspace.to_owned(), caller);
-        Ok(())
+        let owner = Arc::new(caller);
+        entries.insert(workspace.to_owned(), owner.clone());
+        Ok(Some(owner))
     }
 }
 
@@ -277,6 +314,23 @@ mod tests {
             leases.require_owned_with(&v2, caller, |_| true),
             Err("GOAL_LEASE_REQUIRED")
         );
+    }
+
+    #[test]
+    fn releasing_and_reclaiming_same_process_does_not_revive_old_lease() {
+        let leases = McpWorkspaceLeases::default();
+        let caller = ClientIdentity { pid: 111, creation: 1 };
+        let key = "workspace-01";
+        let old = leases.change_lease(key, caller, false, |_| true).unwrap().unwrap();
+        leases.authorize_with(key, caller, false, |_| true).unwrap();
+        assert_eq!(leases.require_current_with(key, &old, |_| true), Ok(()));
+        leases.authorize_with(key, caller, true, |_| true).unwrap();
+        assert_eq!(leases.require_current_with(key, &old, |_| true), Err("GOAL_LEASE_REQUIRED"));
+        leases.authorize_with(key, caller, false, |_| true).unwrap();
+        let fresh = leases.capture_owned_with(key, caller, |_| true).unwrap();
+        assert_eq!(leases.require_current_with(key, &old, |_| true), Err("GOAL_LEASE_REQUIRED"));
+        assert_eq!(leases.require_current_with(key, &fresh, |_| true), Ok(()));
+        assert_eq!(leases.require_current_with(key, &fresh, |_| false), Err("GOAL_LEASE_REQUIRED"));
     }
 
     #[test]

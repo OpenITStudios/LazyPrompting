@@ -54,6 +54,8 @@ The single canonical Companion package is now the active extension target. The e
 
 Website lifecycle source correction: closing the existing Companion link now invalidates its pending connection and selection promises, including the single queued follow-up. A cancelled selection cannot request a new peer or reuse a later one; fresh authorized demand can reconnect through the existing path. No extra scheduler, permission, storage or UI change. Focused cancellation regression authored, NOT_EXECUTED; live activation and consumer transport remain unverified.
 
+Native lifecycle source correction: capture the exact native lease allocation for Helium ensure and Code Mode. Release/reclaim by the same client cannot revive a pending selection or receipt. Route bindings keep that guard; revoked bindings project no revision and are discarded at the next bind, while attached documents remain browser-owned. No polling, extra registry, new capability, UI or STOP/outbox changes. Regression tests authored, NOT_EXECUTED; this is metadata lifetime, not atomic execution admission.
+
 ## Open issues for the Codex workflow
 
 [Bukti Windows dan feedback perbaikan](../validation/windows-evidence-2026-11-21/README.md) memuat hasil teknis yang dapat dibagikan serta urutan pemeriksaan pada aplikasi terpasang.

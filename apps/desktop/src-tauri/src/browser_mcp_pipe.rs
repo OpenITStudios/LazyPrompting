@@ -147,13 +147,14 @@ async fn helium_ensure(app: &tauri::AppHandle, leases: &Arc<McpWorkspaceLeases>,
     -> Result<Value, String> {
     let host = app.state::<crate::helium_native_message::HeliumLink>();
     let result = if let Some(workspace) = selected {
-        match leases.authorize(workspace, caller, false) {
-            Ok(()) => {
+        match leases.claim_owned(workspace, caller) {
+            Ok(lease) => {
                 let owner = leases.clone();
                 let key = workspace.to_owned();
-                host.ensure_workspace(app, workspace, move || owner.require_owned(&key, caller))
+                let captured = lease.clone();
+                host.ensure_workspace(app, workspace, move || owner.require_current(&key, &captured))
                     .await.and_then(|revision| {
-                        leases.require_owned(workspace, caller)?;
+                        leases.require_current(workspace, &lease)?;
                         Ok(("BOUND_METADATA_ONLY", Some(revision)))
                     })
             }
@@ -478,18 +479,19 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                 let (helium_binding,helium_key)=
                                     if let Some(ws)=args["heliumWorkspaceId"].as_str(){
                                         let caller=client.unwrap();
-                                        leases.require_owned(ws,caller).map_err(str::to_owned)?;
+                                        let lease=leases.capture_owned(ws,caller).map_err(str::to_owned)?;
                                         let owner=leases.clone();
                                         let key=ws.to_owned();
+                                        let captured=lease.clone();
                                         let revision=app.state::<crate::helium_native_message::HeliumLink>()
-                                            .ensure_workspace(&app,ws,move||owner.require_owned(&key,caller))
+                                            .ensure_workspace(&app,ws,move||owner.require_current(&key,&captured))
                                             .await.map_err(str::to_owned)?;
-                                        leases.require_owned(ws,caller).map_err(str::to_owned)?;
+                                        leases.require_current(ws,&lease).map_err(str::to_owned)?;
                                         (Some(json!({"source":"NATIVE_HELIUM_BINDING_RECEIPT",
                                             "workspaceId":ws,"status":"BOUND_METADATA_ONLY",
                                             "localBindingRevision":revision,
                                             "snapshotOnly":true,"automationEnabled":false,
-                                            "nextPromptAllowed":false})),Some(ws.to_owned()))
+                                            "nextPromptAllowed":false})),Some((ws.to_owned(),lease)))
                                     }else{(None,None)};
                                 let (workspace_goal_status,workspace_goal_key)=
                                     if let Some(ws)=args["goalWorkspaceId"].as_str(){
@@ -619,9 +621,6 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                     leases.require_owned(&key,client.unwrap())
                                         .map_err(str::to_owned)?;
                                 }
-                                if let Some(ws)=helium_key {
-                                    leases.require_owned(&ws,client.unwrap()).map_err(str::to_owned)?;
-                                }
                                 if let Some(ws)=workspace_goal_key {
                                     leases.require_owned(&ws,client.unwrap())
                                         .map_err(str::to_owned)?;
@@ -678,6 +677,9 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                         return Err("CODE_MODE_AGENT_CHANGED".into());
                                     }
                                 }
+                                    if let Some((ws,lease))=helium_key {
+                                        leases.require_current(&ws,&lease).map_err(str::to_owned)?;
+                                    }
                                     Ok(output)
                                 }.await;
                                 match verified {

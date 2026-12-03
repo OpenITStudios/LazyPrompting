@@ -218,6 +218,7 @@ struct Binding {
     workspace_id: String,
     revision: u64,
     last_hint: Option<UiHint>,
+    require_owner: Box<dyn Fn() -> Result<(), &'static str> + Send>,
 }
 
 // Metadata only: never a send, response receipt or execution permission.
@@ -258,6 +259,7 @@ impl ConnectionRoutes {
             Request::UiHint { route, binding_revision, hint } => {
                 let entry = self.current_mut(&route)?;
                 let binding = entry.binding.as_mut().ok_or("HELIUM_ROUTE_UNBOUND")?;
+                (binding.require_owner)()?;
                 if binding.revision != binding_revision {
                     return Err("HELIUM_STALE_BINDING");
                 }
@@ -289,9 +291,19 @@ impl ConnectionRoutes {
     // Host-only input, not a browser message. The caller must first resolve
     // the approved workspace against the canonical conversation owner and
     // reconcile pending work. An unbound route cannot self-assign.
-    fn bind(&mut self, route: &Route, workspace_id: &str) -> Result<Status, &'static str> {
+    fn bind(&mut self, route: &Route, workspace_id: &str,
+        require_owner: impl Fn() -> Result<(), &'static str> + Send + 'static) -> Result<Status, &'static str> {
         if !crate::workspace_id::is_valid(workspace_id) {
             return Err("HELIUM_INVALID_WORKSPACE");
+        }
+        require_owner()?;
+        self.current(route)?;
+        // Release invalidates ownership, not the browser's attached document.
+        // Retire stale bindings before uniqueness checks, without polling.
+        for entry in self.entries.values_mut() {
+            if entry.binding.as_ref().is_some_and(|binding| (binding.require_owner)().is_err()) {
+                entry.binding = None;
+            }
         }
         let entry = self.current(route)?;
         if let Some(binding) = &entry.binding {
@@ -311,6 +323,7 @@ impl ConnectionRoutes {
             workspace_id: workspace_id.into(),
             revision,
             last_hint: None,
+            require_owner: Box::new(require_owner),
         });
         self.last_binding_revision = revision;
         self.status(route)
@@ -323,7 +336,8 @@ impl ConnectionRoutes {
         Ok(Status {
             route: route.clone(),
             status: ConnectionStatus::Disconnected,
-            binding_revision: entry.binding.as_ref().map(|binding| binding.revision),
+            binding_revision: entry.binding.as_ref()
+                .filter(|binding| (binding.require_owner)().is_ok()).map(|binding| binding.revision),
             workspace_candidate: None,
         })
     }
@@ -649,11 +663,12 @@ impl PairedRoutes {
 
     // Host-only binding still requires canonical conversation/outbox review
     // by the caller. This module cannot grant execution or project Connected.
+    #[cfg(test)]
     fn bind(&mut self, route: &Route, workspace_id: &str) -> Result<Status, &'static str> {
         if self.closed {
             return Err("HELIUM_LINK_CLOSED");
         }
-        self.routes.bind(route, workspace_id)
+        self.routes.bind(route, workspace_id, || Ok(()))
     }
 
     fn status(&self, route: &Route) -> Result<Status, &'static str> {
@@ -937,7 +952,7 @@ fn handle_selection(slot: &SelectionSlot, routes: &mut ConnectionRoutes, request
                 if Instant::now() >= demand.deadline || demand.completed.is_closed() {
                     return Err("HELIUM_SELECTION_TIMEOUT");
                 }
-                routes.bind(&route, &demand.workspace)?.binding_revision
+                routes.bind(&route, &demand.workspace, demand.require_owner)?.binding_revision
                     .ok_or("HELIUM_BINDING_UNAVAILABLE")
             })();
             let status = if result.is_ok() { "BOUND_METADATA_ONLY" } else { "BLOCKED" };
@@ -1433,12 +1448,12 @@ mod tests {
             route: first.clone(), binding_revision: revision, hint,
         };
         assert_eq!(routes.receive(hint(1, UiHint::Error)), Err("HELIUM_ROUTE_UNBOUND"));
-        assert_eq!(routes.bind(&first, "workspace-00"), Err("HELIUM_INVALID_WORKSPACE"));
-        let bound = routes.bind(&first, "workspace-01").unwrap();
+        assert_eq!(routes.bind(&first, "workspace-00", || Ok(())), Err("HELIUM_INVALID_WORKSPACE"));
+        let bound = routes.bind(&first, "workspace-01", || Ok(())).unwrap();
         assert_eq!(bound.status, ConnectionStatus::Disconnected);
         assert_eq!(bound.binding_revision, Some(1));
-        assert_eq!(routes.bind(&first, "workspace-01"), Ok(bound));
-        assert_eq!(routes.bind(&first, "workspace-02"), Err("HELIUM_ROUTE_ALREADY_BOUND"));
+        assert_eq!(routes.bind(&first, "workspace-01", || Ok(())), Ok(bound));
+        assert_eq!(routes.bind(&first, "workspace-02", || Ok(())), Err("HELIUM_ROUTE_ALREADY_BOUND"));
         assert_eq!(routes.receive(hint(2, UiHint::Error)), Err("HELIUM_STALE_BINDING"));
         assert_eq!(routes.receive(hint(1, UiHint::Error)), Ok(Some(ChangedHint {
             workspace_id: "workspace-01".into(), binding_revision: 1, hint: UiHint::Error,
@@ -1450,18 +1465,36 @@ mod tests {
     }
 
     #[test]
+    fn released_binding_cannot_report_or_block_a_fresh_owner() {
+        use std::sync::{Arc, atomic::{AtomicBool, Ordering}};
+        let mut routes = ConnectionRoutes::default();
+        let first = route();
+        routes.receive(Request::Attach { route: first.clone(), chat_digest: "a".repeat(64) }).unwrap();
+        let live = Arc::new(AtomicBool::new(true));
+        let owner = live.clone();
+        assert_eq!(routes.bind(&first, "workspace-01", move ||
+            if owner.load(Ordering::Acquire) { Ok(()) } else { Err("GOAL_LEASE_REQUIRED") }
+        ).unwrap().binding_revision, Some(1));
+        live.store(false, Ordering::Release);
+        assert_eq!(routes.status(&first).unwrap().binding_revision, None);
+        let next = routes.bind(&first, "workspace-01", || Ok(())).unwrap();
+        assert_eq!(next.binding_revision, Some(2));
+        assert_eq!(routes.status(&first).unwrap().binding_revision, Some(2));
+    }
+
+    #[test]
     fn spa_navigation_and_detach_do_not_reuse_bindings() {
         let mut routes = ConnectionRoutes::default();
         let old = route();
         routes.receive(Request::Attach { route: old.clone(), chat_digest: "a".repeat(64) }).unwrap();
-        routes.bind(&old, "workspace-01").unwrap();
+        routes.bind(&old, "workspace-01", || Ok(())).unwrap();
         let new = Route { attach_id: 2, ..old.clone() };
         routes.receive(Request::Attach { route: new.clone(), chat_digest: "a".repeat(64) }).unwrap();
         assert_eq!(routes.receive(Request::Attach { route: old.clone(), chat_digest: "a".repeat(64) }), Err("HELIUM_STALE_ATTACH"));
         assert_eq!(routes.receive(Request::Detach { route: old.clone() }), Err("HELIUM_STALE_ROUTE"));
-        assert_eq!(routes.bind(&old, "workspace-01"), Err("HELIUM_STALE_ROUTE"));
+        assert_eq!(routes.bind(&old, "workspace-01", || Ok(())), Err("HELIUM_STALE_ROUTE"));
         assert_eq!(routes.status(&new).unwrap().binding_revision, None);
-        assert_eq!(routes.bind(&new, "workspace-01").unwrap().binding_revision, Some(2));
+        assert_eq!(routes.bind(&new, "workspace-01", || Ok(())).unwrap().binding_revision, Some(2));
         assert_eq!(routes.receive(Request::UiHint {
             route: new.clone(), binding_revision: 1, hint: UiHint::Limit,
         }), Err("HELIUM_STALE_BINDING"));
@@ -1487,15 +1520,15 @@ mod tests {
             let route = make(n);
             routes.receive(Request::Attach { route: route.clone(), chat_digest: "a".repeat(64) }).unwrap();
             if n == 2 {
-                assert_eq!(routes.bind(&route, "workspace-01"), Err("HELIUM_WORKSPACE_ALREADY_BOUND"));
+                assert_eq!(routes.bind(&route, "workspace-01", || Ok(())), Err("HELIUM_WORKSPACE_ALREADY_BOUND"));
             }
-            routes.bind(&route, &format!("workspace-{n:02}")).unwrap();
+            routes.bind(&route, &format!("workspace-{n:02}"), || Ok(())).unwrap();
         }
         assert_eq!(routes.receive(Request::Attach { route: make(11), chat_digest: "a".repeat(64) }), Err("HELIUM_ROUTE_CAPACITY"));
         routes.receive(Request::Detach { route: make(1) }).unwrap();
         assert_eq!(routes.receive(Request::Attach { route: make(11), chat_digest: "a".repeat(64) }), Err("HELIUM_STALE_ATTACH"));
         routes.receive(Request::Attach { route: make(12), chat_digest: "a".repeat(64) }).unwrap();
-        routes.bind(&make(12), "workspace-01").unwrap();
+        routes.bind(&make(12), "workspace-01", || Ok(())).unwrap();
         assert_eq!(routes.entries.len(), MAX_ROUTES);
     }
 
