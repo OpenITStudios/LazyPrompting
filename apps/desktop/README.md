@@ -215,9 +215,7 @@ codex mcp add lazyprompting -- $app mcp
 codex mcp get lazyprompting
 ```
 
-Open LazyPrompting, then ask Codex to use LazyPrompting MCP to open workspace-01 through workspace-05. The local MCP is ready when LazyPrompting starts. Codex can open closed tabs and optionally navigate them.
-
-MCP can navigate, read the current address, go back or forward, and reload. The address response omits the query and fragment. The host checks the Windows logon session and the MCP client's executable path. Other local programs running as the same Windows user can launch the MCP executable.
+Use `desktop.ensure` through the installed MCP to request LazyPrompting startup without opening a browser. `host:RESPONDED` confirms a native status reply only; window visibility is not verified. Discovery and `status` do not start the app. After authorized Helium provisioning, use `helium_connection.ensure` or address-free `workspace_browser.open` for metadata-only access to an existing saved conversation tab. Navigation, location, back/forward/reload and observation are unavailable on the installed MCP during the Helium migration. The host checks the Windows logon session and the MCP client's executable path. Other local programs running as the same Windows user can launch the MCP executable. See the [MCP entry points](../../mcp/README.md) for exact arguments and limits.
 
 The facade is standard MCP over stdio, so it is **not Codex-only**: Claude Desktop, Claude Code, OpenCode, Cursor, VS Code, Windsurf, Zed and the MCP Inspector can register the same installed executable. Registration snippets for each client are in the [MCP entry points](../../mcp/README.md#use-the-desktop-mcp-from-any-mcp-client). Register the installed executable directly — the native host refuses a wrapper script or a copied binary.
 

@@ -16,7 +16,7 @@ pub(crate) fn run() -> Result<(), Box<dyn std::error::Error>> {
 // of assuming the Codex request order.
 const PROTOCOL_VERSION: &str = "2025-03-26";
 
-const INSTRUCTIONS: &str = "LazyPrompting desktop control. Prefer code_mode.catalog and code_mode.execute for bounded read-only composition. Discovery and invocation remain available through four public MCP tools. Optional owned native V1 goal and V2 agent status, one correlated receipt, workspace origin, and configured checkpoint summary do not grant browser navigation, page contents, writes, ChatGPT send, or worker dispatch. All existing native permissions and STOP gates remain authoritative.";
+const INSTRUCTIONS: &str = "LazyPrompting desktop control. Use status for passive discovery, desktop.ensure for explicit native host startup, and helium_connection.ensure or workspace_browser.open for provisioned metadata-only Helium access. Prefer code_mode.catalog and code_mode.execute for bounded composition. Discovery and invocation remain available through four public MCP tools. Native receipts do not grant browser navigation, page contents, writes, ChatGPT send, or worker dispatch. All existing native permissions and STOP gates remain authoritative.";
 
 fn run_with(input: &mut impl BufRead, output: &mut impl Write) -> io::Result<()> {
     let mut line = Vec::new();
@@ -153,6 +153,16 @@ fn helium_status_projection(result: Result<Value, String>) -> Value {
     })
 }
 
+// Startup is separate from Helium activation. Reuse the authenticated native
+// status request instead of a new IPC command or the unauthenticated host ping.
+fn desktop_ensure_receipt(result: Result<Value, String>) -> Result<Value, String> {
+    let link = helium_status_projection(Ok(result?));
+    if link["source"] != "NATIVE_HOST" {
+        return Err("DESKTOP_HOST_STATUS_INVALID".into());
+    }
+    Ok(json!({"host":"RESPONDED","heliumLink":link,"uiVisibility":"NOT_VERIFIED"}))
+}
+
 fn call(params: &Value) -> Result<Value, String> {
     let input = object_or_parsed(&params["arguments"])?;
     match params["name"].as_str() {
@@ -172,6 +182,22 @@ fn call(params: &Value) -> Result<Value, String> {
                 .iter()
                 .find(|(candidate, _)| *candidate == name)
                 .ok_or("UNKNOWN_CAPABILITY")?;
+            if name == "desktop.ensure" {
+                if params["name"] == "describe_capability" {
+                    return Ok(json!({"name":name,"description":description,
+                        "inputSchema":{"type":"object","properties":{},
+                            "additionalProperties":false},"effect":"CONTROL"}));
+                }
+                if input["arguments"].is_null() {
+                    return Err("INVALID_ARGUMENTS".into());
+                }
+                let args = object_or_parsed(&input["arguments"])?;
+                if !args.as_object().is_some_and(|fields| fields.is_empty()) {
+                    return Err("INVALID_ARGUMENTS".into());
+                }
+                return desktop_ensure_receipt(crate::browser_mcp_pipe::request(
+                    json!({"heliumStatus":true})));
+            }
             if name == "helium_connection.ensure" {
                 if params["name"] == "describe_capability" {
                     return Ok(json!({"name":name,"description":description,
@@ -866,6 +892,43 @@ mod tests {
             assert_eq!(result["source"], "UNAVAILABLE");
             assert_eq!(result["automationEnabled"], false);
         }
+    }
+
+    #[test]
+    fn desktop_ensure_discovery_and_invalid_args_do_not_start_host() {
+        let spec = super::call(&json!({"name":"describe_capability",
+            "arguments":{"name":"desktop.ensure"}})).unwrap();
+        assert_eq!(spec["inputSchema"]["additionalProperties"], false);
+        assert_eq!(spec["effect"], "CONTROL");
+        for args in [json!({"path":"fixture"}), json!({"command":"fixture"}),
+                     json!({"workspaceId":"workspace-01"}), json!(null), json!([]), json!("null")] {
+            assert_eq!(super::call(&json!({"name":"invoke_capability",
+                "arguments":{"name":"desktop.ensure","arguments":args}})),
+                Err("INVALID_ARGUMENTS".into()));
+        }
+        let catalog = super::code_mode_native_catalog();
+        let item = catalog["capabilities"].as_array().unwrap().iter()
+            .find(|item| item["name"] == "desktop.ensure").unwrap();
+        assert_eq!(item["invocableFromCode"], false);
+        assert_eq!(item["codeModeAlias"], Value::Null);
+    }
+
+    #[test]
+    fn desktop_ensure_receipt_never_claims_ui_or_browser_readiness() {
+        for status in ["DISCONNECTED", "PAIRING_OR_CLOSING", "PAIRED_METADATA_ONLY"] {
+            let result = super::desktop_ensure_receipt(Ok(json!({"status":status}))).unwrap();
+            assert_eq!(result["host"], "RESPONDED");
+            assert_eq!(result["uiVisibility"], "NOT_VERIFIED");
+            assert_eq!(result["heliumLink"]["status"], status);
+            assert_eq!(result["heliumLink"]["automationEnabled"], false);
+            assert_eq!(result["heliumLink"]["workspaceBindingAvailable"], false);
+        }
+        for bad in [json!({"host":"ready"}), json!({"status":"UNKNOWN"}),
+                    json!({"status":"DISCONNECTED","extra":true})] {
+            assert_eq!(super::desktop_ensure_receipt(Ok(bad)), Err("DESKTOP_HOST_STATUS_INVALID".into()));
+        }
+        assert_eq!(super::desktop_ensure_receipt(Err("BROWSER_MCP_BUSY".into())),
+            Err("BROWSER_MCP_BUSY".into()));
     }
 
     #[test]

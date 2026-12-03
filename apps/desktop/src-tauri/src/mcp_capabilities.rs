@@ -1,7 +1,8 @@
 use serde_json::{json, Value};
 
 // Installed Rust MCP discovery metadata; neither an approval nor a dispatch.
-pub(crate) const CAPABILITIES: [(&str, &str); 24] = [
+pub(crate) const CAPABILITIES: [(&str, &str); 25] = [
+    ("desktop.ensure", "Start LazyPrompting desktop host if needed and verify a native status reply; no browser launch, UI visibility proof or execution grant"),
     ("helium_connection.ensure", "Ensure the provisioned Helium link; optionally bind one saved workspace's unique existing tab as metadata after recovery checks, no navigation or execution grant"),
     ("code_mode.catalog", "Discover the bounded read-only Code Mode SDK and available tools"),
     ("code_mode.execute", "Compose bounded reads, an explicit local Helium binding preflight, or one native manual draft; no ChatGPT send"),
@@ -44,6 +45,7 @@ pub(crate) const CAPABILITIES: [(&str, &str); 24] = [
 // metadata is exposed to the confined Code Mode; no grant or raw arguments.
 fn code_mode_native_policy(name: &str) -> (&'static str, &'static str, Option<&'static str>) {
     match name {
+        "desktop.ensure" => ("CONTROL", "LOCAL_HOST_START_ONLY", None),
         "helium_connection.ensure" => ("CONTROL", "PROVISIONED_LOCAL_METADATA_ONLY", None),
         "code_mode.catalog" => ("READ", "HOST_CATALOG_ONLY", None),
         "code_mode.execute" => ("COMPOSITION_OR_HOST_DRAFT", "NATIVE_EFFECT_BROKER", None),

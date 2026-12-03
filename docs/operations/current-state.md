@@ -64,6 +64,8 @@ Backend retirement continuation: remove the isolated WebView2 fixture profile br
 
 Native registration preparation: reuse the existing Helium packager to emit a native host manifest draft from one explicit absolute Windows LazyPrompting executable path and one exact installed Companion extension ID. No registry writes, installer changes, permission grants, browser launch, secrets or additional package. Chromium source and pinned Helium branding/POSIX patches were reviewed; installed Windows lookup still needs exact build evidence, so registration is held. Negative source tests authored, NOT_EXECUTED. Consumer transport remains blocked.
 
+Desktop startup discovery increment: expose `desktop.ensure` through the existing four-tool native MCP facade. It accepts only empty arguments, reuses the existing detached singleton startup and authenticated Helium status request, and returns host response evidence without claiming window visibility, browser activation or automation. Code Mode discovers but cannot invoke it internally. Passive status/discovery stay unchanged; no new IPC command, process launcher, permission, UI or dependency. Regression source authored, NOT_EXECUTED. Registration, installed Helium handshake, consumer transport and legacy desktop viewer holds remain unchanged.
+
 ## Open issues for the Codex workflow
 
 [Bukti Windows dan feedback perbaikan](../validation/windows-evidence-2026-11-21/README.md) memuat hasil teknis yang dapat dibagikan serta urutan pemeriksaan pada aplikasi terpasang.
