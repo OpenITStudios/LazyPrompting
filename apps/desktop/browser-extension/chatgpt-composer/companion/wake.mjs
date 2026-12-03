@@ -2,8 +2,8 @@
 const status=document.getElementById("status");
 try{
  const result=await chrome.runtime.sendMessage({type:"helium.wake"});
- status.textContent=result?.selection==="ATTACHED_METADATA_ONLY"?
-  "Workspace attached locally (metadata only).":result?.selection==="BLOCKED"?
+ status.textContent=result?.selection==="BOUND_METADATA_ONLY"?
+  "Workspace bound locally (metadata only).":result?.selection==="BLOCKED"?
   "Workspace attachment blocked.":result?.status==="PAIRED_METADATA_ONLY"?
   "Connected locally (metadata only).":result?.status==="PAIRING"?
   "Connection in progress.":"Connection unavailable. Check LazyPrompting.";

@@ -283,6 +283,50 @@ fn do_request(app: &tauri::AppHandle, action: &str, input: Value) -> Result<Valu
     Ok(result)
 }
 
+// A local metadata route can be associated only after these existing
+// recovery owners report a clear snapshot. This is not a transaction
+// spanning the outbox/checkpoint and the browser, nor send admission.
+fn helium_binding_phase(status: &Value) -> Result<(), &'static str> {
+    if status["phase"] == "STOPPED" {
+        return Err("HELIUM_GOAL_STOPPED");
+    }
+    if status["pendingTask"] != false || status["requiresReconciliation"] != false {
+        return Err("HELIUM_RECONCILIATION_REQUIRED");
+    }
+    if !matches!(status["phase"].as_str(), Some("UNINITIALIZED" | "PAUSED" | "READY" | "DONE"))
+        || status["nextPromptAllowed"] != false {
+        return Err("HELIUM_GOAL_STATUS_UNAVAILABLE");
+    }
+    Ok(())
+}
+
+pub(crate) async fn helium_binding_preflight(app: &tauri::AppHandle, workspace: &str)
+    -> Result<(), &'static str> {
+    if !crate::workspace_id::is_valid(workspace) { return Err("INVALID_WORKSPACE"); }
+    let app = app.clone();
+    let workspace = workspace.to_owned();
+    // Only bounded read-side work can survive a timed-out caller here.
+    // Do not start a browser or issue a selection until the read succeeds.
+    tokio::time::timeout(std::time::Duration::from_secs(30),
+        tauri::async_runtime::spawn_blocking(move || {
+            crate::chat_bookmarks::cleanup_effects_clear(&app, &workspace)
+                .map_err(|reason| match reason.as_str() {
+                    "CHAT_CLEANUP_MANUAL_DRAFT_PENDING" => "HELIUM_MANUAL_DRAFT_PENDING",
+                    "CHAT_CLEANUP_OUTBOX_PENDING" => "HELIUM_OUTBOX_PENDING",
+                    _ => "HELIUM_RECOVERY_UNAVAILABLE",
+                })?;
+            // The shared effects check already probes the canonical gateway.
+            let gateway = app.state::<crate::gateway_session::GatewaySession>();
+            let status = gateway.workspace_goal(&app, "status",
+                json!({"workspaceId":workspace.as_str()}))
+                .map_err(|_| "HELIUM_GOAL_STATUS_UNAVAILABLE")?;
+            let status = verify_status(&workspace, status)
+                .map_err(|_| "HELIUM_GOAL_STATUS_UNAVAILABLE")?;
+            helium_binding_phase(&status)
+        })).await.map_err(|_| "HELIUM_RECOVERY_TIMEOUT")?
+        .map_err(|_| "HELIUM_RECOVERY_UNAVAILABLE")?
+}
+
 pub(crate) async fn request(
     app: &tauri::AppHandle,
     action: &str,
@@ -365,4 +409,23 @@ mod tests {
         approved["checkpointVersion"] = json!(-1);
         assert!(verify_status("workspace-01", approved).is_err());
     }
+    #[test]
+    fn helium_binding_preflight_never_clears_stop_or_pending_work() {
+        for phase in ["UNINITIALIZED", "PAUSED", "READY", "DONE"] {
+            let clear = json!({"phase":phase,"pendingTask":false,
+                "requiresReconciliation":false,"nextPromptAllowed":false});
+            assert_eq!(helium_binding_phase(&clear), Ok(()));
+            let mut pending = clear.clone();
+            pending["pendingTask"] = json!(true);
+            assert_eq!(helium_binding_phase(&pending), Err("HELIUM_RECONCILIATION_REQUIRED"));
+            let mut reconcile = clear.clone();
+            reconcile["requiresReconciliation"] = json!(true);
+            assert_eq!(helium_binding_phase(&reconcile), Err("HELIUM_RECONCILIATION_REQUIRED"));
+        }
+        let stopped = json!({"phase":"STOPPED","pendingTask":false,
+            "requiresReconciliation":false,"nextPromptAllowed":false});
+        assert_eq!(helium_binding_phase(&stopped), Err("HELIUM_GOAL_STOPPED"));
+        assert!(helium_binding_phase(&json!({})).is_err());
+    }
+
 }

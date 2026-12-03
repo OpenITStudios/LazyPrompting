@@ -194,7 +194,7 @@ async function selectWorkspace(owner){
  }catch{failure="ATTACHMENT_UNAVAILABLE";}
  if(peer!==owner||!owner.isOpen())throw Error("HELIUM_LINK_CLOSED");
  const result=await queue(p=>p.workspaceResult(target.requestId,route,failure));
- if(result.status!=="ATTACHED_METADATA_ONLY"&&created?.route&&
+ if(result.status!=="BOUND_METADATA_ONLY"&&created?.route&&
     entries.get(created.route.tabId)===created)invalidate(created.route.tabId);
  return {...status(),selection:result.status};
 }

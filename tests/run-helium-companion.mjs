@@ -139,9 +139,10 @@ function fakePort({tamperChallenge=false,tamperReceipt=false,provision=false,pai
    }
    if(request.type==="workspaceResult"){
     assert.equal(request.requestId,workspaceTarget.requestId);
-    const result=!targetOffered||targetSettled?"STALE":request.route?"ATTACHED_METADATA_ONLY":"BLOCKED";
+    const result=!targetOffered||targetSettled?"STALE":request.route?"BOUND_METADATA_ONLY":"BLOCKED";
     targetSettled=true;
-    emit(signed({type:"workspaceResult",requestId:request.requestId,status:result}));return;
+    emit(signed({type:"workspaceResult",requestId:request.requestId,status:result,
+     bindingRevision:result==="BOUND_METADATA_ONLY"?1:null}));return;
    }
    assert.ok(["attach","detach"].includes(request.type));
    if(request.type==="attach")assert.match(request.chatDigest,/^[0-9a-f]{64}$/);
@@ -233,8 +234,11 @@ const selectedPeer=await openMetadataPeer({port:fakePort({
 }),extensionId:id,code,cryptoImpl:webcrypto});
 assert.deepEqual(await selectedPeer.workspaceTarget(),{requestId:7,chatDigest:digest});
 await selectedPeer.attach(route,digest);
-assert.equal((await selectedPeer.workspaceResult(7,route,null)).status,"ATTACHED_METADATA_ONLY");
-assert.equal((await selectedPeer.workspaceResult(7,null,"AMBIGUOUS_TABS")).status,"STALE");
+const binding=await selectedPeer.workspaceResult(7,route,null);
+assert.equal(binding.status,"BOUND_METADATA_ONLY");
+assert.equal(binding.bindingRevision,1);
+const stale=await selectedPeer.workspaceResult(7,null,"AMBIGUOUS_TABS");
+assert.equal(stale.status,"STALE");assert.equal(stale.bindingRevision,null);
 assert.equal(await selectedPeer.workspaceTarget(),null);
 await assert.rejects(selectedPeer.workspaceResult(7,route,"NO_MATCHING_TAB"),/HELIUM_SELECTION_INVALID/);
 selectedPeer.close();

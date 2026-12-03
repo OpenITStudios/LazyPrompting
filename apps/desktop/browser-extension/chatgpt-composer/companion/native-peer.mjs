@@ -166,8 +166,9 @@ export async function openMetadataPeer({port,extensionId,code,credential,persist
   if(!validId(requestId)||!(routeValid(route)&&failure===null||route===null&&failures.includes(failure)))
    throw Error("HELIUM_SELECTION_INVALID");
   return signedExchange({type:"workspaceResult",requestId,route,failure},r=>
-   exact(r,"requestId,status,type")&&r.type==="workspaceResult"&&r.requestId===requestId&&
-   ["ATTACHED_METADATA_ONLY","BLOCKED","STALE"].includes(r.status));
+   exact(r,"bindingRevision,requestId,status,type")&&r.type==="workspaceResult"&&r.requestId===requestId&&
+   (r.status==="BOUND_METADATA_ONLY"?route!==null&&validId(r.bindingRevision):
+    ["BLOCKED","STALE"].includes(r.status)&&r.bindingRevision===null));
  }
  return Object.freeze({attach:(route,digest)=>routeExchange("attach",route,digest),
   detach:route=>routeExchange("detach",route),workspaceTarget,workspaceResult,close,isOpen:()=>!closed});

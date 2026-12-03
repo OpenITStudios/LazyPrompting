@@ -715,9 +715,9 @@ pub async fn update_chat_rollover(
     }).await.map_err(|_| "CHAT_ROLLOVER_UPDATE_WORKER_FAILED")?
 }
 
-// Query the one canonical PromptOutbox before offering a destructive review.
-// No ChatGPT transcript, cookie, private API or model-supplied approval is used.
-fn cleanup_effects_clear(app: &tauri::AppHandle, workspace: &str) -> Result<(), String> {
+// Read the canonical PromptOutbox and manual draft owner before cleanup
+// or Helium local binding. No effect is settled or authorized here.
+pub(crate) fn cleanup_effects_clear(app: &tauri::AppHandle, workspace: &str) -> Result<(), String> {
     // A staged manual handoff can outlive an outbox row. Do not drop it on
     // rollover. The try_lock fails closed instead of deadlocking against
     // another review holding the draft mutex before the bookmark mutex.

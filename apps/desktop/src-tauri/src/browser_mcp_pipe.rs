@@ -217,23 +217,29 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                             let host = app.state::<crate::helium_native_message::HeliumLink>();
                             let selected = value["workspaceId"].as_str();
                             let result = if let Some(workspace) = selected {
-                                // Reuse the existing authenticated workspace lease.
-                                // Attachment is local metadata, not goal admission.
-                                match leases.authorize(workspace, client.unwrap(), false) {
+                                // Use the existing lease table at preflight and
+                                // again in the authenticated selection handler.
+                                let caller = client.unwrap();
+                                match leases.authorize(workspace, caller, false) {
                                     Ok(()) => {
-                                        let attached = host.ensure_workspace(&app, workspace).await;
-                                        attached.and_then(|status| {
-                                            leases.require_owned(workspace, client.unwrap())?;
-                                            Ok(status)
+                                        let owner = leases.clone();
+                                        let key = workspace.to_owned();
+                                        let binding = host.ensure_workspace(&app, workspace,
+                                            move || owner.require_owned(&key, caller)).await;
+                                        binding.and_then(|revision| {
+                                            leases.require_owned(workspace, caller)?;
+                                            Ok(("BOUND_METADATA_ONLY", Some(revision)))
                                         })
                                     }
                                     Err(error) => Err(error),
                                 }
-                            } else { host.ensure(&app) };
+                            } else { host.ensure(&app).map(|status| (status, None)) };
                             let mut response = match result {
-                                Ok(status) => json!({"source":"NATIVE_HOST","status":status,
+                                Ok((status, revision)) => json!({"source":"NATIVE_HOST","status":status,
+                                    "localBindingRevision":revision,
                                     "workspaceBindingAvailable":false,"automationEnabled":false}),
                                 Err(reason) => json!({"source":"NATIVE_HOST","status":"BLOCKED","reason":reason,
+                                    "localBindingRevision":null,
                                     "workspaceBindingAvailable":false,"automationEnabled":false}),
                             };
                             if let Some(workspace) = selected {
