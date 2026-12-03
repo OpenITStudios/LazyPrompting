@@ -17,8 +17,7 @@
   let scheduled=null,lastScan=0;
   let timerBox=null,timerText=null,timerIcon=null,timerTick=null,startedAt=null,elapsed=null,timerState="idle";
   let latest=null,count=null;
-  let visualDirty=false;
-  let dirty=C.ALL,usage=null,notice=null,responseError=false,canRetry=false;
+  let dirty=C.ALL,usage=null,pageStatus={};
   let cachedHref=null,cachedChat=null,meterPending=false;
   function chatId(){if(cachedHref!==location.href){cachedHref=location.href;cachedChat=C.safeChatId(cachedHref);}return cachedChat;}
   function el(tag,className,text){
@@ -104,7 +103,7 @@
     const control=L.retryControl(document,latest);
     const key=currentRetryKey();
     if(!control||lastRetryKey===key)return;
-    lastRetryKey=key;canRetry=false;retryButton.disabled=true;
+    lastRetryKey=key;retryButton.disabled=true;
     control.click();
     schedule();
   }
@@ -211,17 +210,19 @@
     if(chats.textContent!==countValue.label)chats.textContent=countValue.label;
     if(chats.title!==countValue.title)chats.title=countValue.title;
     document.documentElement.classList.toggle("lp-companion-has-meter",tokens!==null);
-    }else if(document.hidden)visualDirty=true;
+    }
     if(flags&(C.STATUS|C.STRUCTURE)){
-      notice=L.observe(document);responseError=responseErrorPresent(notice);
+      const notice=L.observe(document);
+      const responseError=responseErrorPresent(notice);
       const generating=L.isGenerating(document);
       observeTimer(generating,responseError);
       if(!responseError)lastRetryKey=null;
-      canRetry=responseError&&!generating&&Boolean(L.retryControl(document,latest,generating))&&lastRetryKey!==currentRetryKey();
+      pageStatus={notice:notice?.status??null,responseError,
+        retryAvailable:responseError&&!generating&&Boolean(L.retryControl(document,latest,generating))};
     }
     const chosen=P.resolve({
-      meterLimit:usage?.limit===true,responseError,notice:notice?.status??null,
-      retryAvailable:canRetry,tokens,
+      ...pageStatus,meterLimit:usage?.limit===true,tokens,
+      retryAvailable:pageStatus.retryAvailable===true&&lastRetryKey!==currentRetryKey(),
       newChatUnavailable:newChatErrorFor===current
     });
     // Stable, bounded UI-only enum for the owned WebView2 readback.
@@ -257,7 +258,6 @@
     bar.classList.toggle("lp-dark",dark);
     if(!wasConnected)flags|=C.ALL;
     }
-    if(document.hidden&&(flags&C.UI))visualDirty=true;
     refreshStatus(flags);
     if(flags&(C.STATUS|C.STRUCTURE|C.UI))paintTimer();
   }
@@ -266,7 +266,7 @@
     meterPending=current!==null||meterPending;
     H.reset(document);resetTimer();
     current=chat;latest=null;count=null;lastRetryKey=null;newChatErrorFor=null;
-    usage=null;notice=null;responseError=false;canRetry=false;visualDirty=false;
+    usage=null;pageStatus={};
     document.documentElement?.classList.remove("lp-companion-has-meter");
     if(bar){bar.dataset.statusKind="none";bar.remove();}
     return true;
@@ -276,10 +276,10 @@
     const list=C.turns(document,Infinity);latest=list.at(-1)??null;count=chatCount(list);
     H.apply(document,{all:list});
   }
-  function schedule(structure=false,flags=C.STATUS){
-    if(reconcileChat(chatId())){structure=true;flags=C.ALL;}
+  function schedule(flags=C.STATUS){
+    if(reconcileChat(chatId()))flags=C.ALL;
     dirty|=flags;
-    if(structure){
+    if(flags&C.STRUCTURE){
       syncHistory();
       dirty|=C.STRUCTURE|C.STATUS;
     }
@@ -289,24 +289,24 @@
   const observer=new MutationObserver(records=>{
     const chat=chatId();
     if(!chat&&!current)return;
-    if(chat!==current){schedule(true,C.ALL);return;}
+    if(chat!==current){schedule(C.ALL);return;}
     H.releaseDetached();
     let change=C.mutationKind(records);
     if(change&C.METER_CHANGE)meterPending=false;
     if(latest&&!latest.isConnected){latest=null;count=null;change|=C.STRUCTURE|C.STATUS;}
     if(bar&&!bar.isConnected){cancelTimerTick();change|=C.UI;}
-    if(change)schedule(Boolean(change&C.STRUCTURE),change);
+    if(change)schedule(change);
   });
   observer.observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeOldValue:true,attributeFilter:["title","data-testid","data-turn","role","data-sonner-toast","aria-label","disabled","data-theme"]});
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden)cancelTimerTick();
-    else {const flags=C.STATUS|(visualDirty?C.UI|C.METER_CHANGE:0);visualDirty=false;schedule(false,flags);}
+    else schedule(C.STATUS|C.UI);
   });
-  globalThis.addEventListener("popstate",()=>schedule(true,C.ALL));
-  globalThis.addEventListener("hashchange",()=>schedule(true,C.ALL));
+  globalThis.addEventListener("popstate",()=>schedule(C.ALL));
+  globalThis.addEventListener("hashchange",()=>schedule(C.ALL));
   // No toolbar construction or layout read is required for the early pass.
   reconcileChat(chatId());syncHistory();
-  function startToolbar(){build();schedule(false,C.ALL);}
+  function startToolbar(){build();schedule(C.ALL&~C.STRUCTURE);}
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",startToolbar,{once:true});
   else startToolbar();
 })();

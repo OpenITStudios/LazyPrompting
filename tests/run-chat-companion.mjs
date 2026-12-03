@@ -48,7 +48,11 @@ assert.equal(picked({responseError:true,retryAvailable:false}).retry,false);
 assert.equal(picked({notice:"USAGE_CAP_POSSIBLE",tokens:4_500_000}).id,"possible-usage");
 assert.equal(picked({notice:"CHAT_LENGTH_POSSIBLE"}).id,"possible-chat");
 assert.equal(picked({newChatUnavailable:true}).id,"newchat-error");
-assert.equal(picked({responseError:true,retryAvailable:true,notice:"USAGE_CAP_POSSIBLE"}).id,"error");
+for(const notice of ["USAGE_CAP_POSSIBLE","CHAT_LENGTH_POSSIBLE"]){
+ const result=picked({responseError:true,retryAvailable:true,notice});
+ assert.equal(result.id,"error");
+ assert.equal(result.retry,false,"Limit notices must suppress Retry even when an error wins display priority");
+}
 assert.equal(P.resolve({}).id,"none");
 assert.equal(P.resolve({...statusInput,responseError:true}).id,"error");
 assert.equal(P.resolve(statusInput).id,"none");
@@ -183,7 +187,7 @@ assert.ok(!toolbar.includes("scrollTo("));
 assert.ok(!toolbar.includes("scrollTop="));
 assert.ok(history.includes("const KEEP=6"));
 assert.equal(manifest.content_scripts[0].run_at,"document_start");
-assert.ok(toolbar.includes("if(flags&C.METER_CHANGE)usage=U.observe(document)"));
+assert.ok(toolbar.includes("if((flags&C.METER_CHANGE)&&!meterPending)usage=U.observe(document)"));
 assert.ok(toolbar.includes("if(flags&(C.STATUS|C.STRUCTURE))"));
 assert.ok(toolbar.includes("cachedHref!==location.href"));
 assert.ok(history.includes("function releaseDetached()"));
@@ -282,6 +286,11 @@ assert.equal(LN.retryControl(uniqueRetry,uniqueRetry,false),regenerate);
 assert.ok(!toolbar.includes("structureDirty"));
 assert.ok(!toolbar.includes("historyChat"));
 assert.ok(toolbar.includes("function reconcileChat(chat)"));
+assert.ok(toolbar.includes("function schedule(flags=C.STATUS)"));
+assert.ok(toolbar.includes("if(flags&C.STRUCTURE)"));
+assert.ok(!toolbar.includes("visualDirty"));
+assert.ok(toolbar.includes("else schedule(C.STATUS|C.UI)"));
+assert.ok(toolbar.includes("lastRetryKey!==currentRetryKey()"));
 assert.ok(history.includes("const NATIVE=Boolean("));
 
 assert.equal(LN.retryControl(uniqueRetry,{querySelectorAll:()=>[]}),null);

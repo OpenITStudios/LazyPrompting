@@ -19,7 +19,7 @@
     if(responseError===true||notice==="RESPONSE_ERROR_POSSIBLE")
       return status("error","Error","error",
         "ChatGPT response error. Retry uses the original Regenerate control.",
-        retryAvailable===true);
+        retryAvailable===true&&notice!=="USAGE_CAP_POSSIBLE"&&notice!=="CHAT_LENGTH_POSSIBLE");
     if(notice==="USAGE_CAP_POSSIBLE")
       return status("possible-usage","Possible limit","advisory",
         "Unverified usage-limit notice. Check the ChatGPT page.");

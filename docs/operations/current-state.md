@@ -6,6 +6,10 @@
 
 **Serah terima 21 November 2026, 18.28 WIB.** Pengguna menghentikan pengerjaan untuk melanjutkan perbaikan di luar Codex. Pada tangkapan layar terakhir Browser 01 sudah membuka percakapan, tetapi Companion tetap tidak terlihat. Penerimaan UI gagal dan satu putaran prompting melalui Codex belum terbukti. Lihat [audit, kronologi, bukti dan cara membawa transkrip](history/2026-11-21-serah-terima-windows.md). Status ini mengoreksi kesan siap pakai dari laporan build sebelumnya.
 
+## Active Helium extension source (3 December 2026)
+
+The single canonical Companion package is now the active extension target. The existing desktop workflow below is historical runtime evidence, not proof for this source. Companion uses one flag-based scheduler and one cached page-status snapshot; visibility refresh uses cached metrics and Retry is suppressed during possible limits. Preserve the six-turn history, manual New Chat, response timer, advisory status, shared legacy asset interface and privacy boundaries. See the [Companion README](../../apps/desktop/browser-extension/chatgpt-composer/README.md) and [approved minimal AutoPrompt contract](../architecture/automatic-chat-handoff.md). The external Usage Meter remains transitional. Native Messaging is not yet connected; AutoPrompt, live UI, performance and local tests are NOT_EXECUTED. No release or package build.
+
 ## Open issues for the Codex workflow
 
 [Bukti Windows dan feedback perbaikan](../validation/windows-evidence-2026-11-21/README.md) memuat hasil teknis yang dapat dibagikan serta urutan pemeriksaan pada aplikasi terpasang.
