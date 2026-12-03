@@ -1,6 +1,5 @@
 import {getCapability,searchCapabilities,listCapabilities} from "./capability-registry.mjs";
 import {evaluateContinuation} from "../supervisor/decision-engine.mjs";
-import {RemoteBrowser} from "../browser/remote-browser.mjs";
 import {validateInput} from "./input-validation.mjs";
 import {codeModeCatalog,executeCodeMode} from "./code-mode-runtime.mjs";
 
@@ -35,7 +34,7 @@ export function projectCheckpointSummary(recovery){
    nextPromptAllowed:false};
 }
 export class CapabilityRouter {
- constructor({checkpointStore=null,browserOrigins=[],fixtureBridge=null,goalReview=null}={}){
+ constructor({checkpointStore=null,fixtureBridge=null,goalReview=null}={}){
   this.store=checkpointStore;
   // Fixture provider is supplied only by a trusted test host, never by env flags.
   this.fixtureBridge=fixtureBridge;
@@ -43,10 +42,9 @@ export class CapabilityRouter {
   this.goalReview=goalReview;
   this.closePromise=null;
   this.closed=false;
-  this.browser=browserOrigins.length?new RemoteBrowser({allowedOrigins:browserOrigins}):null;
-  this.enabled=new Set(["gateway","supervisor","codemode",...(checkpointStore?["checkpoint"]:[]),...(this.browser?["browser"]:[]),...(fixtureBridge?["fixture"]:[]),...(typeof goalReview?.inspect==="function"?["goalreview"]:[])]);
+  this.enabled=new Set(["gateway","supervisor","codemode",...(checkpointStore?["checkpoint"]:[]),...(fixtureBridge?["fixture"]:[]),...(typeof goalReview?.inspect==="function"?["goalreview"]:[])]);
  }
- status(){return ok({gateway:"READY",mode:"READ_ONLY",capabilityCount:listCapabilities().filter(c=>this.enabled.has(c.backend)).length,backends:{supervisor:"READY",checkpoint:this.store?"CONFIGURED":"UNAVAILABLE",browser:this.browser?"CONFIGURED_NOT_STARTED":"DISABLED",fixture:this.enabled.has("fixture")?"TEST_HOST_ONLY":"DISABLED",goalReview:this.enabled.has("goalreview")?"HOST_INJECTED_READ_ONLY":"DISABLED",agent:"NOT_CONNECTED"},dispatch:this.enabled.has("fixture")?"FIXTURE_ONLY":"DISABLED",codeMode:"CONFINED_READ_ONLY"});}
+ status(){return ok({gateway:"READY",mode:"READ_ONLY",capabilityCount:listCapabilities().filter(c=>this.enabled.has(c.backend)).length,backends:{supervisor:"READY",checkpoint:this.store?"CONFIGURED":"UNAVAILABLE",browser:"DISABLED",fixture:this.enabled.has("fixture")?"TEST_HOST_ONLY":"DISABLED",goalReview:this.enabled.has("goalreview")?"HOST_INJECTED_READ_ONLY":"DISABLED",agent:"NOT_CONNECTED"},dispatch:this.enabled.has("fixture")?"FIXTURE_ONLY":"DISABLED",codeMode:"CONFINED_READ_ONLY"});}
  search(query,limit=4){return ok({results:searchCapabilities(query,{limit,enabled:this.enabled})});}
  describe(name){
   const c=getCapability(name);
@@ -112,15 +110,6 @@ export class CapabilityRouter {
     case "supervisor.status":return this.status();
     case "supervisor.evaluate":return ok(evaluateContinuation(args.input));
     case "checkpoint.read":return ok(await this.store.recovery());
-    case "browser.open":{
-      if(typeof args.url!=="string")return fail("INVALID_ARGUMENTS");
-      // Validate before launching a browser or creating any network-capable process.
-      await this.browser.validate(args.url);
-      if(!this.browser.page)await this.browser.start();
-      return ok(await this.browser.navigate(args.url));
-    }
-    case "browser.snapshot":return ok(await this.browser.snapshot());
-    case "browser.close":await this.browser.close();return ok({closed:true});
     default:return fail("UNREGISTERED_CAPABILITY");
    }
   }catch(e){return fail(String(e?.message??"EXECUTION_FAILED").slice(0,160));}
@@ -129,7 +118,7 @@ export class CapabilityRouter {
   if(this.closePromise)return this.closePromise;
   this.closed=true;
   this.closePromise=(async()=>{
-   try{await this.browser?.close()}finally{this.fixtureBridge?.close?.()}
+   this.fixtureBridge?.close?.()
   })();
   return this.closePromise;
  }

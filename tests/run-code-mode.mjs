@@ -55,13 +55,7 @@ assert.deepEqual(discovery.structuredContent.value.names,["supervisor.evaluate",
 assert.equal(discovery.structuredContent.value.readiness,"AVAILABLE");
 assert.equal(discovery.structuredContent.value.effect,"PURE");
 assert.equal(discovery.structuredContent.toolCalls,2);
-const disabled=await run([
- "const b=await tools.capabilities.describe({name:'browser.open'});",
- "return {ready:b.readiness,effect:b.effect};"
-].join("\n"));
-assert.equal(disabled.status,"OK",JSON.stringify(disabled));
-assert.equal(disabled.structuredContent.value.ready,"DISABLED");
-assert.equal(disabled.structuredContent.value.effect,"EXTERNAL_READ");
+assert.equal(gateway.describe("browser.open").code,"UNKNOWN_CAPABILITY");
 
 const selected=await run([
  "const response=await tools.supervisor.status();",
@@ -214,12 +208,10 @@ for (const invalid of [
  assert.equal((await gateway.executeNativeCode(locationCode,null,invalid)).code,
   "CODE_MODE_WORKSPACE_BINDING_INVALID");
 }
-// Even a configured browser backend never unlocks page reads through code.
-const originBrowser=new CapabilityRouter({browserOrigins:["https://example.org"]});
-const readBlocked=await originBrowser.executeNativeCode(
+// Retired browser operations remain unavailable through Code Mode.
+const readBlocked=await gateway.executeNativeCode(
  "return await tools.browser.snapshot();",null,nativeBrowser);
 assert.equal(readBlocked.code,"CODE_MODE_CAPABILITY_DENIED");
-await originBrowser.close();
 
 // Native V1 report derives only from the already sanitized, leased status.
 const reportCode="const r=await tools.goal.report(); return {taskCount:r.taskCount,qa:r.qa,recorded:r.tasks[0].recordedCheck,next:r.nextPromptAllowed};";
@@ -1018,14 +1010,10 @@ assert.equal(capped.code,"CODE_MODE_CALL_LIMIT");
 assert.equal((await run("return tools.supervisor.status;")).status,"ERROR");
 assert.equal((await gateway.invoke("code_mode.execute",{code:""})).code,"INVALID_ARGUMENTS");
 assert.equal((await gateway.invoke("code_mode.execute",{code:"return 1",extra:true})).code,"INVALID_ARGUMENTS");
-// A configured browser backend must still be inaccessible from generated code.
-const browserEnabled = new CapabilityRouter({browserOrigins:["https://example.com"]});
-assert.equal(browserEnabled.describe("browser.open").structuredContent.readiness,"AVAILABLE");
-const deniedBrowser=await browserEnabled.invoke("code_mode.execute",{
+const deniedBrowser=await gateway.invoke("code_mode.execute",{
  code:"return await tools.browser.open({url:'https://example.com'});"
 });
 assert.equal(deniedBrowser.code,"CODE_MODE_CAPABILITY_DENIED");
-await browserEnabled.close();
 // Retired Lightpanda capabilities must remain outside confined Code Mode.
 assert.equal((await run(
  "return await tools.lightpanda.snapshot({workspaceId:'workspace-01',view:'index'});"

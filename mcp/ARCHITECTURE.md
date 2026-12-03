@@ -45,8 +45,8 @@ source-only until its OAuth and native authorization owners are proven.
 | Surface | Entrypoint / owner | Intended caller | Scope |
 | --- | --- | --- | --- |
 | Installed desktop MCP | `apps/desktop/src-tauri/src/mcp_stdio_host.rs` + `mcp_capabilities.rs` (`lazyprompting-desktop.exe mcp`) | Any conforming stdio MCP client on the installed Windows host (Codex, Claude, OpenCode, Cursor, VS Code, …) | `workspace_browser.*`, Codex v1 `goal_run.*`, source-only `agent_run.*` via the local native host |
-| Packaged internal gateway | `src/gateway/mcp-gateway.mjs`, `src/gateway/capability-router.mjs`, `src/gateway/capability-registry.mjs` | Desktop-owned gateway child / controlled internal client | Supervisor, checkpoint, optional standalone browser capabilities |
-| Legacy Node MCP | `src/mcp/server.mjs` | Opt-in compatibility or isolated test only | Old standalone supervisor/browser tool names; **not** the desktop public endpoint |
+| Packaged internal gateway | `src/gateway/mcp-gateway.mjs`, `src/gateway/capability-router.mjs`, `src/gateway/capability-registry.mjs` | Desktop-owned gateway child / controlled internal client | Supervisor, checkpoint and confined Code Mode |
+| Legacy Node MCP | `src/mcp/server.mjs` | Opt-in compatibility or isolated test only | Old standalone supervisor tool names; **not** the desktop public endpoint |
 | ChatGPT arithmetic probe | `src/mcp/chatgpt-probe.mjs`, `src/mcp/chatgpt-probe-widget.mjs` | Explicitly configured test plugin / isolated probe | Disposable synthetic math; not a production task transport |
 
 **Source-only planned adapter (not a fifth live surface):** `src/mcp/chat-goal/` now defines strict, four-operation ChatGPT in-thread plugin contracts, a host-injected authentication/native delegate, and widget send-request handling. It registers no actual endpoint; `ChatGPT probe` stays disposable and separate. The new module owns **no** scheduler, durable file, conversation identity or authority; host grant/STOP/PromptOutbox owners remain native. Never infer chat completion from an accepted `ui/message` request or a model-supplied `DONE_PROPOSED` report. OAuth resource-server integration and native dispatch remain unbound and blocked for live work. See [MCP entrypoints](README.md#goal-bound-chatgpt-plugin-bridge--source-only-19-november-2026).
@@ -271,7 +271,7 @@ see [current-state history](../docs/operations/current-state.md).
 Both the installed Rust facade and the internal Node gateway expose the four **names** `status`, `search_capabilities`, `describe_capability`, `invoke_capability`. Their capability catalogs and trust channels **differ**; sharing these names does not make the endpoints interchangeable.
 
 - Rust desktop capabilities: `workspace_browser.open`, `navigate`, `location`, `back`, `forward`, `reload`, `release`; **read-only `workspace_chat.prepare_handoff`** (native-leased, manual draft only) and **read-only `workspace_chat.rollover_status`** (operator-reported native bookmark state, no transcript or grant); Codex v1 `goal_run.start/status/report/control/turn_receipt`; source-only v2 `agent_run.prepare/status/review_execution/stop` with no worker dispatch.
-- Node gateway capabilities: `supervisor.*`, `checkpoint.read`, allowlisted standalone `browser.*`. Registry and routing are owned by `src/gateway/`.
+- Node gateway capabilities: `supervisor.*`, `checkpoint.read` and confined Code Mode; standalone browser launch capabilities are retired. Registry and routing are owned by `src/gateway/`.
 - Legacy `supervisor_status`, `supervisor_evaluate`, `checkpoint_read`, and `browser_*` are compatibility-only. Never publish these alongside the canonical four-tool production facade.
 - ChatGPT probe tools are synthetic and opt-in, with separate setup, transport, ephemeral state and consent. Never infer that ChatGPT Web automation or conversation scraping is permitted.
 

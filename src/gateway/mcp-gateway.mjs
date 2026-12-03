@@ -27,8 +27,7 @@ const error=(id,code,message)=>output({jsonrpc:"2.0",id,error:{code,message}});
 const toolResult=toMcpResult;
 const native=process.env.LAZY_NATIVE_BOOTSTRAP==="1"?await connectNativeHost(process.stdin):null;
 const router=new CapabilityRouter({
- checkpointStore:process.env.LAZY_CHECKPOINT_FILE?new CheckpointStore(process.env.LAZY_CHECKPOINT_FILE):null,
- browserOrigins:(process.env.LAZY_BROWSER_ORIGINS??"").split(",").map(x=>x.trim()).filter(Boolean)
+ checkpointStore:process.env.LAZY_CHECKPOINT_FILE?new CheckpointStore(process.env.LAZY_CHECKPOINT_FILE):null
 });
 const lines=createInterface({input:process.stdin,crlfDelay:Infinity});
 let codex, codexConfig;

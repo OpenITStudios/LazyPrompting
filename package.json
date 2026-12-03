@@ -20,7 +20,6 @@
     "test:checkpoint": "node tests/run-checkpoint-cases.mjs",
     "test:store": "node tests/run-checkpoint-store.mjs",
     "test:mcp": "node tests/run-mcp-smoke.mjs",
-    "test:browser-contract": "node tests/run-browser-contract.mjs",
     "test:desktop-browser-state": "node --test tests/run-desktop-browser-history.mjs tests/run-desktop-browser-load-state.mjs",
     "start:mcp:legacy": "node src/mcp/server.mjs",
     "test:gateway": "node tests/run-gateway-contract.mjs",
@@ -134,9 +133,6 @@
     "test:chat-goal-host-intent": "node --test tests/chat-goal-host-intent.test.mjs",
     "test:chat-goal-oauth": "node --test tests/chat-goal-oauth.test.mjs",
     "test:chat-plugin-native-preflight-source": "node tests/run-chat-plugin-native-preflight-source.mjs"
-  },
-  "optionalDependencies": {
-    "playwright": "^1.56.0"
   },
   "dependencies": {
     "@modelcontextprotocol/ext-apps": "2.0.4",

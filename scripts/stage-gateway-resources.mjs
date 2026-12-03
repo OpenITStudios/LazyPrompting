@@ -43,9 +43,6 @@ async function collect(file){
  const resourcePath=rel.split(sep).join("/");
  for(const spec of imports){
    if(spec.startsWith("node:"))continue;
-   // Standalone gateway users can opt into Playwright. The native launch
-   // environment disables that backend and packages the MCP path.
-   if(spec==="playwright"&&resourcePath==="src/browser/remote-browser.mjs")continue;
    // The only packaged bare import is the pinned MIT Acorn syntax parser.
    if(spec==="acorn"&&resourcePath==="src/gateway/code-mode-runtime.mjs"){
      if(!visited.has("package:acorn")){
