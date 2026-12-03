@@ -355,7 +355,6 @@ impl GatewaySession {
 
     // Private authenticated v2 transport. No model, renderer or public MCP
     // call can pass a callback token or ask for arbitrary native operations.
-    // The same gateway operation mutex also serializes Lightpanda callbacks.
     #[cfg(windows)]
     pub(crate) fn request_agent(
         &self,
@@ -458,82 +457,6 @@ impl GatewaySession {
             }
         };
         take_object_result(reply, "AGENT_RESULT_UNAVAILABLE")
-    }
-
-    #[cfg(windows)]
-    pub(crate) fn invoke_lightpanda(
-        &self,
-        backend: &mut super::lightpanda_private::PrivateLightpanda,
-        capability: &str,
-        workspace: &str,
-        url: Option<&str>,
-        approved: bool,
-    ) -> Result<Value, &'static str> {
-        let _guard = self
-            .operation
-            .lock()
-            .map_err(|_| "MCP_SESSION_LOCK_POISONED")?;
-        if self.child.pid()?.is_none() {
-            return Err("GATEWAY_NOT_RUNNING");
-        }
-        let result = {
-            let mut pipe = self.pipe.lock().map_err(|_| "MCP_SESSION_LOCK_POISONED")?;
-            let pipe = pipe.as_mut().ok_or("IPC_AUTHENTICATION_REQUIRED")?;
-            let grant = pipe
-                .issue_grant(capability, workspace, url, approved, true)
-                .ok_or("NATIVE_ADMISSION_DENIED")?;
-            let mut arguments = json!({"workspaceId":workspace});
-            if let Some(url) = url {
-                arguments["url"] = json!(url);
-            }
-            // Private indexed-read grant is distinct from metadata; the
-            // four public MCP tools and registered snapshot capability
-            // name are unchanged. No model can mint this native grant.
-            let public_capability = if capability == "lightpanda.snapshot.index" {
-                arguments["view"] = json!("index");
-                "lightpanda.snapshot"
-            } else {
-                capability
-            };
-            self.request_inner(
-                "tools/call",
-                json!({
-                    "name":"invoke_capability",
-                    "arguments":{"name":public_capability,"arguments":arguments},
-                    "_meta":{"lazyprompting/grant":grant}
-                }),
-                Duration::from_secs(15),
-                |deadline| {
-                    tauri::async_runtime::block_on(pipe.authorize_next(&grant, deadline, || {
-                        backend.invoke(capability, workspace, url)
-                    }))
-                },
-            )
-        };
-        if result.is_err() {
-            let _ = self.stop_inner();
-        }
-        result
-    }
-
-    // Private native-owned PromptOutbox producer. This cannot be called
-    // through the four public MCP tools or by Code Mode.
-    #[cfg(windows)]
-    pub(crate) fn preview_action_outbox(
-        &self,
-        data_dir: &Path,
-        action: &str,
-        payload: Value,
-    ) -> Result<Value, String> {
-        if !data_dir.is_absolute() || !matches!(action, "reserve" | "seal" | "verify" | "hold") {
-            return Err("BROWSER_ACTION_INVALID_REQUEST".into());
-        }
-        self.request_private_object(
-            "lazyprompting/browserAction",
-            json!({"action":action,"dataDir":data_dir.to_string_lossy(),"payload":payload}),
-            Duration::from_secs(10),
-            "BROWSER_ACTION_OUTBOX_RESULT_MISSING",
-        )
     }
 
     // Dormant native-private plugin intent path. An approved Rust owner must
@@ -783,35 +706,6 @@ impl GatewaySession {
         )
     }
 
-    // The OS host selects one canonical app-data file, verifies the exact
-    // sealed row and permits the *same existing native grant store* to
-    // consume one target grant before a single offline effect.
-    #[cfg(windows)]
-    pub(crate) fn run_offline_preview_target<T>(
-        &self,
-        root: &Path,
-        file: &Path,
-        action_id: &str,
-        scope: super::lightpanda_grants::PreviewTargetScope,
-        execute: impl FnOnce() -> Result<T, &'static str>,
-    ) -> Result<T, String> {
-        let _guard = self
-            .operation
-            .lock()
-            .map_err(|_| "MCP_SESSION_LOCK_POISONED")?;
-        if self.child.pid().map_err(String::from)?.is_none() {
-            return Err("GATEWAY_NOT_RUNNING".into());
-        }
-        let mut pipe = self.pipe.lock().map_err(|_| "MCP_SESSION_LOCK_POISONED")?;
-        let host = pipe.as_mut().ok_or("IPC_AUTHENTICATION_REQUIRED")?;
-        super::lightpanda_grants::verify_preview_dispatch_reservation_at(
-            root, file, &scope, action_id,
-        )
-        .map_err(String::from)?;
-        host.run_native_preview_target(scope, execute)
-            .map_err(String::from)
-    }
-
     fn request_inner(
         &self,
         method: &str,
@@ -957,7 +851,6 @@ mod tests {
         let gateway = GatewaySession::default();
         for method in [
             "lazyprompting/codex",
-            "lazyprompting/browserAction",
             "lazyprompting/operatorChatSend",
             "lazyprompting/operatorChatReview",
             "lazyprompting/operatorChatPending",
@@ -1077,84 +970,6 @@ mod tests {
                     .unwrap();
             assert_eq!(state["items"].as_array().unwrap().len(), 2);
         });
-        gateway.stop().unwrap();
-        std::fs::remove_dir_all(&dir).unwrap();
-        if let Err(error) = result {
-            std::panic::resume_unwind(error);
-        }
-    }
-
-    #[test]
-    #[ignore = "requires staged gateway, signed-in Codex and pinned Lightpanda in WSL2"]
-    fn packaged_codex_invokes_scoped_preview_tools() {
-        let executable = std::env::var("LAZY_CODEX_TEST_EXE").unwrap();
-        let binary = std::env::var("LAZY_LIGHTPANDA_TEST_BINARY").unwrap();
-        let mut nonce = [0; 16];
-        getrandom::getrandom(&mut nonce).unwrap();
-        let dir = std::env::temp_dir().join(format!(
-            "lazyprompting-codex-tools-{}",
-            crate::native_ipc_pipe::hex(&nonce)
-        ));
-        std::fs::create_dir(&dir).unwrap();
-        let root = std::env::var_os("LAZY_GATEWAY_TEST_ROOT")
-            .map(std::path::PathBuf::from)
-            .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/gateway"));
-        let gateway = GatewaySession::default();
-        let preview = crate::lightpanda_controls::PreviewControls::default();
-        let result = std::panic::catch_unwind(|| {
-            let mut params = json!({
-                "action":"dispatch","workspaceId":"workspace-02",
-                "dataDir":dir.join("state"),"executable":executable,"cwd":dir,
-                "prompt":"Call lazyprompting_open_preview, then lazyprompting_read_preview, then lazyprompting_close_preview. Wait for each tool result before the next. Reply with just the exact preview title returned by the read tool."
-            });
-            gateway.probe_packaged(&root).unwrap();
-            assert_eq!(
-                gateway.request_codex(params.clone()).unwrap()["status"],
-                "SENT"
-            );
-            params["action"] = json!("observe");
-            let deadline = Instant::now() + Duration::from_secs(75);
-            let mut actions = Vec::new();
-            loop {
-                let result = gateway.request_codex(params.clone()).unwrap();
-                match result["status"].as_str() {
-                    Some("TOOL_REQUEST") => {
-                        actions.push(result["action"].as_str().unwrap().to_owned());
-                        let mut foreign = params.clone();
-                        foreign["action"] = json!("claimTool");
-                        foreign["workspaceId"] = json!("workspace-01");
-                        foreign["toolToken"] = result["token"].clone();
-                        foreign["approved"] = json!(true);
-                        assert_eq!(gateway.request_codex(foreign).unwrap()["status"], "BLOCKED");
-                        let reply = crate::codex_controls::service_preview_tool(
-                            &gateway,
-                            &preview,
-                            params.clone(),
-                            result,
-                            Some(&binary),
-                            |message| {
-                                assert!(message.contains("workspace-02"));
-                                Ok(true)
-                            },
-                        )
-                        .unwrap();
-                        assert_eq!(reply["status"], "WAITING");
-                    }
-                    Some("OBSERVED") => {
-                        assert_eq!(
-                            result["responseText"].as_str().unwrap().trim(),
-                            "Browser 01 · Local WebView Proof"
-                        );
-                        break;
-                    }
-                    Some("WAITING") => std::thread::sleep(Duration::from_millis(250)),
-                    _ => panic!("Unexpected Codex state: {result}"),
-                }
-                assert!(Instant::now() < deadline, "Codex preview turn timed out");
-            }
-            assert_eq!(actions, ["open", "snapshot", "close"]);
-        });
-        preview.stop();
         gateway.stop().unwrap();
         std::fs::remove_dir_all(&dir).unwrap();
         if let Err(error) = result {

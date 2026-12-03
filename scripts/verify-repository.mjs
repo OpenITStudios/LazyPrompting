@@ -129,8 +129,7 @@ check(gatewaySession.includes('require_callback_budget(deadline)?;') &&
   'Native stdio write timeout and tracked deadline are not connected');
 check(nativeIpcPipe.includes('fn callback_budget(') &&
   /pipe\.serve_code_effect_callbacks\(\s*&token,\s*deadline,/.test(gatewaySession) &&
-  /pipe\.authorize_next\(\s*&grant,\s*deadline,/.test(gatewaySession) &&
-  /callback_budget\(\s*request_deadline,\s*DEADLINE,\s*"IPC_ADMISSION_TIMEOUT"\s*,?\s*\)/.test(nativeIpcPipe),
+  /callback_budget\(\s*request_deadline,\s*Duration::from_secs\(4\),\s*"CODE_EFFECT_CALLBACK_TIMEOUT"\s*,?\s*\)/.test(nativeIpcPipe),
   'Private native callback budget is not bound to the parent request');
 check(durableOutbox.includes('readBoundedOutbox(this.path)') &&
   durableOutbox.includes('Buffer.byteLength(encoded,"utf8")>MAX_OUTBOX_BYTES'),

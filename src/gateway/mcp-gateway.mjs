@@ -4,7 +4,7 @@ import {CheckpointStore} from "../supervisor/checkpoint-store.mjs";
 import {toMcpResult} from "./result-projection.mjs";
 import {validateInput} from "./input-validation.mjs";
 import {negotiateProtocol} from "./protocol-contract.mjs";
-import {connectNativeHost,invokeNativeLightpanda,readNativePreparedAgentRun,readNativeAgentSourceBinding,evaluateNativeAgentAction,finishNativeAgentCallbacks,
+import {connectNativeHost,readNativePreparedAgentRun,readNativeAgentSourceBinding,evaluateNativeAgentAction,finishNativeAgentCallbacks,
   invokeNativeCodeEffect,finishNativeCodeEffect} from "./native-ipc.mjs";
 import {normalizeNativeAgentSourceBinding} from "../agent/native-source-binding.mjs";
 import {createDesktopCodexRuntime} from "../transport/desktop-codex-runtime.mjs";
@@ -28,8 +28,7 @@ const toolResult=toMcpResult;
 const native=process.env.LAZY_NATIVE_BOOTSTRAP==="1"?await connectNativeHost(process.stdin):null;
 const router=new CapabilityRouter({
  checkpointStore:process.env.LAZY_CHECKPOINT_FILE?new CheckpointStore(process.env.LAZY_CHECKPOINT_FILE):null,
- browserOrigins:(process.env.LAZY_BROWSER_ORIGINS??"").split(",").map(x=>x.trim()).filter(Boolean),
- nativeLightpanda:native?(name,args,grantId)=>invokeNativeLightpanda(native,name,args,grantId):null
+ browserOrigins:(process.env.LAZY_BROWSER_ORIGINS??"").split(",").map(x=>x.trim()).filter(Boolean)
 });
 const lines=createInterface({input:process.stdin,crlfDelay:Infinity});
 let codex, codexConfig;
@@ -169,32 +168,6 @@ try{
     }
    }
    reply(id,result);
-   continue;
-  }
-  // Native-bootstrap-only durable browser action transition. Not a public
-  // MCP or Code Mode route. The host, not page or model input, owns dataDir.
-  if(req.method==="lazyprompting/browserAction"&&native){
-   const p=req.params;
-   if(!p||typeof p!=="object"||Array.isArray(p)||
-      Object.keys(p).sort().join(",")!=="action,dataDir,payload"||
-      !["reserve","seal","verify","hold"].includes(p.action)||
-      typeof p.dataDir!=="string"||!isAbsolute(p.dataDir)||
-      p.dataDir.length>4096||!p.payload||typeof p.payload!=="object"||
-      Array.isArray(p.payload)){
-    error(id,-32602,"INVALID_BROWSER_ACTION_REQUEST");continue;
-   }
-   try{
-    const store=new PromptOutbox(join(p.dataDir,"outbox.json"));
-    const result=p.action==="reserve"?
-      await store.reservePreviewActionIntent(p.payload):
-      p.action==="seal"?await store.sealPreviewActionDispatch(p.payload):
-      p.action==="verify"?await store.verifyPreviewActionEffect(p.payload):
-      await store.holdPreviewActionUncertain(p.payload);
-    reply(id,result);
-   }catch(e){
-    const code=String(e?.message??"");
-    error(id,-32000,/^[A-Z_]{1,80}$/.test(code)?code:"BROWSER_ACTION_OUTBOX_FAILED");
-   }
    continue;
   }
   // A private installed-native reservation; never a public MCP or
@@ -401,7 +374,7 @@ try{
    if(name==="status")result=router.status();
    else if(name==="search_capabilities")result=router.search(args.query,args.limit??4);
    else if(name==="describe_capability")result=router.describe(args.name);
-   else result=await router.invoke(args.name,args.arguments??{},req.params?._meta?.["lazyprompting/grant"]);
+   else result=await router.invoke(args.name,args.arguments??{});
   }catch(e){result={status:"ERROR",code:String(e?.message??e).slice(0,160)};}
   reply(id,toolResult(result));
  }

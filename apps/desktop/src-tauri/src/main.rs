@@ -66,13 +66,6 @@ mod goal_run_projection;
 mod goal_run_storage;
 #[cfg(windows)]
 mod goal_runs;
-mod lightpanda_admission;
-#[cfg(windows)]
-mod lightpanda_controls;
-mod lightpanda_grants;
-mod lightpanda_host;
-#[cfg(windows)]
-mod lightpanda_private;
 #[cfg(windows)]
 mod mcp_capabilities;
 #[cfg(windows)]
@@ -289,7 +282,6 @@ fn main() {
         .manage(browser_memory::BrowserMemorySampler::default());
     #[cfg(windows)]
     let builder = builder
-        .manage(lightpanda_controls::PreviewControls::default())
         .manage(codex_controls::CodexControls::default())
         .manage(agent_worker_job::NativeWorkerJobs::default())
         .manage(chat_fixture_native::FixtureChatState::default())
@@ -318,10 +310,6 @@ fn main() {
             agent_gateway_source_binding,
             #[cfg(windows)]
             goal_runs::list_goal_run_statuses,
-            #[cfg(windows)]
-            lightpanda_controls::lightpanda_preview,
-            #[cfg(windows)]
-            lightpanda_controls::lightpanda_preview_action,
             #[cfg(windows)]
             codex_controls::managed_codex,
             #[cfg(windows)]
@@ -404,18 +392,11 @@ fn main() {
             chat_plugin_preflight::chat_plugin_scope_preflight,
             #[cfg(windows)]
             chat_plugin_preflight::chat_plugin_pending_status,
-            lightpanda_host::lightpanda_host_status,
-            lightpanda_host::lightpanda_probe,
-            lightpanda_host::lightpanda_discover,
-            lightpanda_host::lightpanda_handshake,
-            lightpanda_host::lightpanda_protocol_probe
         ])
         .build(tauri::generate_context!())
         .expect("LazyPrompting desktop startup failed")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
-                #[cfg(windows)]
-                app.state::<lightpanda_controls::PreviewControls>().stop();
                 #[cfg(windows)]
                 app.state::<agent_worker_job::NativeWorkerJobs>().stop_all();
                 let _ = app.state::<gateway_session::GatewaySession>().stop();

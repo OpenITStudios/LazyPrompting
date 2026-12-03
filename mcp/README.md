@@ -5,7 +5,7 @@ The installed Windows client MCP and the packaged Node gateway are **two differe
 | Use case | Entry point | Status |
 | --- | --- | --- |
 | Local control of installed desktop from any conforming MCP client | `lazyprompting-desktop.exe mcp` (Rust) | Native, host-mediated capabilities |
-| Desktop internal supervisor / Lightpanda transport | `npm run start:mcp:gateway` / packaged `src/gateway/mcp-gateway.mjs` | Internal Node gateway; requires trusted native channel for privileged operations |
+| Desktop internal supervisor transport | `npm run start:mcp:gateway` / packaged `src/gateway/mcp-gateway.mjs` | Internal Node gateway; requires trusted native channel for privileged operations |
 | Old standalone Node surface | `npm run start:mcp:legacy` | Compatibility/debug only; not a production facade |
 | Synthetic ChatGPT transport experiment | `npm run start:mcp:probe` | Opt-in, arithmetic-only; never a production automation path |
 | ChatGPT goal-bound plugin contract (source-only) | `src/mcp/chat-goal/` | Not exposed as an HTTP endpoint; requires OAuth and authenticated native host adapter |
@@ -233,7 +233,7 @@ npm run setup:local -- --apply --client opencode
 - A configuration file that is not plain JSON is never rewritten; the script reports it and prints the snippet to paste.
 - The script refuses to register anything except the installed executable.
 
-Workspace browser tabs share the first workspace WebView2 profile but do **not** share state with Lightpanda. OpenCode Browse is a *third*, separately installed and permissioned Chrome-extension MCP, not an embedded WebView2/Lightpanda backend; do not install or pair it without the operator's explicit choice. The internal Node gateway's supervisor/preview capability names are separate from the desktop catalog.
+Legacy embedded workspace tabs share the first workspace WebView2 profile. The Lightpanda gateway and native preview path are retired; Helium is the sole target workspace browser (integration pending). OpenCode Browse is a *third*, separately installed and permissioned Chrome-extension MCP, not an embedded WebView2 backend; do not install or pair it without the operator's explicit choice. The internal Node gateway's supervisor capability names are separate from the desktop catalog.
 
 The internal goal gateway now admits at most two concurrent goals with distinct durable paths. Two read-only goals may inspect one checkout; a writer is exclusive to its repository. **Goal execution still uses Codex**, regardless of whether the controlling MCP client is OpenCode, Cursor, etc. See [multi-client implementation evidence](../docs/validation/universal-mcp-multi-agent-2026-11-12.md).
 

@@ -4,7 +4,6 @@ use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::ptr::{addr_of_mut, null_mut};
 use std::time::{Duration, Instant};
 
-use serde::Deserialize;
 use serde_json::{json, Value};
 use tokio::net::windows::named_pipe::{NamedPipeServer, ServerOptions};
 use tokio::time::timeout;
@@ -17,7 +16,6 @@ use windows_sys::Win32::Security::{
 use windows_sys::Win32::System::Pipes::GetNamedPipeClientProcessId;
 use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 
-use super::lightpanda_grants::{LightpandaGrantStore, PreviewTargetScope};
 use super::native_ipc_auth::HostChallenge;
 use super::native_ipc_frame::{read_frame_async, write_frame_async};
 
@@ -44,18 +42,6 @@ pub(crate) struct NativePipeListener {
 
 pub(crate) struct AuthenticatedPipe {
     server: NamedPipeServer,
-    grants: LightpandaGrantStore,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct AdmissionRequest {
-    #[serde(rename = "type")]
-    kind: String,
-    grant_id: String,
-    capability: String,
-    workspace_id: String,
-    url: Option<String>,
 }
 
 pub(crate) fn hex(bytes: &[u8]) -> String {
@@ -202,7 +188,6 @@ impl NativePipeListener {
         .map_err(|_| "IPC_HANDSHAKE_TIMEOUT")??;
         Ok(AuthenticatedPipe {
             server: self.server,
-            grants: LightpandaGrantStore::default(),
         })
     }
 }
@@ -225,8 +210,6 @@ impl AuthenticatedPipe {
     // During an authenticated private stdio request, allow the owned Node
     // gateway to ask bounded read-only questions of the native authority.
     // The native caller must hold the per-session gateway operation lock.
-    // This shares the same pipe as Lightpanda admission, so it must never
-    // run simultaneously with authorize_next.
     pub(crate) async fn serve_agent_callbacks(
         &mut self,
         token: &str,
@@ -367,93 +350,7 @@ impl AuthenticatedPipe {
         Err("CODE_EFFECT_CAPACITY")
     }
 
-    pub(crate) fn issue_grant(
-        &mut self,
-        capability: &str,
-        workspace: &str,
-        url: Option<&str>,
-        operator_approved: bool,
-        backend_verified: bool,
-    ) -> Option<String> {
-        self.grants.issue_secure(
-            capability,
-            workspace,
-            url,
-            DEADLINE,
-            operator_approved,
-            true,
-            backend_verified,
-        )
-    }
 
-    // Native window-owned offline action only. Reuse the SAME grant store
-    // as existing read permissions; issue and consume one exact target
-    // grant immediately before invoking a trusted Rust CDP operation.
-    // No renderer/MCP/Code Mode channel can mint this grant.
-    pub(crate) fn run_native_preview_target<T>(
-        &mut self,
-        scope: PreviewTargetScope,
-        execute: impl FnOnce() -> Result<T, &'static str>,
-    ) -> Result<T, &'static str> {
-        let grant = self
-            .grants
-            .issue_reviewed_target(scope.clone(), Duration::from_secs(8), true, true, true)
-            .ok_or("BROWSER_ACTION_GRANT_DENIED")?;
-        if !self.grants.consume_reviewed_target(&grant, &scope) {
-            return Err("BROWSER_ACTION_GRANT_CONSUMED");
-        }
-        execute()
-    }
-
-    // One frame corresponds to one host-originated MCP invocation. A malformed
-    // frame, a different grant, or a timeout retires the pending grant as well.
-    pub(crate) async fn authorize_next(
-        &mut self,
-        expected_grant: &str,
-        request_deadline: Instant,
-        execute: impl FnOnce() -> Result<Value, &'static str>,
-    ) -> Result<(), &'static str> {
-        let remaining = match callback_budget(request_deadline, DEADLINE, "IPC_ADMISSION_TIMEOUT") {
-            Ok(remaining) => remaining,
-            Err(error) => {
-                self.grants.revoke(expected_grant);
-                return Err(error);
-            }
-        };
-        let result = timeout(remaining, async {
-            let message = read_frame_async(&mut self.server).await?;
-            let request: AdmissionRequest =
-                serde_json::from_value(message).map_err(|_| "IPC_INVALID_ADMISSION_REQUEST")?;
-            let allowed = request.kind == "authorize"
-                && request.grant_id == expected_grant
-                && self.grants.consume(
-                    expected_grant,
-                    &request.capability,
-                    &request.workspace_id,
-                    request.url.as_deref(),
-                );
-            let mut reply = json!({
-                "type":"admission", "grantId":request.grant_id, "allowed":allowed
-            });
-            if allowed {
-                // Consume a grant once. If the deadline expired before the
-                // synchronous native effect starts, deny instead of replaying.
-                callback_budget(request_deadline, DEADLINE, "IPC_ADMISSION_TIMEOUT")?;
-                match execute() {
-                    Ok(result) => reply["result"] = result,
-                    Err(code) => reply["error"] = json!(code),
-                }
-            }
-            write_frame_async(&mut self.server, &reply).await?;
-            if !allowed {
-                return Err("IPC_ADMISSION_DENIED");
-            }
-            Ok(())
-        })
-        .await;
-        self.grants.revoke(expected_grant);
-        result.map_err(|_| "IPC_ADMISSION_TIMEOUT")?
-    }
 }
 
 fn child_proof(message: &Value) -> Option<[u8; 32]> {
@@ -572,54 +469,4 @@ mod tests {
         });
     }
 
-    #[test]
-    fn native_admission_consumes_scope_and_rejects_replay() {
-        tauri::async_runtime::block_on(async {
-            let mut nonce = [0; 16];
-            getrandom::getrandom(&mut nonce).unwrap();
-            let name = format!(r"\\.\pipe\lazyprompting-{}", hex(&nonce));
-            let listener = NativePipeListener::bind(&name).unwrap();
-            let mut client = ClientOptions::new().open(&name).unwrap();
-            listener.accept_pid(std::process::id()).await.unwrap();
-            let mut pipe = AuthenticatedPipe {
-                server: listener.server,
-                grants: LightpandaGrantStore::default(),
-            };
-            assert!(pipe
-                .issue_grant("lightpanda.snapshot", "workspace-01", None, true, false)
-                .is_none());
-            let grant = pipe
-                .issue_grant("lightpanda.snapshot", "workspace-01", None, true, true)
-                .unwrap();
-            let wrong_scope = pipe
-                .issue_grant("lightpanda.snapshot", "workspace-02", None, true, true)
-                .unwrap();
-            for (id, workspace, allowed) in [
-                (&grant, "workspace-01", true),
-                (&grant, "workspace-01", false),
-                (&wrong_scope, "workspace-01", false),
-                (&wrong_scope, "workspace-02", false),
-            ] {
-                write_frame_async(
-                    &mut client,
-                    &json!({
-                        "type":"authorize","grantId":id,"capability":"lightpanda.snapshot",
-                        "workspaceId":workspace,"url":null
-                    }),
-                )
-                .await
-                .unwrap();
-                let result = pipe
-                    .authorize_next(id, Instant::now() + DEADLINE, || {
-                        Ok(json!({"executed":true}))
-                    })
-                    .await;
-                assert_eq!(result.is_ok(), allowed);
-                let reply = read_frame_async(&mut client).await.unwrap();
-                assert_eq!(reply["grantId"], id.as_str());
-                assert_eq!(reply["allowed"], allowed);
-                assert_eq!(reply.get("result").is_some(), allowed);
-            }
-        });
-    }
 }

@@ -45,13 +45,13 @@ source-only until its OAuth and native authorization owners are proven.
 | Surface | Entrypoint / owner | Intended caller | Scope |
 | --- | --- | --- | --- |
 | Installed desktop MCP | `apps/desktop/src-tauri/src/mcp_stdio_host.rs` + `mcp_capabilities.rs` (`lazyprompting-desktop.exe mcp`) | Any conforming stdio MCP client on the installed Windows host (Codex, Claude, OpenCode, Cursor, VS Code, …) | `workspace_browser.*`, Codex v1 `goal_run.*`, source-only `agent_run.*` via the local native host |
-| Packaged internal gateway | `src/gateway/mcp-gateway.mjs`, `src/gateway/capability-router.mjs`, `src/gateway/capability-registry.mjs` | Desktop-owned gateway child / controlled internal client | Supervisor, checkpoint, optional browser and native-admitted Lightpanda capabilities |
+| Packaged internal gateway | `src/gateway/mcp-gateway.mjs`, `src/gateway/capability-router.mjs`, `src/gateway/capability-registry.mjs` | Desktop-owned gateway child / controlled internal client | Supervisor, checkpoint, optional standalone browser capabilities |
 | Legacy Node MCP | `src/mcp/server.mjs` | Opt-in compatibility or isolated test only | Old standalone supervisor/browser tool names; **not** the desktop public endpoint |
 | ChatGPT arithmetic probe | `src/mcp/chatgpt-probe.mjs`, `src/mcp/chatgpt-probe-widget.mjs` | Explicitly configured test plugin / isolated probe | Disposable synthetic math; not a production task transport |
 
 **Source-only planned adapter (not a fifth live surface):** `src/mcp/chat-goal/` now defines strict, four-operation ChatGPT in-thread plugin contracts, a host-injected authentication/native delegate, and widget send-request handling. It registers no actual endpoint; `ChatGPT probe` stays disposable and separate. The new module owns **no** scheduler, durable file, conversation identity or authority; host grant/STOP/PromptOutbox owners remain native. Never infer chat completion from an accepted `ui/message` request or a model-supplied `DONE_PROPOSED` report. OAuth resource-server integration and native dispatch remain unbound and blocked for live work. See [MCP entrypoints](README.md#goal-bound-chatgpt-plugin-bridge--source-only-19-november-2026).
 
-Codex preview tool calls also use `src/transport/codex-preview-tools.mjs` as a **host-scoped bridge**, not a fifth interchangeable MCP endpoint.
+The retired Codex preview dynamic tools and Lightpanda callback channel are no longer registered. The existing authenticated native callbacks for Code Mode and Agent remain.
 
 ## Code Mode ownership (source integration)
 
@@ -271,7 +271,7 @@ see [current-state history](../docs/operations/current-state.md).
 Both the installed Rust facade and the internal Node gateway expose the four **names** `status`, `search_capabilities`, `describe_capability`, `invoke_capability`. Their capability catalogs and trust channels **differ**; sharing these names does not make the endpoints interchangeable.
 
 - Rust desktop capabilities: `workspace_browser.open`, `navigate`, `location`, `back`, `forward`, `reload`, `release`; **read-only `workspace_chat.prepare_handoff`** (native-leased, manual draft only) and **read-only `workspace_chat.rollover_status`** (operator-reported native bookmark state, no transcript or grant); Codex v1 `goal_run.start/status/report/control/turn_receipt`; source-only v2 `agent_run.prepare/status/review_execution/stop` with no worker dispatch.
-- Node gateway capabilities: `supervisor.*`, `checkpoint.read`, allowlisted `browser.*`, and separately granted `lightpanda.*`. Registry and routing are owned by `src/gateway/`.
+- Node gateway capabilities: `supervisor.*`, `checkpoint.read`, allowlisted standalone `browser.*`. Registry and routing are owned by `src/gateway/`.
 - Legacy `supervisor_status`, `supervisor_evaluate`, `checkpoint_read`, and `browser_*` are compatibility-only. Never publish these alongside the canonical four-tool production facade.
 - ChatGPT probe tools are synthetic and opt-in, with separate setup, transport, ephemeral state and consent. Never infer that ChatGPT Web automation or conversation scraping is permitted.
 
@@ -305,7 +305,7 @@ The Rust gateway session uses one `RequestTracker` deadline for
 synchronous stdin writing, private callback windows and the response
 reader. A request-scoped watchdog attempts to stop the owned Node child
 when a write or callback remains blocked past that deadline. Native
-Code Mode, Agent and Lightpanda callbacks are rejected before a new
+Code Mode and Agent callbacks are rejected before a new
 effect when the remaining request budget is exhausted. This adds no
 permission, queue, retry or replacement state owner. Child termination
 does not roll back an uncertain effect, and cannot forcibly interrupt a
@@ -317,7 +317,7 @@ is still required before claiming an absolute wall-clock bound.
 1. The operator selects branch and approves mutations. No inferred cross-repository write, merge, release, CI dispatch or browser-session extraction.
 2. Native host owns consent, process identity, bounded workspaces, revocation and private browser grants. Stdio `initialize` is **not** authentication.
 3. Do not replay uncertain mutations or unacknowledged Codex turns; reconcile exact receipts first. Stop/pause and branch boundaries are authoritative.
-4. WebView2 and Lightpanda have separate process/session identities; the experimental probe is a third, unrelated transport.
+4. Legacy embedded WebView2 workspace identities are separate from the target Helium profile. The experimental probe is an unrelated transport.
 5. Static/source checks are not native or live acceptance. See [system contract](../docs/architecture/system-contract.md), [goal-run contract](../docs/architecture/goal-run-mcp.md), [security](../docs/governance/security-and-compliance.md) and [validation router](../docs/validation/README.md).
 
 ## Universal MCP clients → ordinary ChatGPT target — NOT AUTOMATED

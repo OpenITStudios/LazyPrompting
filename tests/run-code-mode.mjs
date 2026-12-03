@@ -1026,8 +1026,7 @@ const deniedBrowser=await browserEnabled.invoke("code_mode.execute",{
 });
 assert.equal(deniedBrowser.code,"CODE_MODE_CAPABILITY_DENIED");
 await browserEnabled.close();
-// The opt-in localhost indexed observation remains OUTSIDE confined Code
-// Mode's read/pure allowlist. Metadata discovery is not execution.
+// Retired Lightpanda capabilities must remain outside confined Code Mode.
 assert.equal((await run(
  "return await tools.lightpanda.snapshot({workspaceId:'workspace-01',view:'index'});"
 )).code,"CODE_MODE_CAPABILITY_DENIED");
