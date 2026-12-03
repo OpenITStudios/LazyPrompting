@@ -93,6 +93,7 @@ mod operator_confirmation;
 mod resource_budget;
 mod shared_profile_registry;
 mod webview_provider;
+mod workspace_id;
 use shared_profile_registry::{SharedProfileRegistry, ViewBinding};
 
 #[derive(Serialize)]

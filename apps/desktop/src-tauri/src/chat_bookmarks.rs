@@ -150,7 +150,7 @@ pub(crate) fn verify_plugin_chat_target(
 }
 
 fn path_at(root: &Path, id: &str) -> Result<PathBuf, String> {
-    crate::embedded_webview::label_for(id)?;
+    crate::workspace_id::validate(id)?;
     Ok(root.join(format!("{id}.json")))
 }
 
@@ -526,7 +526,7 @@ pub async fn chat_bookmark_status(
     workspace_id: String,
 ) -> Result<Value, String> {
     let root = main_only(&webview)?;
-    crate::embedded_webview::label_for(&workspace_id)?;
+    crate::workspace_id::validate(&workspace_id)?;
     let id = workspace_id.clone();
     let available = tauri::async_runtime::spawn_blocking(move || {
         let _lock = LOCK.lock().map_err(|_| "BOOKMARK_BUSY")?;
@@ -630,7 +630,7 @@ pub async fn forget_chat_bookmark(
     workspace_id: String,
 ) -> Result<Value, String> {
     let root = main_only(&webview)?;
-    crate::embedded_webview::label_for(&workspace_id)?;
+    crate::workspace_id::validate(&workspace_id)?;
     let id = workspace_id.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _lock = LOCK.lock().map_err(|_| "BOOKMARK_BUSY")?;

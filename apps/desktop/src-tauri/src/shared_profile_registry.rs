@@ -93,21 +93,7 @@ impl SharedProfileRegistry {
         Ok(())
     }
 }
-fn valid_workspace(s: &str) -> bool {
-    matches!(
-        s,
-        "workspace-01"
-            | "workspace-02"
-            | "workspace-03"
-            | "workspace-04"
-            | "workspace-05"
-            | "workspace-06"
-            | "workspace-07"
-            | "workspace-08"
-            | "workspace-09"
-            | "workspace-10"
-    )
-}
+use crate::workspace_id::is_valid as valid_workspace;
 fn valid(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 128

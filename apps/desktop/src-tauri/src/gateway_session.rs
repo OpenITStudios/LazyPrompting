@@ -612,7 +612,7 @@ impl GatewaySession {
                 && value != "0".repeat(64)
         };
         if !data_dir.is_absolute()
-            || !super::lightpanda_admission::workspace_allowed(workspace)
+            || !super::workspace_id::is_valid(workspace)
             || !sha_ok(conversation_digest)
             || !sha_ok(prompt_digest)
         {
@@ -650,7 +650,7 @@ impl GatewaySession {
                 && value != "0".repeat(64)
         };
         if !data_dir.is_absolute()
-            || !super::lightpanda_admission::workspace_allowed(workspace)
+            || !super::workspace_id::is_valid(workspace)
             || !sha_ok(conversation_digest)
             || !sha_ok(prompt_digest)
         {
@@ -676,7 +676,7 @@ impl GatewaySession {
         data_dir: &Path,
         workspace: &str,
     ) -> Result<Value, String> {
-        if !data_dir.is_absolute() || !super::lightpanda_admission::workspace_allowed(workspace) {
+        if !data_dir.is_absolute() || !super::workspace_id::is_valid(workspace) {
             return Err("OPERATOR_CHAT_PENDING_INVALID".into());
         }
         let result = self.request_private_object(
@@ -705,7 +705,7 @@ impl GatewaySession {
         &self, data_dir: &Path, workspace: &str,
     ) -> Result<Value, String> {
         if !data_dir.is_absolute() ||
-           !super::lightpanda_admission::workspace_allowed(workspace) {
+           !super::workspace_id::is_valid(workspace) {
             return Err("CLEANUP_OUTBOX_SCOPE_INVALID".into());
         }
         let result = self.request_private_object(
@@ -739,7 +739,7 @@ impl GatewaySession {
         } else {
             payload["workspaceId"].as_str()
         }.ok_or("GOAL_HOST_WORKSPACE_REQUIRED")?;
-        crate::embedded_webview::label_for(workspace)?;
+        crate::workspace_id::validate(workspace)?;
         let data_dir = app.path().app_local_data_dir()
             .map_err(|_| "GOAL_HOST_DATA_DIR_UNAVAILABLE")?;
         let value=self.request_private_object(

@@ -208,7 +208,7 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                             Err("GOAL_NATIVE_REQUEST_INVALID".into())
                         } else {
                             match args["workspaceId"].as_str() {
-                                Some(ws) if crate::embedded_webview::label_for(ws).is_ok() => {
+                                Some(ws) if crate::workspace_id::is_valid(ws) => {
                                     match leases.authorize(ws,client.unwrap(),false) {
                                         Ok(()) => crate::workspace_goal_native::request(
                                             &app,action,args
@@ -230,7 +230,7 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                             Err("CHAT_ROLLOVER_NATIVE_REQUEST_INVALID".into())
                         } else {
                             match args["workspaceId"].as_str() {
-                                Some(ws) if crate::embedded_webview::label_for(ws).is_ok() => {
+                                Some(ws) if crate::workspace_id::is_valid(ws) => {
                                     match leases.authorize(ws,client.unwrap(),false) {
                                         Ok(()) => {
                                             let owner=app.clone();
@@ -283,13 +283,13 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                     args[*key].as_str().is_some_and(|id|id.len()==69)) &&
                                 (!o.contains_key("workspaceId") ||
                                     args["workspaceId"].as_str().is_some_and(|id|
-                                        crate::embedded_webview::label_for(id).is_ok())) &&
+                                        crate::workspace_id::is_valid(id))) &&
                                 (!o.contains_key("handoffWorkspaceId") ||
                                     args["handoffWorkspaceId"].as_str().is_some_and(|id|
-                                        crate::embedded_webview::label_for(id).is_ok())) &&
+                                        crate::workspace_id::is_valid(id))) &&
                                 (!o.contains_key("goalWorkspaceId") ||
                                     (args["goalWorkspaceId"].as_str().is_some_and(|id|
-                                        crate::embedded_webview::label_for(id).is_ok()) &&
+                                        crate::workspace_id::is_valid(id)) &&
                                      ["runId","agentRunId","workspaceId"].iter()
                                         .all(|key|!o.contains_key(*key)) &&
                                      (!o.contains_key("handoffWorkspaceId") ||
@@ -622,7 +622,7 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                             value["arguments"]["workspaceId"].as_str()
                                 .ok_or("INVALID_WORKSPACE".to_owned())
                                 .and_then(|workspace| {
-                                    crate::embedded_webview::label_for(workspace)?;
+                                    crate::workspace_id::validate(workspace)?;
                                     leases.authorize(workspace, client.unwrap(), false)
                                         .map_err(|error| error.to_owned())
                                 })
@@ -649,7 +649,7 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                 .as_str()
                                 .ok_or("INVALID_WORKSPACE".to_owned())
                                 .and_then(|workspace| {
-                                    crate::embedded_webview::label_for(workspace)?;
+                                    crate::workspace_id::validate(workspace)?;
                                     // Validate all caller data before reserving
                                     // a workspace lease. Invalid requests must
                                     // have no lease side effect.
@@ -678,7 +678,7 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                         async {
                             let request=serde_json::from_value::<BrowserRequest>(value)
                                 .map_err(|_|"INVALID_BROWSER_REQUEST".to_owned())?;
-                            crate::embedded_webview::label_for(&request.workspace_id)?;
+                            crate::workspace_id::validate(&request.workspace_id)?;
                             if !matches!(request.action.as_str(),
                                 "open"|"navigate"|"location"|"back"|"forward"|"reload"|"release"|"observe")
                             {return Err("INVALID_BROWSER_ACTION".into())}

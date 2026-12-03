@@ -257,15 +257,15 @@ fn call(params: &Value) -> Result<Value, String> {
                         || (object.contains_key("workspaceId")
                             && !arguments["workspaceId"]
                                 .as_str()
-                                .is_some_and(|id| crate::embedded_webview::label_for(id).is_ok()))
+                                .is_some_and(|id| crate::workspace_id::is_valid(id)))
                         || (object.contains_key("handoffWorkspaceId")
                             && !arguments["handoffWorkspaceId"]
                                 .as_str()
-                                .is_some_and(|id| crate::embedded_webview::label_for(id).is_ok()))
+                                .is_some_and(|id| crate::workspace_id::is_valid(id)))
                         || (object.contains_key("goalWorkspaceId")
                             && (!arguments["goalWorkspaceId"]
                                 .as_str()
-                                .is_some_and(|id| crate::embedded_webview::label_for(id).is_ok())
+                                .is_some_and(|id| crate::workspace_id::is_valid(id))
                                 || ["runId","agentRunId","workspaceId"].iter()
                                    .any(|key| object.contains_key(*key))
                                 || (object.contains_key("handoffWorkspaceId")
@@ -328,7 +328,7 @@ fn call(params: &Value) -> Result<Value, String> {
                 let args = object_or_parsed(&input["arguments"])?;
                 if args.as_object().is_none_or(|obj|
                     obj.len()!=1 || obj.get("workspaceId").and_then(Value::as_str)
-                        .is_none_or(|id| crate::embedded_webview::label_for(id).is_err()))
+                        .is_none_or(|id| !crate::workspace_id::is_valid(id)))
                 { return Err("INVALID_CHAT_ROLLOVER_ARGUMENTS".into()); }
                 return crate::browser_mcp_pipe::request(json!({
                     "chatRolloverAction":"status","arguments":args

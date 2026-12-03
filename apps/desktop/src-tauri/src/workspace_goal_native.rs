@@ -69,7 +69,7 @@ fn workspace(input: &Value) -> Result<&str, String> {
     let fields = input.as_object().ok_or("GOAL_INPUT_NOT_AN_OBJECT")?;
     let id = fields.get("workspaceId").and_then(Value::as_str)
         .ok_or("GOAL_WORKSPACE_REQUIRED")?;
-    crate::embedded_webview::label_for(id)?;
+    crate::workspace_id::validate(id)?;
     Ok(id)
 }
 

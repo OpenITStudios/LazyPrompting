@@ -2,12 +2,7 @@
 // Renderer/MCP JSON must never be allowed to set trusted policy or bypass process ownership.
 const PREVIEW_PATH: &str = "/browser-preview.html";
 pub(crate) fn workspace_allowed(workspace: &str) -> bool {
-    let Some(number) = workspace.strip_prefix("workspace-") else {
-        return false;
-    };
-    number.len() == 2
-        && matches!(number.parse::<u8>(), Ok(1..=10))
-        && number.bytes().all(|b| b.is_ascii_digit())
+    crate::workspace_id::is_valid(workspace)
 }
 pub(crate) fn preview_url_allowed(url: &str) -> bool {
     let Ok(parsed) = tauri::Url::parse(url) else {

@@ -1,5 +1,7 @@
 # LazyPrompting
 
+**Active migration (3 December 2026):** Tauri/Rust + Svelte remains the application shell; official Helium is the sole target workspace browser. Embedded WebView2 workspaces and Lightpanda below describe legacy source, not the target design or a verified Helium workflow. WebView2 remains required for the Windows Tauri shell. See the [current state](docs/operations/current-state.md) for migration progress and proof limits.
+
 **Ten browser workspaces for ordinary ChatGPT chats on Windows.**
 
 > Development branch: `Local`. `main` stays stable; the historical `Harness` branch is retained. Selected Windows behavior has been exercised in earlier recorded tests, but a committed source tree is not a production release or proof of full installed ten-workspace acceptance. See [current state](docs/operations/current-state.md) and [historical evidence](docs/operations/history/2026-11-10-full-checkpoint.md).

@@ -78,21 +78,7 @@ fn valid_uuid(id: &str) -> bool {
         })
 }
 
-fn valid_workspace(id: &str) -> bool {
-    matches!(
-        id,
-        "workspace-01"
-            | "workspace-02"
-            | "workspace-03"
-            | "workspace-04"
-            | "workspace-05"
-            | "workspace-06"
-            | "workspace-07"
-            | "workspace-08"
-            | "workspace-09"
-            | "workspace-10"
-    )
-}
+use crate::workspace_id::is_valid as valid_workspace;
 
 fn bounded(value: &str, max: usize) -> bool {
     !value.trim().is_empty()

@@ -80,7 +80,7 @@ fn quoted(value: &str) -> Result<String, String> {
 pub(crate) fn prepare(input: Value) -> Result<Value, String> {
     let request: HandoffRequest =
         serde_json::from_value(input).map_err(|_| "INVALID_MANUAL_CHAT_INPUT")?;
-    crate::embedded_webview::label_for(&request.workspace_id)?;
+    crate::workspace_id::validate(&request.workspace_id)?;
     if !bounded(&request.goal, 2000)
         || !(1..=8).contains(&request.acceptance.len())
         || request.acceptance.iter().any(|item| !bounded(item, 400))
@@ -232,7 +232,7 @@ fn continued_draft(
     reply: &str,
     next: Option<&str>,
 ) -> Result<Value, String> {
-    crate::embedded_webview::label_for(workspace)?;
+    crate::workspace_id::validate(workspace)?;
     if !bounded(prior, 12_000)
         || !bounded(reply, 16_000)
         || next.is_some_and(|s| !s.trim().is_empty() && !bounded(s, 800))
@@ -307,7 +307,7 @@ impl PendingManualHandoffs {
             .as_str()
             .ok_or("INVALID_MANUAL_HANDOFF_WORKSPACE")?
             .to_owned();
-        crate::embedded_webview::label_for(&workspace)?;
+        crate::workspace_id::validate(&workspace)?;
         if receipt["status"] != "DRAFT_ONLY"
             || receipt["sent"] != false
             || receipt["nextPromptAllowed"] != false
@@ -361,7 +361,7 @@ impl PendingManualHandoffs {
         next: Option<&str>,
         review: impl FnOnce() -> Result<(), String>,
     ) -> Result<Value, String> {
-        crate::embedded_webview::label_for(workspace)?;
+        crate::workspace_id::validate(workspace)?;
         if expected.len() != 64
             || !expected
                 .bytes()
@@ -404,7 +404,7 @@ impl PendingManualHandoffs {
     // obtaining the bookmark lock; waiting here would invert lock order.
     // No draft body or fingerprint is disclosed.
     pub(crate) fn cleanup_has_pending(&self, workspace: &str) -> Result<bool, String> {
-        crate::embedded_webview::label_for(workspace)?;
+        crate::workspace_id::validate(workspace)?;
         let drafts=self.drafts.try_lock()
             .map_err(|_| "CHAT_CLEANUP_DRAFT_STATUS_BUSY".to_owned())?;
         Ok(drafts.contains_key(workspace))
@@ -414,7 +414,7 @@ impl PendingManualHandoffs {
     // An empty inbox does NOT mean a previous callback was not applied,
     // because the desktop may have restarted or an operator dismissed it.
     pub(crate) fn code_mode_status(&self, workspace: &str) -> Result<Value, String> {
-        crate::embedded_webview::label_for(workspace)?;
+        crate::workspace_id::validate(workspace)?;
         let drafts = self.drafts.lock().map_err(|_| "MANUAL_HANDOFF_BUSY")?;
         let entry = drafts.get(workspace);
         let state = if entry.is_some() {
@@ -437,7 +437,7 @@ impl PendingManualHandoffs {
     }
 
     fn snapshot(&self, workspace: &str) -> Result<Value, String> {
-        crate::embedded_webview::label_for(workspace)?;
+        crate::workspace_id::validate(workspace)?;
         let drafts = self.drafts.lock().map_err(|_| "MANUAL_HANDOFF_BUSY")?;
         Ok(
             json!({"workspaceId": workspace, "source": "NATIVE_PENDING_MANUAL_DRAFT",
@@ -446,7 +446,7 @@ impl PendingManualHandoffs {
         )
     }
     fn dismiss(&self, workspace: &str, fingerprint: &str) -> Result<Value, String> {
-        crate::embedded_webview::label_for(workspace)?;
+        crate::workspace_id::validate(workspace)?;
         let mut drafts = self.drafts.lock().map_err(|_| "MANUAL_HANDOFF_BUSY")?;
         if !drafts
             .get(workspace)
@@ -471,7 +471,7 @@ fn main_window(view: &tauri::Webview) -> Result<(), String> {
 // Source-level, digest-free projection for the operator Activity panel.
 // This is a human review hold, never proof of ChatGPT delivery or QA.
 fn operator_attempt_projection(workspace: &str, pending: &Value) -> Result<Value, String> {
-    crate::embedded_webview::label_for(workspace)?;
+    crate::workspace_id::validate(workspace)?;
     if pending["workspaceId"].as_str() != Some(workspace)
         || pending["deliveryVerified"] != false
         || pending["resultVerified"] != false
@@ -507,7 +507,7 @@ pub(crate) async fn operator_chat_attempt_status(
     workspace_id: String,
 ) -> Result<Value, String> {
     main_window(&view)?;
-    crate::embedded_webview::label_for(&workspace_id)?;
+    crate::workspace_id::validate(&workspace_id)?;
     let app = view.app_handle().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let root = app
@@ -712,7 +712,7 @@ pub(crate) async fn recover_interrupted_operator_outbox(
     if window.label() != "main" {
         return Err("OPERATOR_LOCK_MAIN_WINDOW_REQUIRED".into());
     }
-    crate::embedded_webview::label_for(&workspace_id)?;
+    crate::workspace_id::validate(&workspace_id)?;
     let owner = window
         .hwnd()
         .map_err(|_| "OPERATOR_LOCK_WINDOW_REQUIRED")?

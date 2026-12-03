@@ -55,16 +55,7 @@ pub(crate) fn set_memory_saving(view: &tauri::Webview, enabled: bool) {
 }
 
 pub(crate) fn label_for(workspace_id: &str) -> Result<String, String> {
-    let number = workspace_id
-        .strip_prefix("workspace-")
-        .ok_or("INVALID_WORKSPACE")?;
-    if number.len() != 2 || !number.bytes().all(|b| b.is_ascii_digit()) {
-        return Err("INVALID_WORKSPACE".into());
-    }
-    let n: u8 = number.parse().map_err(|_| "INVALID_WORKSPACE")?;
-    if !(1..=10).contains(&n) {
-        return Err("INVALID_WORKSPACE".into());
-    }
+    let number = crate::workspace_id::validate(workspace_id)?;
     Ok(format!("browser-{number}"))
 }
 #[derive(Serialize)]
