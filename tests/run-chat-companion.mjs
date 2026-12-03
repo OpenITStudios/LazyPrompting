@@ -117,11 +117,12 @@ const turnRoot={querySelectorAll:s=>s.includes("data-testid^=")?[fakeTurn]:[]};
 assert.equal(C.turns(turnRoot).length,1);
 assert.equal(C.turns({querySelectorAll:()=>[]}).length,0);
 // Structural changes and meter changes are distinct; streaming text is ignored.
-const target=(kind)=>({nodeType:1,closest:s=>kind==="turn"&&s.includes("conversation-turn")?{}:(kind==="meter"||kind==="meter-chrome")&&s.includes("usage-overlay")?{}:kind==="meter"&&s.includes(".cgum-tokens")?{}:null,matches:()=>false});
+const target=(kind)=>({nodeType:1,closest:s=>kind==="turn"&&s.includes("conversation-turn")?{}:kind.startsWith("meter")&&s.includes("usage-overlay")?{}:(kind==="meter"||kind==="meter-limit")&&s.includes(".cgum-tokens")?{matches:()=>kind==="meter"}:null,matches:()=>false});
 const change=(kind)=>({type:"characterData",target:target(kind)});
 assert.equal(C.mutationKind([change("turn")]),0);
 assert.equal(C.mutationKind([change("meter")]),C.METER_CHANGE|C.METER_VALUE_CHANGE);
 assert.equal(C.mutationKind([change("meter-chrome")]),0);
+assert.equal(C.mutationKind([change("meter-limit")]),C.METER_CHANGE);
 assert.equal(C.mutationKind([{type:"childList",target:target("meter"),addedNodes:[],removedNodes:[{nodeType:3}]}]),C.METER_CHANGE);
 assert.equal(C.mutationKind([{type:"childList",target:target("meter"),addedNodes:[{nodeType:3}],removedNodes:[]}]),C.METER_CHANGE|C.METER_VALUE_CHANGE);
 let lookups=0;

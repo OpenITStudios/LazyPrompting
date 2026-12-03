@@ -35,7 +35,8 @@
   const OWNED="#lp-companion";
   const TURN='[data-testid^="conversation-turn-"]:not([data-testid="conversation-turn-error"]),[data-testid="conversation-turn"],section[data-turn],article[data-turn]';
   const METER="#chatgpt-usage-overlay";
-  const METER_VALUE='.cgum-tokens,.cgum-summary .cgum-mini[title^="This chat:"],.cgum-hit';
+  const METER_TOKEN='.cgum-tokens,.cgum-summary .cgum-mini[title^="This chat:"]';
+  const METER_VALUE=METER_TOKEN+',.cgum-hit';
   const SIGNAL='[role="alert"],[role="alertdialog"],[data-sonner-toast],[data-testid="conversation-turn-error"],[data-testid="response-error"],button[data-testid="stop-button"],button[data-testid*="retry"],button[data-testid*="regenerate"],button[aria-label="Stop generating"],button[aria-label="Stop response"],button[aria-label="Retry"],button[aria-label="Regenerate"],button[aria-label="Regenerate response"],button[aria-label="Try again"],button[aria-label="Coba lagi"],button[aria-label="Buat ulang"],button[aria-label="Stop"]';
   const STRUCTURE=1,METER_CHANGE=2,STATUS=4,UI=8,ALL=15,METER_VALUE_CHANGE=16;
   function mutationKind(records){
@@ -46,16 +47,17 @@
       if(target.closest(METER)){
         // Removal invalidates the cache but does not establish a new chat value.
         const scalar=target.closest(METER_VALUE);
+        const token=scalar?.matches(METER_TOKEN);
         if(record.type==="characterData"||record.type==="attributes"){
           if(scalar||record.attributeName==="title"&&target.matches(".cgum-mini")){
             flags|=METER_CHANGE;
-            if(scalar)flags|=METER_VALUE_CHANGE;
+            if(token&&(record.type==="characterData"||record.attributeName==="title"&&record.oldValue!==target.getAttribute("title")))flags|=METER_VALUE_CHANGE;
           }
         }else if(record.type==="childList"){
           if(scalar)flags|=METER_CHANGE;
           for(const node of record.addedNodes??[]){
-            if(scalar||node.nodeType===1&&(node.matches(METER_VALUE)||node.querySelector(METER_VALUE)))
-              flags|=METER_CHANGE|METER_VALUE_CHANGE;
+            if(scalar||node.nodeType===1&&(node.matches(METER_VALUE)||node.querySelector(METER_VALUE)))flags|=METER_CHANGE;
+            if(token||node.nodeType===1&&(node.matches(METER_TOKEN)||node.querySelector(METER_TOKEN)))flags|=METER_VALUE_CHANGE;
           }
           for(const node of record.removedNodes??[]){
             if(node.nodeType===1&&(node.matches(METER_VALUE)||node.querySelector(METER_VALUE)))flags|=METER_CHANGE;
@@ -80,7 +82,7 @@
           if(!insideTurn&&(node.matches(TURN)||node.querySelector(TURN)))flags|=STRUCTURE;
           if(!insideTurn&&(node.matches(METER)||node.querySelector(METER))){
             flags|=METER_CHANGE;
-            if(nodes===record.addedNodes)flags|=METER_VALUE_CHANGE;
+            if(nodes===record.addedNodes&&(node.matches(METER)?node:node.querySelector(METER))?.querySelector(METER_TOKEN))flags|=METER_VALUE_CHANGE;
           }
           if(node.matches(SIGNAL)||node.querySelector(SIGNAL))flags|=STATUS;
           if(!insideTurn&&(node.matches('#prompt-textarea,form,[data-testid="composer-text-input"]')||node.querySelector('#prompt-textarea,form,[data-testid="composer-text-input"]')))flags|=UI;
