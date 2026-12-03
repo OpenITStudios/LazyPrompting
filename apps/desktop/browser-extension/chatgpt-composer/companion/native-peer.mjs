@@ -124,32 +124,51 @@ export async function openMetadataPeer({port,extensionId,code,credential,persist
   if(closed)throw Error("HELIUM_LINK_CLOSED");
  }catch(error){close();throw error;}
 
- async function routeExchange(type,route,chatDigest){
-  if(closed||busy||!routeValid(route)||
-     (type==="attach"&&!/^[0-9a-f]{64}$/.test(chatDigest??"")))throw Error("HELIUM_ROUTE_UNAVAILABLE");
+ // Reuse the same authenticated frame exchange for all metadata messages.
+ async function signedExchange(request,validate){
+  if(closed||busy)throw Error("HELIUM_ROUTE_UNAVAILABLE");
   busy=true;
-  const target={tabId:route.tabId,documentId:route.documentId,attachId:route.attachId};
   try{
-   const seq=outgoing+1,payload=JSON.stringify(type==="attach"?{type,route:target,chatDigest}:{type,route:target});
+   const seq=outgoing+1,payload=JSON.stringify(request);
    if(!Number.isSafeInteger(seq)||encoder.encode(payload).length>MAX_PAYLOAD)
     throw Error("HELIUM_SIGNED_SEQUENCE");
    const mac=Array.from(new Uint8Array(await sign(key,frameInput("client-to-host",seq,payload))));
    if(closed)throw Error("HELIUM_LINK_CLOSED");
    outgoing=seq;
    const reply=await readSigned(await exchange({seq,payload,mac}));
-   if(type==="attach"){
-    if(!exact(reply,"type,value")||reply.type!=="status"||
-       !exact(reply.value,"bindingRevision,route,status,workspaceCandidate")||!sameRoute(reply.value.route,target)||
-       reply.value.status!=="disconnected"||reply.value.bindingRevision!==null||
-       (reply.value.workspaceCandidate!==null&&!/^workspace-(0[1-9]|10)$/.test(reply.value.workspaceCandidate)))
-     throw Error("HELIUM_ROUTE_RECEIPT");
-   }else if(!exact(reply,"route,type")||reply.type!=="detached"||!sameRoute(reply.route,target)){
-    throw Error("HELIUM_ROUTE_RECEIPT");
-   }
+   if(!validate(reply))throw Error("HELIUM_ROUTE_RECEIPT");
    return reply;
   }catch(error){close();throw error;}
   finally{busy=false;}
  }
+ async function routeExchange(type,route,chatDigest){
+  if(!routeValid(route)||(type==="attach"&&!/^[0-9a-f]{64}$/.test(chatDigest??"")))
+   throw Error("HELIUM_ROUTE_UNAVAILABLE");
+  const target={tabId:route.tabId,documentId:route.documentId,attachId:route.attachId};
+  return signedExchange(type==="attach"?{type,route:target,chatDigest}:{type,route:target},reply=>
+   type==="attach"?
+    exact(reply,"type,value")&&reply.type==="status"&&
+    exact(reply.value,"bindingRevision,route,status,workspaceCandidate")&&sameRoute(reply.value.route,target)&&
+    reply.value.status==="disconnected"&&reply.value.bindingRevision===null&&
+    (reply.value.workspaceCandidate===null||/^workspace-(0[1-9]|10)$/.test(reply.value.workspaceCandidate)):
+    exact(reply,"route,type")&&reply.type==="detached"&&sameRoute(reply.route,target));
+ }
+ const validId=n=>Number.isSafeInteger(n)&&n>0;
+ const failures=["NO_MATCHING_TAB","AMBIGUOUS_TABS","TAB_CAPACITY","ATTACHMENT_UNAVAILABLE"];
+ async function workspaceTarget(){
+  const reply=await signedExchange({type:"workspaceTarget"},r=>
+   exact(r,"type,value")&&r.type==="workspaceTarget"&&(r.value===null||
+    (exact(r.value,"chatDigest,requestId")&&validId(r.value.requestId)&&
+     typeof r.value.chatDigest==="string"&&/^[0-9a-f]{64}$/.test(r.value.chatDigest))));
+  return reply.value;
+ }
+ async function workspaceResult(requestId,route,failure){
+  if(!validId(requestId)||!(routeValid(route)&&failure===null||route===null&&failures.includes(failure)))
+   throw Error("HELIUM_SELECTION_INVALID");
+  return signedExchange({type:"workspaceResult",requestId,route,failure},r=>
+   exact(r,"requestId,status,type")&&r.type==="workspaceResult"&&r.requestId===requestId&&
+   ["ATTACHED_METADATA_ONLY","BLOCKED","STALE"].includes(r.status));
+ }
  return Object.freeze({attach:(route,digest)=>routeExchange("attach",route,digest),
-  detach:route=>routeExchange("detach",route),close,isOpen:()=>!closed});
+  detach:route=>routeExchange("detach",route),workspaceTarget,workspaceResult,close,isOpen:()=>!closed});
 }

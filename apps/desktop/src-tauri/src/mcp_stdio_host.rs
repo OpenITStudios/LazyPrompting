@@ -174,13 +174,21 @@ fn call(params: &Value) -> Result<Value, String> {
             if name == "helium_connection.ensure" {
                 if params["name"] == "describe_capability" {
                     return Ok(json!({"name":name,"description":description,
-                        "inputSchema":{"type":"object","properties":{},"additionalProperties":false}}));
+                        "inputSchema":{"type":"object","properties":{"workspaceId":{
+                            "type":"string","pattern":"^workspace-(0[1-9]|10)$"}},
+                            "additionalProperties":false}}));
                 }
                 let args = object_or_parsed(&input["arguments"])?;
-                if args.as_object().is_none_or(|object| !object.is_empty()) {
+                let fields = args.as_object().ok_or("INVALID_ARGUMENTS")?;
+                if fields.is_empty() {
+                    return crate::browser_mcp_pipe::request(json!({"heliumEnsure":true}));
+                }
+                if fields.len() != 1 || !args["workspaceId"].as_str()
+                    .is_some_and(crate::workspace_id::is_valid) {
                     return Err("INVALID_ARGUMENTS".into());
                 }
-                return crate::browser_mcp_pipe::request(json!({"heliumEnsure":true}));
+                return crate::browser_mcp_pipe::request(json!({
+                    "heliumEnsure":true,"workspaceId":args["workspaceId"]}));
             }
             if let Some(action) = name.strip_prefix("code_mode.") {
                 if !matches!(action, "catalog" | "execute") {
@@ -860,9 +868,9 @@ mod tests {
         let spec = super::call(&json!({"name":"describe_capability",
             "arguments":{"name":"helium_connection.ensure"}})).unwrap();
         assert_eq!(spec["inputSchema"]["additionalProperties"], false);
-        assert_eq!(spec["inputSchema"]["properties"], json!({}));
-        for extra in [json!({"code":"fixture"}), json!({"workspaceId":"workspace-01"}),
-                      json!({"approved":true})] {
+        assert_eq!(spec["inputSchema"]["properties"]["workspaceId"]["pattern"], "^workspace-(0[1-9]|10)$");
+        for extra in [json!({"code":"fixture"}), json!({"workspaceId":"workspace-00"}),
+                      json!({"workspaceId":"workspace-01","approved":true}), json!({"approved":true})] {
             assert_eq!(super::call(&json!({"name":"invoke_capability",
                 "arguments":{"name":"helium_connection.ensure","arguments":extra}})),
                 Err("INVALID_ARGUMENTS".into()));

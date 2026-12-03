@@ -239,6 +239,18 @@ pub(crate) fn helium_workspace_candidate(root: &Path, digest: &str)
     candidate_workspace_at(root, digest)
 }
 
+// Resolve one host-selected existing bookmark; no URL leaves the native
+// owner. Reuse the same uniqueness check as authenticated attach.
+pub(crate) fn helium_workspace_digest(root: &Path, workspace: &str) -> Result<String, String> {
+    let _lock = LOCK.try_lock().map_err(|_| "BOOKMARK_BUSY")?;
+    let saved = read_at(root, workspace)?.ok_or("HELIUM_BOOKMARK_REQUIRED")?;
+    let digest = chat_digest(&saved);
+    if candidate_workspace_at(root, &digest)?.as_deref() != Some(workspace) {
+        return Err("HELIUM_BOOKMARK_MISMATCH".into());
+    }
+    Ok(digest)
+}
+
 fn rollover_status_at(root: &Path, id: &str, actual: &Url) -> Result<Value, String> {
     let Some(record) = read_record_at(root, id)? else {
         return Ok(rollover_status_json(id, "UNBOUND", None, false, false));
@@ -1105,6 +1117,8 @@ mod tests {
         assert_eq!(candidate_workspace_at(&root, &digest).unwrap(), None);
         save_at(&root, "workspace-03", chat).unwrap();
         assert_eq!(candidate_workspace_at(&root, &digest).unwrap(), Some("workspace-03".into()));
+        assert_eq!(helium_workspace_digest(&root, "workspace-03").unwrap(), digest);
+        assert!(helium_workspace_digest(&root, "workspace-02").is_err());
         assert_eq!(candidate_workspace_at(&root, &"a".repeat(64)).unwrap(), None);
         assert!(candidate_workspace_at(&root, "invalid").is_err());
         let mut duplicate = read_record_at(&root, "workspace-03").unwrap().unwrap();

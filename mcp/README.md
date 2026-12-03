@@ -18,7 +18,13 @@ After authorized one-time setup, direct MCP can request a local metadata link:
 {"name":"invoke_capability","arguments":{"name":"helium_connection.ensure","arguments":{}}}
 ~~~
 
-The existing host may start on demand. No credential is accepted or returned. Result is PAIRED_METADATA_ONLY, PAIRING_OR_CLOSING, BROWSER_ACTIVATION_REQUESTED, WAITING_FOR_BROWSER_EVENT or BLOCKED with a bounded reason. The listener is bounded to 120 seconds; an eligible Helium document event can authenticate using saved trust without another code. This does not auto-attach the event's tab, and a paired link with no routes expires after 120 seconds. When explicitly configured at setup, the host requests the fixed Companion wake page in the chosen existing Helium profile. See [Helium setup](../apps/desktop/browser-extension/helium/README.md). Spawn is not authentication. Bookmark digest matching is advisory only; no automatic workspace attachment or reconciled binding is implemented. Optional Tauri Connect calls the same native core. Code Mode discovery lists this capability but cannot invoke it yet. Registration, provisioning and runtime tests remain NOT_EXECUTED.
+The existing host may start on demand. No credential is accepted or returned. Result is PAIRED_METADATA_ONLY, PAIRING_OR_CLOSING, BROWSER_ACTIVATION_REQUESTED, WAITING_FOR_BROWSER_EVENT or BLOCKED with a bounded reason. The listener is bounded to 120 seconds; an eligible Helium document event can authenticate using saved trust without another code. This does not auto-attach the event's tab, and a paired link with no routes expires after 120 seconds. When explicitly configured at setup, the host requests the fixed Companion wake page in the chosen existing Helium profile. See [Helium setup](../apps/desktop/browser-extension/helium/README.md). Spawn is not authentication. The connection-only invocation never chooses a workspace. To request automatic attachment of one saved workspace's unique existing Helium tab, use the optional argument:
+
+```json
+{"name":"invoke_capability","arguments":{"name":"helium_connection.ensure","arguments":{"workspaceId":"workspace-01"}}}
+```
+
+The host uses the existing native workspace lease and canonical bookmark, requests the configured wake page once, and awaits a signed attachment result for up to 30 seconds. It does not create or navigate a ChatGPT tab. Missing bookmark/configuration, no matching tab, duplicate tabs, timeout or lost link return BLOCKED. ATTACHED_METADATA_ONLY confirms a point-in-time route match; workspaceBindingAvailable and automationEnabled are still false. The outbox, STOP and execution gates remain unchanged. Optional Tauri Connect calls the same native core. Code Mode discovery lists this capability but cannot invoke it yet. Registration, provisioning and runtime tests remain NOT_EXECUTED.
 
 ## Code Mode–first capability (source only)
 

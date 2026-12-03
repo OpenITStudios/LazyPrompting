@@ -52,6 +52,8 @@ enum UiHint {
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase", deny_unknown_fields)]
 enum Request {
+    WorkspaceTarget,
+    WorkspaceResult { request_id: u64, route: Option<Route>, failure: Option<SelectionFailure> },
     Attach { route: Route, chat_digest: String },
     Detach { route: Route },
     UiHint {
@@ -61,6 +63,26 @@ enum Request {
     },
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+enum SelectionFailure {
+    NoMatchingTab,
+    AmbiguousTabs,
+    TabCapacity,
+    AttachmentUnavailable,
+}
+
+impl SelectionFailure {
+    fn code(self) -> &'static str {
+        match self {
+            Self::NoMatchingTab => "HELIUM_NO_MATCHING_TAB",
+            Self::AmbiguousTabs => "HELIUM_AMBIGUOUS_TABS",
+            Self::TabCapacity => "HELIUM_TAB_CAPACITY",
+            Self::AttachmentUnavailable => "HELIUM_ATTACHMENT_UNAVAILABLE",
+        }
+    }
+}
+
 fn valid_chat_digest(value: &str) -> bool {
     value.len() == 64 && value.bytes().all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'))
 }
@@ -68,6 +90,14 @@ fn valid_chat_digest(value: &str) -> bool {
 impl Request {
     fn valid(&self) -> bool {
         match self {
+            Self::WorkspaceTarget => true,
+            Self::WorkspaceResult { request_id, route, failure } =>
+                (1..=MAX_SAFE_INTEGER).contains(request_id) &&
+                (match (route, failure) {
+                    (Some(route), None) => route.valid(),
+                    (None, Some(_)) => true,
+                    _ => false,
+                }),
             Self::Attach { route, chat_digest } => route.valid() && valid_chat_digest(chat_digest),
             Self::Detach { route } => route.valid(),
             Self::UiHint { route, binding_revision, .. } =>
@@ -180,6 +210,7 @@ struct ConnectionRoutes {
 
 struct RouteEntry {
     route: Route,
+    chat_digest: String,
     binding: Option<Binding>,
 }
 
@@ -206,7 +237,8 @@ impl ConnectionRoutes {
             return Err("HELIUM_INVALID_ROUTE");
         }
         match request {
-            Request::Attach { route, .. } => {
+            Request::WorkspaceTarget | Request::WorkspaceResult { .. } => Ok(None),
+            Request::Attach { route, chat_digest } => {
                 if route.attach_id <= self.last_attach_id {
                     return Err("HELIUM_STALE_ATTACH");
                 }
@@ -215,7 +247,7 @@ impl ConnectionRoutes {
                     return Err("HELIUM_ROUTE_CAPACITY");
                 }
                 // Replace, never inherit a binding or a cached hint.
-                self.entries.insert(route.tab_id, RouteEntry { route, binding: None });
+                self.entries.insert(route.tab_id, RouteEntry { route, chat_digest, binding: None });
                 Ok(None)
             }
             Request::Detach { route } => {
@@ -672,11 +704,22 @@ impl PairedRoutes {
 
     fn exchange_with(&mut self, bytes: &[u8],
         candidate: impl FnOnce(&str) -> Option<String>) -> Result<Vec<u8>, &'static str> {
+        self.exchange_selected(bytes, candidate, |_, _| Err("HELIUM_SELECTION_UNAVAILABLE"))
+    }
+
+    fn exchange_selected(&mut self, bytes: &[u8],
+        candidate: impl FnOnce(&str) -> Option<String>,
+        selection: impl FnOnce(&ConnectionRoutes, Request) -> Result<serde_json::Value, &'static str>)
+        -> Result<Vec<u8>, &'static str> {
         self.receive(bytes)?;
         let frame: SignedMetadata = serde_json::from_slice(bytes)
             .map_err(|_| "HELIUM_SIGNED_FRAME")?;
         match serde_json::from_str::<Request>(&frame.payload)
             .map_err(|_| "HELIUM_INVALID_REQUEST")? {
+            request @ (Request::WorkspaceTarget | Request::WorkspaceResult { .. }) => {
+                let response = selection(&self.routes, request)?;
+                self.seal(&response)
+            }
             Request::Attach { route, chat_digest } => {
                 let mut status = self.status(&route)?;
                 status.workspace_candidate = candidate(&chat_digest)
@@ -836,11 +879,74 @@ pub(crate) struct HeliumLink {
     active: std::sync::Mutex<Option<ActiveLink>>,
 }
 
+// One transient, host-selected attach request on the active link. The
+// digest is a bookmark snapshot, never durable authority or a new registry.
+#[cfg(windows)]
+const SELECTION_TTL: std::time::Duration = std::time::Duration::from_secs(30);
+#[cfg(windows)]
+type SelectionSlot = std::sync::Arc<std::sync::Mutex<Option<SelectionDemand>>>;
+
+#[cfg(windows)]
+struct SelectionDemand {
+    id: u64,
+    workspace: String,
+    digest: String,
+    deadline: Instant,
+    offered: bool,
+    completed: tokio::sync::oneshot::Sender<Result<(), &'static str>>,
+}
+
+#[cfg(windows)]
+fn handle_selection(slot: &SelectionSlot, routes: &ConnectionRoutes, request: Request,
+    candidate: impl FnOnce(&str) -> Option<String>) -> Result<serde_json::Value, &'static str> {
+    use serde_json::json;
+    let mut pending = slot.lock().map_err(|_| "HELIUM_SELECTION_BUSY")?;
+    if pending.as_ref().is_some_and(|demand| Instant::now() >= demand.deadline || demand.completed.is_closed()) {
+        if let Some(demand) = pending.take() {
+            let _ = demand.completed.send(Err("HELIUM_SELECTION_TIMEOUT"));
+        }
+    }
+    match request {
+        Request::WorkspaceTarget => {
+            let value = pending.as_mut().filter(|demand| !demand.offered).map(|demand| {
+                demand.offered = true;
+                json!({"requestId":demand.id,"chatDigest":demand.digest})
+            });
+            Ok(json!({"type":"workspaceTarget","value":value}))
+        }
+        Request::WorkspaceResult { request_id, route, failure } => {
+            if !pending.as_ref().is_some_and(|demand| demand.id == request_id && demand.offered) {
+                return Ok(json!({"type":"workspaceResult","requestId":request_id,"status":"STALE"}));
+            }
+            let demand = pending.take().ok_or("HELIUM_SELECTION_UNAVAILABLE")?;
+            let result = if let Some(failure) = failure {
+                Err(failure.code())
+            } else if let Some(route) = route {
+                // Exact current document and canonical bookmark must still
+                // match at receipt. This is metadata only: do not call bind,
+                // alter the outbox, release STOP or admit execution.
+                routes.current(&route).and_then(|entry| {
+                    if entry.chat_digest != demand.digest ||
+                        candidate(&entry.chat_digest).as_deref() != Some(demand.workspace.as_str()) {
+                        Err("HELIUM_BOOKMARK_MISMATCH")
+                    } else { Ok(()) }
+                })
+            } else { Err("HELIUM_ATTACHMENT_UNAVAILABLE") };
+            let status = if result.is_ok() { "ATTACHED_METADATA_ONLY" } else { "BLOCKED" };
+            let _ = demand.completed.send(result);
+            Ok(json!({"type":"workspaceResult","requestId":request_id,"status":status}))
+        }
+        _ => Err("HELIUM_INVALID_REQUEST"),
+    }
+}
+
 #[cfg(windows)]
 struct ActiveLink {
     task: tokio::task::JoinHandle<()>,
     paired: std::sync::Arc<std::sync::atomic::AtomicBool>,
     closing: bool,
+    selection: SelectionSlot,
+    next_selection_id: u64,
 }
 
 #[cfg(windows)]
@@ -882,11 +988,18 @@ impl HeliumLink {
             .map_err(|_| "HELIUM_PIPE_UNAVAILABLE")?;
         let paired = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let flag = paired.clone();
+        let selection: SelectionSlot = Default::default();
+        let task_selection = selection.clone();
         let task = tokio::spawn(async move {
-            let _ = serve_pairing(listener.server, offer, provision, flag.clone(), bookmarks).await;
+            let _ = serve_pairing(listener.server, offer, provision, flag.clone(), bookmarks, task_selection.clone()).await;
             flag.store(false, std::sync::atomic::Ordering::Release);
+            if let Ok(mut pending) = task_selection.lock() {
+                if let Some(demand) = pending.take() {
+                    let _ = demand.completed.send(Err("HELIUM_LINK_CLOSED"));
+                }
+            }
         });
-        *slot = Some(ActiveLink { task, paired, closing: false });
+        *slot = Some(ActiveLink { task, paired, closing: false, selection, next_selection_id: 0 });
         Ok(())
     }
 
@@ -919,6 +1032,61 @@ impl HeliumLink {
         Ok("WAITING_FOR_BROWSER_EVENT")
     }
 
+    // Select one saved workspace, request a wake page once, then await a
+    // signed current-route receipt. No ChatGPT navigation or new chat.
+    pub(crate) async fn ensure_workspace(&self, app: &tauri::AppHandle, workspace: &str)
+        -> Result<&'static str, &'static str> {
+        if !crate::workspace_id::is_valid(workspace) { return Err("INVALID_WORKSPACE"); }
+        let bookmarks = app.path().app_local_data_dir()
+            .map_err(|_| "BOOKMARK_DATA_DIR_UNAVAILABLE")?.join("chat-bookmarks");
+        let digest = crate::chat_bookmarks::helium_workspace_digest(&bookmarks, workspace)
+            .map_err(|_| "HELIUM_BOOKMARK_UNAVAILABLE")?;
+        let browser = BrowserActivation::configured()?.ok_or("HELIUM_BROWSER_NOT_CONFIGURED")?;
+        let (selection, id, completed) = {
+            let mut active = self.active.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
+            let trust = trust_vault::load()?.ok_or("HELIUM_TRUST_NOT_PROVISIONED")?;
+            let status = Self::active_status(active.as_ref());
+            if status == "PAIRING_OR_CLOSING" { return Err("HELIUM_LINK_BUSY"); }
+            let created = status == "DISCONNECTED";
+            if created { Self::begin_locked(&mut active, app, trust.offer(), false)?; }
+            let link = active.as_mut().ok_or("HELIUM_LINK_CLOSED")?;
+            let selection = link.selection.clone();
+            let mut pending = selection.lock().map_err(|_| "HELIUM_SELECTION_BUSY")?;
+            if pending.as_ref().is_some_and(|demand|
+                Instant::now() >= demand.deadline || demand.completed.is_closed()) {
+                pending.take();
+            }
+            if pending.is_some() { return Err("HELIUM_SELECTION_BUSY"); }
+            let id = link.next_selection_id.checked_add(1)
+                .filter(|n| *n <= MAX_SAFE_INTEGER).ok_or("HELIUM_SELECTION_EXHAUSTED")?;
+            link.next_selection_id = id;
+            let (send, receive) = tokio::sync::oneshot::channel();
+            *pending = Some(SelectionDemand { id, workspace: workspace.into(), digest,
+                deadline: Instant::now() + SELECTION_TTL, offered: false, completed: send });
+            if let Err(error) = browser.wake(&trust.extension_id) {
+                pending.take();
+                if created {
+                    link.closing = true;
+                    link.paired.store(false, std::sync::atomic::Ordering::Release);
+                    link.task.abort();
+                }
+                return Err(error);
+            }
+            drop(pending);
+            (selection, id, receive)
+        };
+        let result = tokio::time::timeout(SELECTION_TTL, completed).await;
+        if let Ok(mut pending) = selection.lock() {
+            if pending.as_ref().is_some_and(|demand| demand.id == id) { pending.take(); }
+        }
+        match result {
+            Ok(Ok(Ok(()))) => Ok("ATTACHED_METADATA_ONLY"),
+            Ok(Ok(Err(reason))) => Err(reason),
+            Ok(Err(_)) => Err("HELIUM_LINK_CLOSED"),
+            Err(_) => Err("HELIUM_SELECTION_TIMEOUT"),
+        }
+    }
+
     fn forget(&self) -> Result<(), &'static str> {
         let slot = self.active.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
         if slot.as_ref().is_some_and(|link| !link.task.is_finished()) {
@@ -933,6 +1101,11 @@ impl HeliumLink {
             link.closing = true;
             link.paired.store(false, std::sync::atomic::Ordering::Release);
             link.task.abort();
+            if let Ok(mut pending) = link.selection.lock() {
+                if let Some(demand) = pending.take() {
+                    let _ = demand.completed.send(Err("HELIUM_LINK_CLOSED"));
+                }
+            }
         }
         Ok(())
     }
@@ -945,6 +1118,7 @@ async fn serve_pairing(
     provision: bool,
     paired: std::sync::Arc<std::sync::atomic::AtomicBool>,
     bookmarks: std::path::PathBuf,
+    selection: SelectionSlot,
 ) -> Result<(), &'static str> {
     tokio::time::timeout_at(tokio::time::Instant::from_std(offer.expires), pipe.connect())
         .await.map_err(|_| "HELIUM_PAIR_EXPIRED")?
@@ -983,8 +1157,10 @@ async fn serve_pairing(
         } else {
             read_pipe_payload(&mut pipe).await?
         };
-        let response = routes.exchange_with(&bytes, |digest|
-            crate::chat_bookmarks::helium_workspace_candidate(&bookmarks, digest).ok().flatten())?;
+        let response = routes.exchange_selected(&bytes,
+            |digest| crate::chat_bookmarks::helium_workspace_candidate(&bookmarks, digest).ok().flatten(),
+            |routes, request| handle_selection(&selection, routes, request, |digest|
+                crate::chat_bookmarks::helium_workspace_candidate(&bookmarks, digest).ok().flatten()))?;
         write_pipe_payload(&mut pipe, &response).await?;
     }
 }
@@ -1495,6 +1671,55 @@ mod tests {
         let attach = Request::Attach { route, chat_digest: "not-a-digest".into() };
         assert_eq!(invalid.0.exchange_with(&signed_request(&invalid.1, 1, &attach),
             |_| panic!("invalid request must not reach bookmark lookup")), Err("HELIUM_INVALID_ROUTE"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn selected_attach_rechecks_current_route_and_never_binds() {
+        let slot: SelectionSlot = Default::default();
+        let make = |id, digest: &str| {
+            let (send, receive) = tokio::sync::oneshot::channel();
+            *slot.lock().unwrap() = Some(SelectionDemand {
+                id, workspace: "workspace-01".into(), digest: digest.into(),
+                deadline: Instant::now() + SELECTION_TTL, offered: false, completed: send,
+            });
+            receive
+        };
+        let mut routes = ConnectionRoutes::default();
+        let mut result = make(1, &"a".repeat(64));
+        let target = handle_selection(&slot, &routes, Request::WorkspaceTarget, |_| None).unwrap();
+        assert_eq!(target["value"]["requestId"], 1);
+        assert!(handle_selection(&slot, &routes, Request::WorkspaceTarget, |_| None).unwrap()["value"].is_null());
+        routes.receive(Request::Attach { route: route(), chat_digest: "b".repeat(64) }).unwrap();
+        let stale = Request::WorkspaceResult { request_id: 2, route: Some(route()), failure: None };
+        assert_eq!(handle_selection(&slot, &routes, stale, |_| None).unwrap()["status"], "STALE");
+        let matched = Request::WorkspaceResult { request_id: 1, route: Some(route()), failure: None };
+        assert_eq!(handle_selection(&slot, &routes, matched,
+            |_| panic!("mismatched digest cannot reach canonical lookup")).unwrap()["status"], "BLOCKED");
+        assert_eq!(result.try_recv().unwrap(), Err("HELIUM_BOOKMARK_MISMATCH"));
+        assert!(routes.current(&route()).unwrap().binding.is_none());
+
+        let mut result = make(2, &"b".repeat(64));
+        handle_selection(&slot, &routes, Request::WorkspaceTarget, |_| None).unwrap();
+        let matched = Request::WorkspaceResult { request_id: 2, route: Some(route()), failure: None };
+        assert_eq!(handle_selection(&slot, &routes, matched, |digest| {
+            assert_eq!(digest, "b".repeat(64)); Some("workspace-01".into())
+        }).unwrap()["status"], "ATTACHED_METADATA_ONLY");
+        assert_eq!(result.try_recv().unwrap(), Ok(()));
+        assert_eq!(routes.status(&route()).unwrap().binding_revision, None);
+
+        let mut result = make(3, &"b".repeat(64));
+        handle_selection(&slot, &routes, Request::WorkspaceTarget, |_| None).unwrap();
+        let ambiguous = Request::WorkspaceResult { request_id: 3, route: None,
+            failure: Some(SelectionFailure::AmbiguousTabs) };
+        assert_eq!(handle_selection(&slot, &routes, ambiguous, |_| None).unwrap()["status"], "BLOCKED");
+        assert_eq!(result.try_recv().unwrap(), Err("HELIUM_AMBIGUOUS_TABS"));
+        assert!(slot.lock().unwrap().is_none());
+
+        let mut result = make(4, &"b".repeat(64));
+        slot.lock().unwrap().as_mut().unwrap().deadline = Instant::now();
+        assert!(handle_selection(&slot, &routes, Request::WorkspaceTarget, |_| None).unwrap()["value"].is_null());
+        assert_eq!(result.try_recv().unwrap(), Err("HELIUM_SELECTION_TIMEOUT"));
     }
 
 }

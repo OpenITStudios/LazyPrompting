@@ -5,6 +5,7 @@ const HOST="com.openitstudios.lazyprompting";
 const MAX=10;
 const runtime=chrome.runtime;
 let peer=null,attempt=null,serial=Promise.resolve(),nextAttach=0;
+let connecting=null,selecting=null,trailingSelection=null;
 const entries=new Map();
 const exact=(v,keys)=>v&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).sort().join(",")===keys;
 const popup=runtime.getURL("companion/pairing.html");
@@ -18,6 +19,10 @@ const eligible=url=>{
   return u.origin==="https://chatgpt.com"&&!u.username&&!u.password&&/^\/c\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(u.pathname)&&!u.search&&!u.hash;
  }catch{return false;}
 };
+async function chatDigest(url){
+ const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(new URL(url).href));
+ return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
+}
 const senderRoute=s=>s?.id===runtime.id&&s.frameId===0&&s.origin==="https://chatgpt.com"&&
  s.documentLifecycle==="active"&&s.tab?.incognito===false&&Number.isInteger(s.tab.id)&&
  typeof s.documentId==="string"&&/^[A-Za-z0-9-]{1,128}$/.test(s.documentId)&&eligible(s.url);
@@ -32,7 +37,7 @@ function close(){
 function status(){
  return {status:peer?.isOpen()?"PAIRED_METADATA_ONLY":attempt?"PAIRING":"DISCONNECTED",routes:entries.size};
 }
-function queue(entry,fn){
+function queue(fn){
  const owner=peer;
  const run=serial.then(async()=>{
   if(!owner||peer!==owner||!owner.isOpen())throw Error("HELIUM_LINK_CLOSED");
@@ -47,10 +52,10 @@ function invalidate(tabId){
  entry.cancelled=true;
  entries.delete(tabId);
  if(entry.route){
-  void queue(entry,owner=>owner.detach(entry.route)).then(()=>{
-   if(entries.size===0&&peer===entry.owner)close();
+  void queue(owner=>owner.detach(entry.route)).then(()=>{
+   if(entries.size===0&&peer===entry.owner&&!selecting)close();
   }).catch(()=>{});
- }else if(entries.size===0&&!entry.attaching){
+ }else if(entries.size===0&&!entry.attaching&&!selecting){
   close();
  }
 }
@@ -60,24 +65,24 @@ async function attachFromDocument(message,sender){
  if(!entry||entry.cancelled||entry.token!==message.token||entry.attaching||entry.route||
     entry.owner!==peer)throw Error("HELIUM_ATTACH_NOT_REQUESTED");
  entry.attaching=true;
- return queue(entry,async owner=>{
+ return queue(async owner=>{
   if(entry.cancelled)throw Error("HELIUM_STALE_DOCUMENT");
   const route={tabId:sender.tab.id,documentId:sender.documentId,attachId:++nextAttach};
   // Browser-supplied exact document URL, never page text or a model argument.
-  const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(new URL(sender.url).href));
-  const digest=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
+  const digest=await chatDigest(sender.url);
+  if(entry.expectedDigest&&entry.expectedDigest!==digest)throw Error("HELIUM_STALE_DOCUMENT");
   if(entry.cancelled||entries.get(route.tabId)!==entry||peer!==owner)throw Error("HELIUM_STALE_DOCUMENT");
   const reply=await owner.attach(route,digest);
   if(entry.cancelled||entries.get(route.tabId)!==entry){
    await owner.detach(route);
-   if(entries.size===0&&peer===owner)close();
+   if(entries.size===0&&peer===owner&&!selecting)close();
    return {status:"DISCONNECTED"};
   }
-  entry.route=route;
+  entry.route=route;entry.digest=digest;
   return {status:"PAIRED_METADATA_ONLY",workspaceCandidate:reply.value.workspaceCandidate};
  });
 }
-async function requestAttach(tabId){
+async function requestAttach(tabId,expectedDigest=null){
  const owner=peer;
  if(!owner?.isOpen()||!Number.isInteger(tabId)||tabId<0)throw Error("HELIUM_LINK_UNAVAILABLE");
  if(entries.has(tabId))throw Error("HELIUM_TAB_ALREADY_REQUESTED");
@@ -85,7 +90,9 @@ async function requestAttach(tabId){
  const tab=await chrome.tabs.get(tabId);
  if(peer!==owner||!owner.isOpen()||tab.incognito!==false||!eligible(tab.url)||
     entries.has(tabId)||entries.size>=MAX)throw Error("HELIUM_TAB_NOT_ELIGIBLE");
- const entry={owner,token:crypto.randomUUID(),route:null,attaching:false,cancelled:false};
+ if(expectedDigest&&await chatDigest(tab.url)!==expectedDigest)throw Error("HELIUM_STALE_DOCUMENT");
+ if(peer!==owner||!owner.isOpen()||entries.has(tabId)||entries.size>=MAX)throw Error("HELIUM_STALE_DOCUMENT");
+ const entry={owner,token:crypto.randomUUID(),route:null,digest:null,expectedDigest,attaching:false,cancelled:false};
  entries.set(tabId,entry);
  let timer;
  try{
@@ -98,7 +105,7 @@ async function requestAttach(tabId){
   return {...status(),workspaceCandidate:result.workspaceCandidate??null};
  }catch(error){
   if(entries.get(tabId)===entry)invalidate(tabId);
-  if(peer===owner&&entries.size===0)close();
+  if(peer===owner&&entries.size===0&&!selecting)close();
   throw error;
  }finally{clearTimeout(timer);}
 }
@@ -133,19 +140,95 @@ async function activate(code){
   throw error;
  }
 }
-// No polling, no automatic permission request, no new tab or prompt send.
-// Eligible events can authenticate the link, but never auto-attach a tab.
-// The fixed extension-owned wake page is another demand trigger, not a
-// workspace selection. A host listener and provisioned key are still required.
+// Coalesce a wake page and a simultaneous ordinary browser event.
+function connectForDemand(){
+ if(peer?.isOpen())return Promise.resolve(status());
+ if(connecting)return connecting;
+ if(attempt)return Promise.reject(Error("HELIUM_LINK_BUSY"));
+ const run=activate();
+ connecting=run;
+ void run.finally(()=>{if(connecting===run)connecting=null;}).catch(()=>{});
+ return run;
+}
+
+// Only the host can select the digest. Query current browser metadata,
+// not page content. Never open, navigate or choose a duplicate chat.
+async function matchingTab(digest){
+ const tabs=await chrome.tabs.query({url:"https://chatgpt.com/c/*"});
+ const eligibleTabs=tabs.filter(t=>t.incognito===false&&Number.isInteger(t.id)&&eligible(t.url));
+ if(eligibleTabs.length>64)return {failure:"TAB_CAPACITY"};
+ const matches=[];
+ for(const tab of eligibleTabs){
+  if(await chatDigest(tab.url)===digest)matches.push(tab);
+  if(matches.length>1)return {failure:"AMBIGUOUS_TABS"};
+ }
+ if(matches.length===0)return {failure:"NO_MATCHING_TAB"};
+ const tab=matches[0];
+ return tab.status==="complete"&&!tab.pendingUrl?{tab}:{failure:"ATTACHMENT_UNAVAILABLE"};
+}
+
+async function selectWorkspace(owner){
+ const target=await queue(p=>p.workspaceTarget());
+ if(!target)return status();
+ let route=null,failure=null,created=null;
+ try{
+  const match=await matchingTab(target.chatDigest);
+  failure=match.failure??null;
+  if(!failure){
+   if(peer!==owner||!owner.isOpen())throw Error("HELIUM_LINK_CLOSED");
+   const id=match.tab.id;
+   const existing=entries.get(id);
+   if(!existing){
+    await requestAttach(id,target.chatDigest);
+    created=entries.get(id);
+   }
+   // Recheck after attach/async work, including same-document navigation.
+   const current=await matchingTab(target.chatDigest);
+   const entry=entries.get(id);
+   if(current.failure){failure=current.failure;}
+   else if(current.tab.id!==id||!entry?.route||entry.digest!==target.chatDigest||
+      entry.cancelled||entry.owner!==owner||peer!==owner){
+    failure="ATTACHMENT_UNAVAILABLE";
+   }else route=entry.route;
+  }
+ }catch{failure="ATTACHMENT_UNAVAILABLE";}
+ if(peer!==owner||!owner.isOpen())throw Error("HELIUM_LINK_CLOSED");
+ const result=await queue(p=>p.workspaceResult(target.requestId,route,failure));
+ if(result.status!=="ATTACHED_METADATA_ONLY"&&created?.route&&
+    entries.get(created.route.tabId)===created)invalidate(created.route.tabId);
+ return {...status(),selection:result.status};
+}
+
+function selectForDemand(){
+ if(selecting){
+  if(trailingSelection)return trailingSelection;
+  const queued=selecting.catch(()=>{}).then(()=>{
+   if(trailingSelection===queued)trailingSelection=null;
+   return selectForDemand();
+  });
+  trailingSelection=queued;
+  return queued;
+ }
+ const run=connectForDemand().then(()=>{
+  if(!peer?.isOpen())throw Error("HELIUM_LINK_CLOSED");
+  return selectWorkspace(peer);
+ });
+ selecting=run;
+ void run.finally(()=>{if(selecting===run)selecting=null;}).catch(()=>{});
+ return run;
+}
+
+// No polling, automatic permission request, arbitrary URL or prompt send.
+// The fixed extension-owned wake page asks for a host-selected target.
 async function handle(message,sender){
  if(fromWake(sender)&&exact(message,"type")&&message.type==="helium.wake"){
-  return peer?.isOpen()?status():attempt?{status:"PAIRING"}:activate();
+  return selectForDemand();
  }
  if(fromPopup(sender)){
   if(exact(message,"type")&&message.type==="helium.status")return status();
   if(exact(message,"type")&&message.type==="helium.end"){close();return status();}
   if(exact(message,"code,type")&&message.type==="helium.pair")return activate(message.code);
-  if(exact(message,"type")&&message.type==="helium.connect")return peer?.isOpen()?status():activate();
+  if(exact(message,"type")&&message.type==="helium.connect")return connectForDemand();
   if(exact(message,"tabId,type")&&message.type==="helium.attach")return requestAttach(message.tabId);
   if(exact(message,"tabId,type")&&message.type==="helium.detach"){invalidate(message.tabId);return status();}
  }else if(exact(message,"token,type")&&message.type==="helium.document.attach"&&typeof message.token==="string"){
@@ -163,7 +246,7 @@ chrome.tabs.onUpdated.addListener((id,change,tab)=>{
  // Loading or URL change invalidates the prior exact document, including SPA.
  if(change.status==="loading"||Object.hasOwn(change,"url"))invalidate(id);
  if((change.status==="complete"||(Object.hasOwn(change,"url")&&tab?.status==="complete"))&&tab?.incognito===false&&eligible(tab.url)&&!peer?.isOpen()&&!attempt)
-  void activate().catch(()=>{});
+  void connectForDemand().catch(()=>{});
 });
 chrome.permissions.onRemoved.addListener(p=>{
  if(p.permissions?.includes("nativeMessaging"))close();

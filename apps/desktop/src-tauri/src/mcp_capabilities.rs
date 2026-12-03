@@ -2,7 +2,7 @@ use serde_json::{json, Value};
 
 // Installed Rust MCP discovery metadata; neither an approval nor a dispatch.
 pub(crate) const CAPABILITIES: [(&str, &str); 26] = [
-    ("helium_connection.ensure", "Request one local metadata link using provisioned trust; activate configured Helium extension page, no workspace binding or execution grant"),
+    ("helium_connection.ensure", "Ensure the provisioned Helium metadata link; optionally attach one saved workspace's unique existing tab, no navigation, binding or execution grant"),
     ("code_mode.catalog", "Discover the bounded read-only Code Mode SDK and available tools"),
     ("code_mode.execute", "Compose bounded reads and, with native owner lease, stage one operator-reviewed manual draft; no ChatGPT send"),
     ("goal_run.start", "Review and persist a goal run scope in the Windows host"),

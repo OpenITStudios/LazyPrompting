@@ -207,17 +207,39 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                 .map_err(str::to_owned)
                         }
                     } else if value.get("heliumEnsure").is_some() {
-                        if !value.as_object().is_some_and(|object|
-                            object.len() == 1 && object.get("heliumEnsure").and_then(Value::as_bool) == Some(true)) {
+                        let valid = value.as_object().is_some_and(|object|
+                            object.get("heliumEnsure").and_then(Value::as_bool) == Some(true) &&
+                            (object.len() == 1 || (object.len() == 2 &&
+                                value["workspaceId"].as_str().is_some_and(crate::workspace_id::is_valid))));
+                        if !valid {
                             Err("INVALID_HELIUM_ENSURE_REQUEST".into())
                         } else {
-                            let result = app.state::<crate::helium_native_message::HeliumLink>().ensure(&app);
-                            Ok(match result {
+                            let host = app.state::<crate::helium_native_message::HeliumLink>();
+                            let selected = value["workspaceId"].as_str();
+                            let result = if let Some(workspace) = selected {
+                                // Reuse the existing authenticated workspace lease.
+                                // Attachment is local metadata, not goal admission.
+                                match leases.authorize(workspace, client.unwrap(), false) {
+                                    Ok(()) => {
+                                        let attached = host.ensure_workspace(&app, workspace).await;
+                                        attached.and_then(|status| {
+                                            leases.require_owned(workspace, client.unwrap())?;
+                                            Ok(status)
+                                        })
+                                    }
+                                    Err(error) => Err(error),
+                                }
+                            } else { host.ensure(&app) };
+                            let mut response = match result {
                                 Ok(status) => json!({"source":"NATIVE_HOST","status":status,
                                     "workspaceBindingAvailable":false,"automationEnabled":false}),
                                 Err(reason) => json!({"source":"NATIVE_HOST","status":"BLOCKED","reason":reason,
                                     "workspaceBindingAvailable":false,"automationEnabled":false}),
-                            })
+                            };
+                            if let Some(workspace) = selected {
+                                response["workspaceId"] = json!(workspace);
+                            }
+                            Ok(response)
                         }
                     } else if let Some(action) = value["goalAction"].as_str() {
                         match goal_request_key(action, &value["arguments"]) {

@@ -95,9 +95,9 @@ assert.equal(code,"FxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxc");
 assert.equal(code.length,43);
 assert.ok(validPairingCode(code));
 for(const invalid of ["123456","17".repeat(32),code+"=",code.slice(0,-1)+"B",code.slice(1)," "+code])assert.equal(validPairingCode(invalid),false);
-function fakePort({tamperChallenge=false,tamperReceipt=false,provision=false,pairSecret=secret,onProvisioned=()=>{},workspaceCandidate=null}={}){
+function fakePort({tamperChallenge=false,tamperReceipt=false,provision=false,pairSecret=secret,onProvisioned=()=>{},workspaceCandidate=null,workspaceTarget=null}={}){
  const listeners=new Set(),disconnects=new Set();
- let phase=0,client,key,host=Buffer.alloc(32,8),out=0,inc=0;
+ let phase=0,client,key,host=Buffer.alloc(32,8),out=0,inc=0,targetOffered=false,targetSettled=false;
  const pair=(direction)=>createHmac("sha256",pairSecret)
   .update("lazyprompting-helium-pair-v1\0"+direction+"\0"+id)
   .update(client).update(host).digest();
@@ -131,6 +131,18 @@ function fakePort({tamperChallenge=false,tamperReceipt=false,provision=false,pai
    assert.equal(value.seq,++inc);
    assert.deepEqual(Buffer.from(value.mac),mac("client-to-host",value.seq,value.payload));
    const request=JSON.parse(value.payload);
+   if(request.type==="workspaceTarget"){
+    assert.deepEqual(request,{type:"workspaceTarget"});
+    const target=targetOffered?null:workspaceTarget;
+    targetOffered=true;
+    emit(signed({type:"workspaceTarget",value:target}));return;
+   }
+   if(request.type==="workspaceResult"){
+    assert.equal(request.requestId,workspaceTarget.requestId);
+    const result=!targetOffered||targetSettled?"STALE":request.route?"ATTACHED_METADATA_ONLY":"BLOCKED";
+    targetSettled=true;
+    emit(signed({type:"workspaceResult",requestId:request.requestId,status:result}));return;
+   }
    assert.ok(["attach","detach"].includes(request.type));
    if(request.type==="attach")assert.match(request.chatDigest,/^[0-9a-f]{64}$/);
    emit(signed(request.type==="attach"?
@@ -165,9 +177,9 @@ assert.ok(!session.includes("MutationObserver"));
 assert.ok(!session.includes("code:"));
 assert.ok(!worker.includes("chrome.storage"));
 assert.ok(worker.includes("loadTrust"));
-assert.ok(worker.includes("void activate()"));
+assert.ok(worker.includes("void connectForDemand()"));
 // Authentication is profile-scoped; it cannot attach or choose a chat.
-const activateSource=worker.slice(worker.indexOf("async function activate(code)"),worker.indexOf("async function handle(message,sender)"));
+const activateSource=worker.slice(worker.indexOf("async function activate(code)"),worker.indexOf("function connectForDemand()"));
 assert.ok(activateSource.includes("return status()"));
 assert.ok(!activateSource.includes("chrome.tabs.get("));
 assert.ok(!activateSource.includes("requestAttach("));
@@ -213,3 +225,26 @@ assert.ok(!wake.includes("setInterval"));
 assert.ok(worker.includes('fromWake(sender)'));
 assert.ok(worker.includes('crypto.subtle.digest("SHA-256"'));
 assert.ok(nativeSource.includes('BROWSER_ACTIVATION_REQUESTED'));
+
+// Host-selected target and result reuse the authenticated sequence; no
+// workspace self-assignment and no provider execution authority.
+const selectedPeer=await openMetadataPeer({port:fakePort({
+ workspaceTarget:{requestId:7,chatDigest:digest},workspaceCandidate:"workspace-03"
+}),extensionId:id,code,cryptoImpl:webcrypto});
+assert.deepEqual(await selectedPeer.workspaceTarget(),{requestId:7,chatDigest:digest});
+await selectedPeer.attach(route,digest);
+assert.equal((await selectedPeer.workspaceResult(7,route,null)).status,"ATTACHED_METADATA_ONLY");
+assert.equal((await selectedPeer.workspaceResult(7,null,"AMBIGUOUS_TABS")).status,"STALE");
+assert.equal(await selectedPeer.workspaceTarget(),null);
+await assert.rejects(selectedPeer.workspaceResult(7,route,"NO_MATCHING_TAB"),/HELIUM_SELECTION_INVALID/);
+selectedPeer.close();
+const ambiguousPeer=await openMetadataPeer({port:fakePort({workspaceTarget:{requestId:8,chatDigest:digest}}),extensionId:id,code,cryptoImpl:webcrypto});
+assert.deepEqual(await ambiguousPeer.workspaceTarget(),{requestId:8,chatDigest:digest});
+assert.equal((await ambiguousPeer.workspaceResult(8,null,"AMBIGUOUS_TABS")).status,"BLOCKED");
+ambiguousPeer.close();
+assert.ok(worker.includes('chrome.tabs.query({url:"https://chatgpt.com/c/*"})'));
+assert.ok(worker.includes('matches.length>1'));
+assert.ok(worker.includes('requestAttach(id,target.chatDigest)'));
+assert.ok(worker.includes('entry.digest!==target.chatDigest'));
+assert.ok(!worker.includes("chrome.tabs.create("));
+assert.ok(nativeSource.includes("SELECTION_TTL"));
