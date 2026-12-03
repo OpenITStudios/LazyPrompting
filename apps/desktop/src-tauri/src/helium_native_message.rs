@@ -1,4 +1,4 @@
-// Chromium Native Messaging metadata codec and route lifecycle. Offline source only.
+// Chromium Native Messaging metadata, pairing and route lifecycle. Offline source only.
 // This module has no process launcher, browser registration, IPC access or
 // execution authority. The eventual authenticated host owns all route admission.
 use serde::{Deserialize, Serialize};
@@ -286,6 +286,247 @@ impl ConnectionRoutes {
     }
 }
 
+// One operator-issued, in-memory pairing offer for a single connection.
+// The existing desktop host must own issuance, secret display and expiry;
+// no browser frame can create an offer. This is not provider authorization.
+const PAIR_TTL: std::time::Duration = std::time::Duration::from_secs(120);
+const HANDSHAKE_TTL: std::time::Duration = std::time::Duration::from_secs(5);
+const MAX_SIGNED_PAYLOAD: usize = 2048;
+const PAIR_LABEL: &[u8] = b"lazyprompting-helium-pair-v1";
+const FRAME_LABEL: &[u8] = b"lazyprompting-helium-frame-v1";
+type PairMac = hmac::Hmac<sha2::Sha256>;
+use hmac::Mac;
+use std::time::Instant;
+
+fn pair_mac(
+    secret: &[u8; 32],
+    direction: &[u8],
+    extension_id: &str,
+    client_nonce: &[u8; 32],
+    host_nonce: &[u8; 32],
+) -> PairMac {
+    let mut mac = PairMac::new_from_slice(secret).expect("HMAC accepts a 32-byte key");
+    mac.update(PAIR_LABEL);
+    mac.update(&[0]);
+    mac.update(direction);
+    mac.update(&[0]);
+    // Extension ID is exactly 32 ASCII bytes and nonces are fixed length.
+    mac.update(extension_id.as_bytes());
+    mac.update(client_nonce);
+    mac.update(host_nonce);
+    mac
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct PairHello {
+    extension_id: String,
+    client_nonce: [u8; 32],
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct PairChallenge {
+    host_nonce: [u8; 32],
+    host_proof: [u8; 32],
+}
+
+struct PairingOffer {
+    secret: [u8; 32],
+    extension_id: String,
+    expires: Instant,
+}
+
+impl PairingOffer {
+    // The secret is for an operator-only UI, never the native message stream.
+    fn issue(extension_id: &str) -> Result<Self, &'static str> {
+        if !matches_extension_origin(extension_id, &format!("chrome-extension://{extension_id}/")) {
+            return Err("HELIUM_PAIR_ORIGIN");
+        }
+        let mut secret = [0; 32];
+        getrandom::getrandom(&mut secret).map_err(|_| "HELIUM_PAIR_ENTROPY")?;
+        Ok(Self { secret, extension_id: extension_id.into(), expires: Instant::now() + PAIR_TTL })
+    }
+
+    fn operator_code(&self) -> Result<String, &'static str> {
+        if Instant::now() >= self.expires {
+            return Err("HELIUM_PAIR_EXPIRED");
+        }
+        Ok(self.secret.iter().map(|byte| format!("{byte:02x}")).collect())
+    }
+
+    // Consumes the offer even on failure. Origin syntax alone is not proof.
+    fn challenge(self, origin: &str, hello: PairHello) -> Result<(PendingProof, PairChallenge), &'static str> {
+        if Instant::now() >= self.expires {
+            return Err("HELIUM_PAIR_EXPIRED");
+        }
+        if hello.extension_id != self.extension_id
+            || !matches_extension_origin(&self.extension_id, origin) {
+            return Err("HELIUM_PAIR_ORIGIN");
+        }
+        let mut host_nonce = [0; 32];
+        getrandom::getrandom(&mut host_nonce).map_err(|_| "HELIUM_PAIR_ENTROPY")?;
+        let host_proof = pair_mac(&self.secret, b"host-proof", &self.extension_id,
+            &hello.client_nonce, &host_nonce).finalize().into_bytes().into();
+        let deadline = self.expires.min(Instant::now() + HANDSHAKE_TTL);
+        Ok((PendingProof { offer: self, hello, host_nonce, deadline },
+            PairChallenge { host_nonce, host_proof }))
+    }
+}
+
+impl Drop for PairingOffer {
+    fn drop(&mut self) {
+        self.secret.fill(0);
+    }
+}
+
+struct PendingProof {
+    offer: PairingOffer,
+    hello: PairHello,
+    host_nonce: [u8; 32],
+    deadline: Instant,
+}
+
+impl PendingProof {
+    // The peer must first verify the host proof. Only this consuming method
+    // can create a session; there is no browser-supplied authenticated flag.
+    fn finish(self, proof: &[u8; 32]) -> Result<PairedRoutes, &'static str> {
+        if Instant::now() >= self.deadline {
+            return Err("HELIUM_PAIR_EXPIRED");
+        }
+        pair_mac(&self.offer.secret, b"client-proof", &self.offer.extension_id,
+            &self.hello.client_nonce, &self.host_nonce)
+            .verify_slice(proof).map_err(|_| "HELIUM_PAIR_PROOF")?;
+        let key = pair_mac(&self.offer.secret, b"session-key", &self.offer.extension_id,
+            &self.hello.client_nonce, &self.host_nonce).finalize().into_bytes().into();
+        Ok(PairedRoutes { key, incoming: 0, outgoing: 0, routes: ConnectionRoutes::default(), closed: false })
+    }
+}
+
+// MAC covers the exact UTF-8 payload, not reserialized JSON. The fixed
+// direction and sequence prevent reflection, replay and cross-port reuse.
+// HMAC provides integrity/authentication, not payload confidentiality.
+fn frame_mac(key: &[u8; 32], direction: &[u8], seq: u64, payload: &str) -> PairMac {
+    let mut mac = PairMac::new_from_slice(key).expect("HMAC accepts a 32-byte key");
+    mac.update(FRAME_LABEL);
+    mac.update(&[0]);
+    mac.update(direction);
+    mac.update(&[0]);
+    mac.update(&seq.to_be_bytes());
+    mac.update(payload.as_bytes());
+    mac
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct SignedMetadata {
+    seq: u64,
+    payload: String,
+    mac: [u8; 32],
+}
+
+struct PairedRoutes {
+    key: [u8; 32],
+    incoming: u64,
+    outgoing: u64,
+    routes: ConnectionRoutes,
+    closed: bool,
+}
+
+impl PairedRoutes {
+    // Consume only authenticated, exact-sequence metadata. All integrity or
+    // parsing failures retire the session and discard routes. The transport
+    // must bound the outer frame before allocation and close the actual port.
+    fn receive(&mut self, bytes: &[u8]) -> Result<Option<ChangedHint>, &'static str> {
+        if self.closed {
+            return Err("HELIUM_LINK_CLOSED");
+        }
+        let result = self.receive_inner(bytes);
+        if result.is_err() {
+            self.close();
+        }
+        result
+    }
+
+    fn receive_inner(&mut self, bytes: &[u8]) -> Result<Option<ChangedHint>, &'static str> {
+        if bytes.is_empty() || bytes.len() > MAX_FRAME {
+            return Err("HELIUM_FRAME_SIZE");
+        }
+        let frame: SignedMetadata = serde_json::from_slice(bytes)
+            .map_err(|_| "HELIUM_SIGNED_FRAME")?;
+        if frame.seq != self.incoming + 1 || frame.seq > MAX_SAFE_INTEGER
+            || frame.payload.is_empty() || frame.payload.len() > MAX_SIGNED_PAYLOAD {
+            return Err("HELIUM_SIGNED_SEQUENCE");
+        }
+        frame_mac(&self.key, b"client-to-host", frame.seq, &frame.payload)
+            .verify_slice(&frame.mac).map_err(|_| "HELIUM_SIGNED_PROOF")?;
+        let request: Request = serde_json::from_str(&frame.payload)
+            .map_err(|_| "HELIUM_INVALID_REQUEST")?;
+        self.incoming = frame.seq;
+        self.routes.receive(request)
+    }
+
+    // Host-only binding still requires canonical conversation/outbox review
+    // by the caller. This module cannot grant execution or project Connected.
+    fn bind(&mut self, route: &Route, workspace_id: &str) -> Result<Status, &'static str> {
+        if self.closed {
+            return Err("HELIUM_LINK_CLOSED");
+        }
+        self.routes.bind(route, workspace_id)
+    }
+
+    fn status(&self, route: &Route) -> Result<Status, &'static str> {
+        if self.closed {
+            return Err("HELIUM_LINK_CLOSED");
+        }
+        self.routes.status(route)
+    }
+
+    fn seal_status(&mut self, route: &Route) -> Result<Vec<u8>, &'static str> {
+        if self.closed {
+            return Err("HELIUM_LINK_CLOSED");
+        }
+        let result = (|| {
+            let status = self.status(route)?;
+            let payload = serde_json::to_string(&Reply::Status { value: status })
+                .map_err(|_| "HELIUM_SERIALIZE_FAILED")?;
+            let seq = self.outgoing + 1;
+            if seq > MAX_SAFE_INTEGER || payload.len() > MAX_SIGNED_PAYLOAD {
+                return Err("HELIUM_SIGNED_SEQUENCE");
+            }
+            let mac = frame_mac(&self.key, b"host-to-client", seq, &payload)
+                .finalize().into_bytes().into();
+            let bytes = serde_json::to_vec(&SignedMetadata { seq, payload, mac })
+                .map_err(|_| "HELIUM_SERIALIZE_FAILED")?;
+            if bytes.len() > MAX_FRAME {
+                return Err("HELIUM_FRAME_SIZE");
+            }
+            self.outgoing = seq;
+            Ok(bytes)
+        })();
+        if result.is_err() {
+            self.close();
+        }
+        result
+    }
+
+    fn revoke_workspace(&mut self, workspace_id: &str) {
+        self.routes.revoke_workspace(workspace_id);
+    }
+
+    fn close(&mut self) {
+        self.closed = true;
+        self.key.fill(0);
+        self.routes = ConnectionRoutes::default();
+    }
+}
+
+impl Drop for PairedRoutes {
+    fn drop(&mut self) {
+        self.close();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -497,6 +738,94 @@ mod tests {
         routes.receive(Request::Attach { route: make(12) }).unwrap();
         routes.bind(&make(12), "workspace-01").unwrap();
         assert_eq!(routes.entries.len(), MAX_ROUTES);
+    }
+
+
+    fn pairing_fixture() -> (PairedRoutes, [u8; 32]) {
+        let offer = PairingOffer::issue(&"a".repeat(32)).unwrap();
+        assert_eq!(offer.operator_code().unwrap().len(), 64);
+        let secret = offer.secret;
+        let id = offer.extension_id.clone();
+        let nonce = [9; 32];
+        let (pending, challenge) = offer.challenge(&format!("chrome-extension://{id}/"),
+            PairHello { extension_id: id.clone(), client_nonce: nonce }).unwrap();
+        pair_mac(&secret, b"host-proof", &id, &nonce, &challenge.host_nonce)
+            .verify_slice(&challenge.host_proof).unwrap();
+        let proof = pair_mac(&secret, b"client-proof", &id, &nonce, &challenge.host_nonce)
+            .finalize().into_bytes().into();
+        let key = pair_mac(&secret, b"session-key", &id, &nonce, &challenge.host_nonce)
+            .finalize().into_bytes().into();
+        (pending.finish(&proof).unwrap(), key)
+    }
+
+    fn signed_request(key: &[u8; 32], seq: u64, request: &Request) -> Vec<u8> {
+        let payload = serde_json::to_string(request).unwrap();
+        let mac = frame_mac(key, b"client-to-host", seq, &payload).finalize().into_bytes().into();
+        serde_json::to_vec(&SignedMetadata { seq, payload, mac }).unwrap()
+    }
+
+    #[test]
+    fn pairing_rejects_wrong_origin_expiry_and_reflected_proof() {
+        let id = "a".repeat(32);
+        let hello = || PairHello { extension_id: id.clone(), client_nonce: [9; 32] };
+        let origin = format!("chrome-extension://{id}/");
+        assert!(PairingOffer::issue(&id).unwrap()
+            .challenge("chrome-extension://bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/", hello()).is_err());
+        let mut expired = PairingOffer::issue(&id).unwrap();
+        expired.expires = Instant::now();
+        assert!(expired.operator_code().is_err());
+        assert!(expired.challenge(&origin, hello()).is_err());
+        let (pending, challenge) = PairingOffer::issue(&id).unwrap().challenge(&origin, hello()).unwrap();
+        assert!(pending.finish(&challenge.host_proof).is_err());
+        let (mut pending, _) = PairingOffer::issue(&id).unwrap().challenge(&origin, hello()).unwrap();
+        let proof = pair_mac(&pending.offer.secret, b"client-proof", &id, &[9; 32], &pending.host_nonce)
+            .finalize().into_bytes().into();
+        pending.deadline = Instant::now();
+        assert!(pending.finish(&proof).is_err());
+    }
+
+    #[test]
+    fn paired_route_signs_status_and_rejects_replay_without_rebinding() {
+        let (mut paired, key) = pairing_fixture();
+        let route = route();
+        let bytes = signed_request(&key, 1, &Request::Attach { route: route.clone() });
+        assert_eq!(paired.receive(&bytes), Ok(None));
+        assert_eq!(paired.bind(&route, "workspace-01").unwrap().status, ConnectionStatus::Disconnected);
+        let signed: SignedMetadata = serde_json::from_slice(&paired.seal_status(&route).unwrap()).unwrap();
+        assert_eq!(signed.seq, 1);
+        frame_mac(&key, b"host-to-client", signed.seq, &signed.payload)
+            .verify_slice(&signed.mac).unwrap();
+        assert!(frame_mac(&key, b"client-to-host", signed.seq, &signed.payload)
+            .verify_slice(&signed.mac).is_err());
+        assert_eq!(paired.receive(&bytes), Err("HELIUM_SIGNED_SEQUENCE"));
+        assert!(paired.routes.entries.is_empty());
+        assert_eq!(paired.status(&route), Err("HELIUM_LINK_CLOSED"));
+    }
+
+    #[test]
+    fn paired_route_rejects_tampering_foreign_link_and_unsigned_commands() {
+        let (mut first, key) = pairing_fixture();
+        let attach = Request::Attach { route: route() };
+        let mut frame: SignedMetadata = serde_json::from_slice(&signed_request(&key, 1, &attach)).unwrap();
+        frame.payload.push(' ');
+        assert_eq!(first.receive(&serde_json::to_vec(&frame).unwrap()), Err("HELIUM_SIGNED_PROOF"));
+        let (mut other, _) = pairing_fixture();
+        assert_eq!(other.receive(&signed_request(&key, 1, &attach)), Err("HELIUM_SIGNED_PROOF"));
+        let (mut unsigned, _) = pairing_fixture();
+        assert_eq!(unsigned.receive(&serde_json::to_vec(&attach).unwrap()), Err("HELIUM_SIGNED_FRAME"));
+        let (mut stopped, key) = pairing_fixture();
+        stopped.close();
+        assert_eq!(stopped.receive(&signed_request(&key, 1, &attach)), Err("HELIUM_LINK_CLOSED"));
+    }
+
+    #[test]
+    fn authenticated_metadata_still_cannot_submit_or_self_assign() {
+        let (mut paired, key) = pairing_fixture();
+        let payload = r#"{"type":"send","prompt":"synthetic"}"#.to_owned();
+        let mac = frame_mac(&key, b"client-to-host", 1, &payload).finalize().into_bytes().into();
+        let frame = serde_json::to_vec(&SignedMetadata { seq: 1, payload, mac }).unwrap();
+        assert_eq!(paired.receive(&frame), Err("HELIUM_INVALID_REQUEST"));
+        assert!(paired.routes.entries.is_empty());
     }
 
 }
