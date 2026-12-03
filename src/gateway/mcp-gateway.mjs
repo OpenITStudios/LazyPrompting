@@ -59,7 +59,12 @@ try{
         Object.keys(req.params).sort().join(",")!=="action,nativeCatalog") ||
       (action==="execute" && (Object.keys(req.params).some(k=>
          !["action","code","goal","browser","agent","receipt","repository","nativeCatalog",
-           "effectToken","handoffWorkspaceId","handoffStatus","effectPolicy","workspaceGoal"].includes(k)) ||
+           "effectToken","handoffWorkspaceId","handoffStatus","effectPolicy","workspaceGoal","heliumBinding"].includes(k)) ||
+       (Object.hasOwn(req.params,"heliumBinding") &&
+        (!req.params.heliumBinding || typeof req.params.heliumBinding!=="object" ||
+         Array.isArray(req.params.heliumBinding) ||
+         ["goal","browser","agent","receipt","repository","handoffWorkspaceId","handoffStatus","effectPolicy"]
+           .some(k=>Object.hasOwn(req.params,k)))) ||
        (Object.hasOwn(req.params,"effectPolicy") &&
         (!req.params.effectPolicy || typeof req.params.effectPolicy!=="object" ||
          Array.isArray(req.params.effectPolicy))) ||
@@ -109,7 +114,7 @@ try{
       req.params.repository??null,req.params.nativeCatalog??null,
       nativeEffect,req.params.handoffWorkspaceId??null,
       req.params.handoffStatus??null,req.params.effectPolicy??null,
-      req.params.workspaceGoal??null);
+      req.params.workspaceGoal??null,req.params.heliumBinding??null);
    }catch{
     result={status:"ERROR",code:"CODE_MODE_EFFECT_RECONCILE_REQUIRED"};
    }finally{

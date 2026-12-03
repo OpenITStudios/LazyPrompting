@@ -11,6 +11,7 @@ import {MAX_TOOL_RESULT,
  validateNativeCodeModeHandoff,
  validateNativeCodeModeRepository,
  validateNativeCodeModeWorkspaceGoal,
+ validateNativeCodeModeHeliumBinding,
  validateNativeCodeModeGoal} from "./code-mode-bindings.mjs";
 export {
  validateNativeCodeModeBrowser,
@@ -21,6 +22,7 @@ export {
  validateNativeCodeModeHandoff,
  validateNativeCodeModeRepository,
  validateNativeCodeModeWorkspaceGoal,
+ validateNativeCodeModeHeliumBinding,
  validateNativeCodeModeGoal} from "./code-mode-bindings.mjs";
 import {getCapability} from "./capability-registry.mjs";
 import {prepareManualHandoff,validateManualHandoffArguments,
@@ -98,6 +100,11 @@ const METADATA = Object.freeze({
     name:"workspace_goal.status",effect:"READ",
     requiresNativeWorkspaceLease:true,
     description:"Read one native-approved ChatGPT goal status in the already owned workspace; no send, worker, QA or permission grant",
+    inputSchema:{type:"object",properties:{},additionalProperties:false}
+  },
+  "helium.binding": {
+    name:"helium.binding",effect:"READ",requiresNativeWorkspaceLease:true,
+    description:"Read the explicit native Helium binding receipt from before this program; snapshot only, no live readiness or execution grant",
     inputSchema:{type:"object",properties:{},additionalProperties:false}
   },
   "handoff.reconcile": {
@@ -194,7 +201,7 @@ export async function executeCodeMode(source, {invoke,search,describe,
  nativeGoal=null,nativeBrowser=null,nativeAgent=null,nativeReceipt=null,
  nativeRepository=null,nativeCatalog=null,checkpoint=null,
  nativeEffect=null,handoffWorkspaceId=null,nativeHandoffStatus=null,
- nativeEffectPolicy=null,nativeWorkspaceGoal=null} = {}) {
+ nativeEffectPolicy=null,nativeWorkspaceGoal=null,nativeHeliumBinding=null} = {}) {
   if (typeof source !== "string" || !source.trim() || source.length > MAX_CODE ||
       typeof invoke !== "function")
     return {status:"ERROR", code:"CODE_MODE_INVALID_INPUT"};
@@ -207,6 +214,7 @@ export async function executeCodeMode(source, {invoke,search,describe,
   let attachedNativeCatalog = null;
   let attachedHandoffStatus = null;
   let attachedWorkspaceGoal = null;
+  let attachedHeliumBinding = null;
   let effectAttempted = false;
   let reviewAttempted = false;
   let reviewedNextStep = null;
@@ -278,6 +286,14 @@ export async function executeCodeMode(source, {invoke,search,describe,
   }catch{
     return {status:"ERROR",code:"CODE_MODE_WORKSPACE_GOAL_INVALID"};
   }
+  try {
+    if(nativeHeliumBinding!==null){
+      attachedHeliumBinding=validateNativeCodeModeHeliumBinding(nativeHeliumBinding);
+      if([nativeGoal,nativeBrowser,nativeAgent,nativeReceipt,nativeRepository,nativeHandoffStatus,nativeEffectPolicy,handoffWorkspaceId].some(v=>v!==null)||
+         (attachedWorkspaceGoal!==null&&attachedWorkspaceGoal.workspaceId!==attachedHeliumBinding.workspaceId))
+        throw Error("CODE_MODE_HELIUM_BINDING_INVALID");
+    }
+  }catch{return {status:"ERROR",code:"CODE_MODE_HELIUM_BINDING_INVALID"};}
   let syntax;
   try {
     syntax = parse(source, {
@@ -497,6 +513,10 @@ export async function executeCodeMode(source, {invoke,search,describe,
             if(node.arguments.length!==0)fail("CODE_MODE_ARGUMENTS_INVALID");
             if(attachedWorkspaceGoal===null)fail("CODE_MODE_CAPABILITY_DENIED");
             response={status:"OK",structuredContent:attachedWorkspaceGoal};
+          } else if (path === "helium.binding") {
+            if(node.arguments.length!==0)fail("CODE_MODE_ARGUMENTS_INVALID");
+            if(attachedHeliumBinding===null)fail("CODE_MODE_CAPABILITY_DENIED");
+            response={status:"OK",structuredContent:attachedHeliumBinding};
           } else if (path === "handoff.reconcile") {
             if(node.arguments.length!==0) fail("CODE_MODE_ARGUMENTS_INVALID");
             if(attachedHandoffStatus===null) fail("CODE_MODE_CAPABILITY_DENIED");

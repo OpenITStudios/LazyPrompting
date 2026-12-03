@@ -219,6 +219,9 @@ fn call(params: &Value) -> Result<Value, String> {
                             "handoffWorkspaceId":{"type":"string",
                                 "pattern":"^workspace-(0[1-9]|10)$",
                                 "description":"Existing workspace lease for one host-reviewed manual draft; no send"},
+                            "heliumWorkspaceId":{"type":"string",
+                                "pattern":"^workspace-(0[1-9]|10)$",
+                                "description":"Explicit native metadata binding before interpretation; existing lease required; optional same goalWorkspaceId only; no send"},
                             "goalWorkspaceId":{"type":"string",
                                 "pattern":"^workspace-(0[1-9]|10)$",
                                 "description":"Existing owned workspace for read-only approved ChatGPT goal status; no send"}},
@@ -227,7 +230,7 @@ fn call(params: &Value) -> Result<Value, String> {
                     return Ok(json!({"name":name,"description":description,
                         "inputSchema":schema,
                         "effect":if action=="execute" {
-                            "READ_OR_HOST_MANUAL_DRAFT"
+                            "READ_OR_HOST_MANUAL_DRAFT_OR_LOCAL_BINDING"
                         }else{"READ_ONLY"}}));
                 }
                 let arguments = object_or_parsed(&input["arguments"])?;
@@ -247,6 +250,7 @@ fn call(params: &Value) -> Result<Value, String> {
                                 | "repositoryStatus"
                                 | "handoffWorkspaceId"
                                 | "goalWorkspaceId"
+                                | "heliumWorkspaceId"
                                 | "effectPolicy"
                         )
                     };
@@ -311,6 +315,12 @@ fn call(params: &Value) -> Result<Value, String> {
                                    .any(|key| object.contains_key(*key))
                                 || (object.contains_key("handoffWorkspaceId")
                                     && arguments["handoffWorkspaceId"] != arguments["goalWorkspaceId"])))
+                        || (object.contains_key("heliumWorkspaceId")
+                            && (!arguments["heliumWorkspaceId"].as_str().is_some_and(crate::workspace_id::is_valid)
+                                || object.keys().any(|key| !matches!(key.as_str(),
+                                    "code" | "heliumWorkspaceId" | "goalWorkspaceId"))
+                                || (object.contains_key("goalWorkspaceId")
+                                    && arguments["goalWorkspaceId"] != arguments["heliumWorkspaceId"])))
                         || !receipt_ok
                     {
                         return Err("INVALID_ARGUMENTS".into());
@@ -492,7 +502,8 @@ mod tests {
         let spec = call(&json!({"name":"describe_capability",
             "arguments":{"name":"code_mode.execute"}}))
         .unwrap();
-        assert_eq!(spec["effect"], "READ_OR_HOST_MANUAL_DRAFT");
+        assert_eq!(spec["effect"], "READ_OR_HOST_MANUAL_DRAFT_OR_LOCAL_BINDING");
+        assert_eq!(spec["inputSchema"]["properties"]["heliumWorkspaceId"]["pattern"], "^workspace-(0[1-9]|10)$");
         assert_eq!(spec["inputSchema"]["properties"]["code"]["maxLength"], 4096);
         assert_eq!(spec["inputSchema"]["properties"]["runId"]["maxLength"], 69);
         assert_eq!(
@@ -874,6 +885,19 @@ mod tests {
             assert_eq!(super::call(&json!({"name":"invoke_capability",
                 "arguments":{"name":"helium_connection.ensure","arguments":extra}})),
                 Err("INVALID_ARGUMENTS".into()));
+        }
+    }
+
+    #[test]
+    fn code_mode_helium_scope_rejects_mixed_or_foreign_targets() {
+        for args in [
+            json!({"code":"return 1;","heliumWorkspaceId":"workspace-11"}),
+            json!({"code":"return 1;","heliumWorkspaceId":"workspace-01","workspaceId":"workspace-01"}),
+            json!({"code":"return 1;","heliumWorkspaceId":"workspace-01","handoffWorkspaceId":"workspace-01"}),
+            json!({"code":"return 1;","heliumWorkspaceId":"workspace-01","goalWorkspaceId":"workspace-02"}),
+        ] {
+            assert_eq!(super::call(&json!({"name":"invoke_capability","arguments":{
+                "name":"code_mode.execute","arguments":args}})), Err("INVALID_ARGUMENTS".into()));
         }
     }
 

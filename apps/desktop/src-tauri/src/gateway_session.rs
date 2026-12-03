@@ -235,6 +235,7 @@ impl GatewaySession {
         native_catalog: Value,
         handoff_status: Option<Value>,
         workspace_goal_status: Option<Value>,
+        helium_binding: Option<Value>,
         handoff_workspace: Option<&str>,
         mut invoke_native_effect: impl FnMut(&str, &Value) -> Result<Value, String>,
     ) -> Result<Value, String> {
@@ -249,6 +250,7 @@ impl GatewaySession {
                     || handoff_workspace.is_some()
                     || handoff_status.is_some()
                     || workspace_goal_status.is_some()
+                    || helium_binding.is_some()
                     || effect_policy.is_some()))
             || (action == "execute"
                 && !code.is_some_and(|text| !text.trim().is_empty() && text.len() <= 4096))
@@ -301,6 +303,23 @@ impl GatewaySession {
                 return Err("CODE_MODE_WORKSPACE_GOAL_INVALID".into());
             }
             params["workspaceGoal"] = approved;
+        }
+        if let Some(binding) = helium_binding {
+            if handoff_workspace.is_some() || handoff_status.is_some()
+                || ["goal","browser","agent","receipt","repository","effectPolicy"].iter().any(|k| params.get(*k).is_some()) {
+                return Err("CODE_MODE_HELIUM_SCOPE_INVALID".into());
+            }
+            if binding["source"] != "NATIVE_HELIUM_BINDING_RECEIPT"
+                || !binding["workspaceId"].as_str().is_some_and(crate::workspace_id::is_valid)
+                || binding["status"] != "BOUND_METADATA_ONLY"
+                || !binding["localBindingRevision"].as_u64().is_some_and(|n| (1..=9_007_199_254_740_991).contains(&n))
+                || binding["snapshotOnly"] != true || binding["automationEnabled"] != false
+                || binding["nextPromptAllowed"] != false
+                || binding.as_object().is_none_or(|o| o.len()!=7)
+                || params.get("workspaceGoal").is_some_and(|goal| goal["workspaceId"]!=binding["workspaceId"]) {
+                return Err("CODE_MODE_HELIUM_BINDING_INVALID".into());
+            }
+            params["heliumBinding"] = binding;
         }
         if let Some(status) = handoff_status {
             if status["source"] != "NATIVE_MANUAL_DRAFT_INBOX"

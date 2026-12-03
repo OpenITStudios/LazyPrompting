@@ -140,6 +140,16 @@ export function validateNativeCodeModeCatalog(value) {
 }
 // Only an authenticated native owner may inject this exact workspace
 // checkpoint projection. A digest or model text never grants authority.
+export function validateNativeCodeModeHeliumBinding(value){
+ if(!exactKeys(value,["source","workspaceId","status","localBindingRevision",
+    "snapshotOnly","automationEnabled","nextPromptAllowed"])||
+    value.source!=="NATIVE_HELIUM_BINDING_RECEIPT"||!WORKSPACE.test(value.workspaceId??"")||
+    value.status!=="BOUND_METADATA_ONLY"||!Number.isSafeInteger(value.localBindingRevision)||
+    value.localBindingRevision<1||value.snapshotOnly!==true||
+    value.automationEnabled!==false||value.nextPromptAllowed!==false)
+   throw Error("CODE_MODE_HELIUM_BINDING_INVALID");
+ return JSON.parse(JSON.stringify(value));
+}
 export function validateNativeCodeModeWorkspaceGoal(value){
  if(!exactKeys(value,["source","schemaVersion","workspaceId","goalId",
     "goalRevision","checkpointVersion","phase","chatState","pendingTask",

@@ -25,8 +25,26 @@ assert.deepEqual(catalog.builtins.map(x=>x.name),
  ["capabilities.search","capabilities.describe","goal.status","workspace.location",
   "goal.report","goal.receipt","agent.status","agent.effect_policy",
   "checkpoint.summary",
-  "repo.status","capabilities.native","workspace_goal.status",
+  "repo.status","capabilities.native","workspace_goal.status","helium.binding",
   "handoff.reconcile","handoff.prepare","handoff.review","handoff.continue"]);
+// Detached receipt: explicit native preflight, never an interpreter effect.
+const heliumReceipt={source:"NATIVE_HELIUM_BINDING_RECEIPT",workspaceId:"workspace-01",
+ status:"BOUND_METADATA_ONLY",localBindingRevision:1,snapshotOnly:true,
+ automationEnabled:false,nextPromptAllowed:false};
+const heliumCode="return await tools.helium.binding();";
+const executeHelium=(code,binding)=>gateway.executeNativeCode(code,
+ null,null,null,null,null,null,null,null,null,null,null,binding);
+assert.equal((await executeHelium(heliumCode,null)).code,"CODE_MODE_CAPABILITY_DENIED");
+const helium=await executeHelium(heliumCode,heliumReceipt);
+assert.equal(helium.status,"OK");
+assert.deepEqual(helium.structuredContent.value,heliumReceipt);
+assert.equal((await executeHelium("return await tools.helium.binding({workspaceId:'workspace-02'});",heliumReceipt)).code,"CODE_MODE_ARGUMENTS_INVALID");
+assert.equal((await executeHelium("return await tools.helium_connection.ensure();",heliumReceipt)).code,"CODE_MODE_CAPABILITY_DENIED");
+for(const invalid of [{...heliumReceipt,automationEnabled:true},{...heliumReceipt,nextPromptAllowed:true},
+ {...heliumReceipt,localBindingRevision:0},{...heliumReceipt,secret:"fixture"},
+ {...heliumReceipt,workspaceId:"workspace-11"},{...heliumReceipt,snapshotOnly:false}]){
+ assert.equal((await executeHelium(heliumCode,invalid)).code,"CODE_MODE_HELIUM_BINDING_INVALID");
+}
 assert.equal(gateway.describe("capabilities.search").code,"UNKNOWN_CAPABILITY");
 async function run(code) {
   return gateway.invoke("code_mode.execute",{code});

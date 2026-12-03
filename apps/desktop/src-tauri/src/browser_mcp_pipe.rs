@@ -327,7 +327,7 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                 action=="execute" && o.len()>=1 && o.len()<=9 &&
                                 o.keys().all(|key|matches!(key.as_str(),
                                     "code"|"runId"|"workspaceId"|"agentRunId"|"receipt"|
-                                    "repositoryStatus"|"handoffWorkspaceId"|"goalWorkspaceId"|"effectPolicy")) &&
+                                    "repositoryStatus"|"handoffWorkspaceId"|"goalWorkspaceId"|"effectPolicy"|"heliumWorkspaceId")) &&
                                 args["code"].as_str().is_some_and(|code|
                                     !code.trim().is_empty() && code.len()<=4096) &&
                                 (!o.contains_key("repositoryStatus") ||
@@ -350,6 +350,12 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                         .all(|key|!o.contains_key(*key)) &&
                                      (!o.contains_key("handoffWorkspaceId") ||
                                         args["handoffWorkspaceId"]==args["goalWorkspaceId"]))) &&
+                                (!o.contains_key("heliumWorkspaceId") ||
+                                    (args["heliumWorkspaceId"].as_str().is_some_and(crate::workspace_id::is_valid) &&
+                                     o.keys().all(|key| matches!(key.as_str(),
+                                        "code" | "heliumWorkspaceId" | "goalWorkspaceId")) &&
+                                     (!o.contains_key("goalWorkspaceId") ||
+                                        args["goalWorkspaceId"] == args["heliumWorkspaceId"]))) &&
                                 (!o.contains_key("receipt") || (
                                     o.contains_key("runId") &&
                                     args["receipt"].as_object().is_some_and(|fields|
@@ -471,6 +477,25 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                             .map_err(str::to_owned)?;
                                         (Some(ws.to_owned()),Some(status))
                                     }else{(None,None)};
+                                // An explicit outer native request, not a JS callback:
+                                // recovery reads use this same gateway, so complete
+                                // binding before request_code_mode holds its lock.
+                                let (helium_binding,helium_key)=
+                                    if let Some(ws)=args["heliumWorkspaceId"].as_str(){
+                                        let caller=client.unwrap();
+                                        leases.require_owned(ws,caller).map_err(str::to_owned)?;
+                                        let owner=leases.clone();
+                                        let key=ws.to_owned();
+                                        let revision=app.state::<crate::helium_native_message::HeliumLink>()
+                                            .ensure_workspace(&app,ws,move||owner.require_owned(&key,caller))
+                                            .await.map_err(str::to_owned)?;
+                                        leases.require_owned(ws,caller).map_err(str::to_owned)?;
+                                        (Some(json!({"source":"NATIVE_HELIUM_BINDING_RECEIPT",
+                                            "workspaceId":ws,"status":"BOUND_METADATA_ONLY",
+                                            "localBindingRevision":revision,
+                                            "snapshotOnly":true,"automationEnabled":false,
+                                            "nextPromptAllowed":false})),Some(ws.to_owned()))
+                                    }else{(None,None)};
                                 let (workspace_goal_status,workspace_goal_key)=
                                     if let Some(ws)=args["goalWorkspaceId"].as_str(){
                                         leases.require_owned(ws,client.unwrap())
@@ -521,7 +546,7 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                     gateway.request_code_mode(&action,args["code"].as_str(),
                                         goal,browser,agent,receipt,repository,
                                         effect_policy,native_catalog,handoff_status,
-                                        workspace_goal_status,workspace_for_host.as_deref(),
+                                        workspace_goal_status,helium_binding,workspace_for_host.as_deref(),
                                         move |capability,effect_args|{
                                             if !matches!(capability,
                                                 "workspace_chat.prepare_handoff" |
@@ -599,6 +624,9 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                 if let Some(key)=agent_key {
                                     leases.require_owned(&key,client.unwrap())
                                         .map_err(str::to_owned)?;
+                                }
+                                if let Some(ws)=helium_key {
+                                    leases.require_owned(&ws,client.unwrap()).map_err(str::to_owned)?;
                                 }
                                 if let Some(ws)=workspace_goal_key {
                                     leases.require_owned(&ws,client.unwrap())
