@@ -39,7 +39,7 @@ yes(bookmark.includes('sessionVerified":false'),"navigation is not account/sessi
 yes(!bookmark.includes('document.querySelector') && !bookmark.includes('document.cookie') &&
     !bookmark.includes('chatgpt-send-candidate'),"no ChatGPT page extraction");
 const start=pipe.indexOf('value["manualChatAction"]');
-const end=pipe.indexOf('value["fixtureAction"]',start);
+const end=pipe.indexOf('let request=serde_json::from_value::<BrowserRequest>(value)',start);
 yes(start>0&&end>start,"manual chat action has a distinct branch");
 const manual=pipe.slice(start,end);
 yes(manual.indexOf("chat_manual_handoff::prepare")>=0&&

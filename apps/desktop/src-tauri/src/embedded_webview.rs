@@ -156,34 +156,6 @@ pub(crate) fn browser_address(address: &str) -> Result<tauri::Url, String> {
     Ok(url)
 }
 
-// Debug mode is not a permission to load an arbitrary unpacked extension.
-// Pin manifest plus executable scripts independently of the WebView2 profile.
-#[cfg(windows)]
-fn verify_fixture_extension_assets(extension: &std::path::Path) -> Result<(), &'static str> {
-    use sha2::Digest as _;
-    for (filename, expected_sha256) in [
-        (
-            "manifest.json",
-            "c2a9d9611e8b036b55ff96f6d505c292e5a5d0f6d24821520564f292bd32d2dc",
-        ),
-        (
-            "background.js",
-            "d60b0431b96b6d2c1a835c45635271b3a6c4e08ee2d804bd0d87d9688d283403",
-        ),
-        (
-            "content-script.js",
-            "d135a579fc2f2308203a094e5f183c7fca72f5fe5e6a2ceba45f3fff5f0f9d33",
-        ),
-    ] {
-        let bytes = std::fs::read(extension.join(filename))
-            .map_err(|_| "FIXTURE_EXTENSION_ASSET_MISSING")?;
-        if format!("{:x}", sha2::Sha256::digest(&bytes)) != expected_sha256 {
-            return Err("FIXTURE_EXTENSION_INTEGRITY_MISMATCH");
-        }
-    }
-    Ok(())
-}
-
 // The operator-approved Companion bundle extends the original composer path.
 // Every executable and style asset is byte-pinned before WebView2 admission.
 // One extension in the shared normal profile; never a second competing loader.
@@ -236,13 +208,22 @@ fn verify_operator_composer_assets(extension: &std::path::Path) -> Result<(), &'
     Ok(())
 }
 
-// Debug fixture extensions must never change the ordinary signed-in browser profile.
-fn workspace_profile_leaf(fixture_mode: bool) -> &'static str {
-    if fixture_mode {
-        "fixture-debug"
-    } else {
-        "browser-01"
+// Do not silently redirect an old fixture invocation into the signed-in profile.
+#[cfg(windows)]
+fn reject_retired_fixture_config() -> Result<(), String> {
+    validate_fixture_config(
+        std::env::var_os("LAZY_FIXTURE_BRIDGE_ENABLE").as_deref(),
+        std::env::var_os("LAZY_FIXTURE_EXTENSION_DIR").as_deref(),
+    )
+}
+
+#[cfg(windows)]
+fn validate_fixture_config(enable: Option<&std::ffi::OsStr>, path: Option<&std::ffi::OsStr>)
+    -> Result<(), String> {
+    if enable == Some(std::ffi::OsStr::new("1")) || path.is_some() {
+        return Err("HELIUM_LEGACY_FIXTURE_UNAVAILABLE".into());
     }
+    Ok(())
 }
 
 pub(crate) fn create_workspace_view(
@@ -252,31 +233,22 @@ pub(crate) fn create_workspace_view(
     size: LogicalSize<f64>,
     target: Option<tauri::Url>,
 ) -> Result<tauri::Webview, String> {
-    let fixture_mode = cfg!(all(windows, debug_assertions))
-        && std::env::var("LAZY_FIXTURE_BRIDGE_ENABLE").ok().as_deref() == Some("1");
+    #[cfg(windows)]
+    reject_retired_fixture_config()?;
     let profile = window
         .app_handle()
         .path()
         .app_local_data_dir()
         .map_err(|_| "BROWSER_PROFILE_UNAVAILABLE")?
         .join("browser-profiles")
-        // Ten normal workspaces still share browser-01; debug fixtures are
-        // isolated from the user's signed-in WebView2 profile and cookies.
-        .join(workspace_profile_leaf(fixture_mode));
+        .join("browser-01");
     let popup_app = window.app_handle().clone();
     let popup_label = label.to_owned();
-    // A new normal workspace opens ordinary ChatGPT Chat. The isolated
-    // localhost debug fixture retains its original blank-page startup.
     // Existing mounted workspaces are never navigated by tab switching.
-    let default_address = if fixture_mode {
-        "about:blank"
-    } else {
-        ORDINARY_CHAT_HOME
-    };
     let builder = WebviewBuilder::new(
         label.to_owned(),
         WebviewUrl::External(
-            target.unwrap_or_else(|| default_address.parse().expect("valid default URL")),
+            target.unwrap_or_else(|| ORDINARY_CHAT_HOME.parse().expect("valid default URL")),
         ),
     )
     .data_directory(profile)
@@ -298,50 +270,12 @@ pub(crate) fn create_workspace_view(
     // only after explicit opt-in. This never dispatches a prompt by itself.
     // All child WebViews share one WebView2 browser profile.
     #[cfg(windows)]
-    let operator_composer_enabled = !fixture_mode
-        && std::env::var("LAZY_OPERATOR_COMPOSER_ENABLE")
+    let operator_composer_enabled = std::env::var("LAZY_OPERATOR_COMPOSER_ENABLE")
             .ok()
             .as_deref()
             == Some("1");
-    // The localhost fixture remains isolated and never loads into the
-    // signed-in normal browser profile.
-    // The extension directory is provided by the developer and must contain
-    // our loopback-only fixture manifest. Never install from a remote URL.
     #[cfg(windows)]
-    let builder = if fixture_mode {
-        let path = std::env::var_os("LAZY_FIXTURE_EXTENSION_DIR")
-            .ok_or("FIXTURE_EXTENSION_PATH_REQUIRED")?;
-        let extension =
-            std::fs::canonicalize(path).map_err(|_| "FIXTURE_EXTENSION_PATH_INVALID")?;
-        if !extension.is_dir() || !extension.join("manifest.json").is_file() {
-            return Err("FIXTURE_EXTENSION_MANIFEST_MISSING".into());
-        }
-        // Never install arbitrary extensions into the shared signed-in browser
-        // profile, even in debug builds. Only the strictly loopback fixture
-        // manifest is eligible for this opt-in source experiment.
-        let manifest = std::fs::read_to_string(extension.join("manifest.json"))
-            .map_err(|_| "FIXTURE_EXTENSION_MANIFEST_UNREADABLE")?;
-        let config: serde_json::Value =
-            serde_json::from_str(&manifest).map_err(|_| "FIXTURE_EXTENSION_MANIFEST_INVALID")?;
-        if config["manifest_version"] != 3
-            || config["host_permissions"] != serde_json::json!(["http://127.0.0.1/*"])
-            || config["permissions"] != serde_json::json!(["storage"])
-            || config.get("externally_connectable").is_some()
-            || config["content_scripts"].as_array().is_none_or(|scripts| {
-                scripts.len() != 1
-                    || scripts[0]["matches"] != serde_json::json!(["http://127.0.0.1/*"])
-                    || scripts[0]["all_frames"] != false
-            })
-        {
-            return Err("FIXTURE_EXTENSION_SCOPE_REJECTED".into());
-        }
-        // WebView2 does not copy the extension. Pin source files before
-        // admitting the debug-only extension into its isolated test profile.
-        verify_fixture_extension_assets(&extension).map_err(str::to_owned)?;
-        builder
-            .browser_extensions_enabled(true)
-            .extensions_path(extension)
-    } else if operator_composer_enabled {
+    let builder = if operator_composer_enabled {
         // The NSIS package ships the same byte-verified Companion files.
         // Explicit directory override remains available for source/dev use.
         let path = std::env::var_os("LAZY_OPERATOR_COMPOSER_DIR")
@@ -905,15 +839,22 @@ mod tests {
         ));
     }
 
+    #[cfg(windows)]
     #[test]
-    fn fixture_profile_is_separate_from_signed_in_workspace() {
-        assert_eq!(super::workspace_profile_leaf(false), "browser-01");
-        assert_eq!(super::workspace_profile_leaf(true), "fixture-debug");
-        assert_ne!(
-            super::workspace_profile_leaf(false),
-            super::workspace_profile_leaf(true)
-        );
+    fn retired_fixture_settings_never_select_the_normal_profile() {
+        use std::ffi::OsStr;
+        assert_eq!(super::validate_fixture_config(None, None), Ok(()));
+        assert_eq!(super::validate_fixture_config(Some(OsStr::new("0")), None), Ok(()));
+        for (enable, path) in [
+            (Some(OsStr::new("1")), None),
+            (None, Some(OsStr::new("old-fixture"))),
+            (Some(OsStr::new("0")), Some(OsStr::new("old-fixture"))),
+        ] {
+            assert_eq!(super::validate_fixture_config(enable, path),
+                Err("HELIUM_LEGACY_FIXTURE_UNAVAILABLE".into()));
+        }
     }
+
     #[test]
     fn only_ten_canonical_slots() {
         for n in 1..=10 {
@@ -936,18 +877,9 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn fixture_extension_assets_are_pinned() {
-        let extension =
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../browser-extension");
-        assert_eq!(super::verify_fixture_extension_assets(&extension), Ok(()));
-    }
-
-    #[cfg(windows)]
-    #[test]
     #[ignore = "requires a Windows desktop session with WebView2"]
     fn webview2_shares_one_browser_profile_and_saves_background_memory() {
-        use super::{hide_embedded_views, mount_embedded_view, ViewBounds};
-        use crate::browser_mcp_pipe::{request_at, start_at};
+        use super::{create_workspace_view, hide_embedded_views, mount_embedded_view, ViewBounds};
         use std::{sync::mpsc, time::Duration};
         use tauri::Manager;
         use webview2_com::Microsoft::Web::WebView2::Win32::{
@@ -978,21 +910,17 @@ mod tests {
             format!("com.openitstudios.browsertest-{}", std::process::id());
         context.config_mut().app.windows[0].visible = false;
         let (tx, rx) = mpsc::channel();
-        let pipe = format!(r"\\.\pipe\lazyprompting-{:032x}", std::process::id());
         let app = tauri::Builder::default()
             .any_thread()
+            .manage(crate::browser_support_tabs::BrowserSupportTabs::default())
+            .manage(crate::browser_downloads::DownloadGate::default())
+            .manage(crate::browser_site_permissions::BrowserSitePermissions::default())
+            .manage(crate::browser_observation::BrowserObservation::default())
             .setup(move |app| {
                 let handle = app.handle().clone();
-                start_at(handle.clone(), pipe.clone())?;
                 tauri::async_runtime::spawn(async move {
                     let result = async {
                         let main = handle.get_webview("main").ok_or("MAIN_WEBVIEW_MISSING")?;
-                        let invalid_goal = request_at(&pipe, serde_json::json!({
-                            "goalAction":"start","arguments":{"objective":"Incomplete scope"}
-                        })).await;
-                        if !matches!(invalid_goal, Err(code) if code == "INVALID_GOAL_SCOPE") {
-                            return Err("MCP accepted a goal without a complete scope".into());
-                        }
                         let window = main.window();
                         let workspace = "workspace-01".to_owned();
                         let bounds = || ViewBounds {
@@ -1001,32 +929,10 @@ mod tests {
                             width: 320.0,
                             height: 240.0,
                         };
-                        mount_embedded_view(
-                            main.clone(),
-                            window.clone(),
-                            workspace.clone(),
-                            bounds(),
-                            None,
-                        )
-                        .await?;
-                        let browser = handle.get_webview("browser-01").ok_or("BROWSER_MISSING")?;
-                        let request = || serde_json::json!({"workspaceId":"workspace-01","action":"location"});
-                        let location = request_at(&pipe, request()).await?;
-                        if location["url"] != "about:blank" {
-                            return Err("MCP did not reach the open browser".into());
-                        }
-                        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.map_err(|e| e.to_string())?;
-                        let address = format!("http://{}/", listener.local_addr().map_err(|e| e.to_string())?);
-                        let response = tokio::spawn(async move {
-                            use tokio::io::{AsyncReadExt, AsyncWriteExt};
-                            let (mut stream, _) = listener.accept().await?;
-                            let mut request = [0u8; 4096];
-                            let _ = stream.read(&mut request).await?;
-                            stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 24\r\nConnection: close\r\n\r\n<title>Workspace</title>").await
-                        });
-                        request_at(&pipe, serde_json::json!({"workspaceId":"workspace-01","action":"navigate","address":address})).await?;
-                        tokio::time::timeout(Duration::from_secs(5), response).await
-                            .map_err(|e| e.to_string())?.map_err(|e| e.to_string())?.map_err(|e| e.to_string())?;
+                        let (position, size) = super::validated_bounds(&bounds())?;
+                        let blank = Url::parse("about:blank").unwrap();
+                        let browser = create_workspace_view(&window, "browser-01",
+                            position, size, Some(blank.clone()))?;
                         let origin = Url::parse("https://profile-check.invalid/").unwrap();
                         let cookie =
                             tauri::webview::Cookie::build(("lp_profile_check", "synthetic"))
@@ -1038,14 +944,9 @@ mod tests {
                         browser.set_cookie(cookie).map_err(|e| e.to_string())?;
                         for n in 2..=10 {
                             let workspace = format!("workspace-{n:02}");
-                            if n <= 5 {
-                                let opened = request_at(&pipe, serde_json::json!({"workspaceId":workspace,"action":"open"})).await?;
-                                if opened["open"] != true {
-                                    return Err(format!("MCP failed to open {workspace}"));
-                                }
-                            } else {
-                                mount_embedded_view(main.clone(), window.clone(), workspace, bounds(), None).await?;
-                            }
+                            let (position, size) = super::validated_bounds(&bounds())?;
+                            create_workspace_view(&window, &super::label_for(&workspace)?,
+                                position, size, Some(blank.clone()))?;
                             let tab = handle
                                 .get_webview(&format!("browser-{n:02}"))
                                 .ok_or("BROWSER_MISSING")?;

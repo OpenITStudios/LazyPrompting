@@ -28,10 +28,7 @@ Run `npm run test:browser-extension-fixture` for a synthetic DOM/Chrome-runtime
 test. The fixture page is at `tests/fixtures/chat-ui/`. A real WebView2
 extension installation has **not** been demonstrated by this test.
 
-Next work must prove the Windows Tauri/WebView2 MV3 extension lifecycle on a
-disposable profile, then choose **one** authenticated host↔extension message
-transport. Do not use arbitrary `window.postMessage` from chatgpt.com as a
-privileged command channel, and never expose web-originated approval flags.
+The native WebView2 fixture loader is retired. The retained assets are offline test fixtures only, not an installation path. Helium Companion is the active browser integration. Do not expose web-originated approval flags.
 
 The final ChatGPT-site adapter and unattended loop remain gated by documented
 host authorization and policy verification. A separate send-only UI action is
@@ -62,17 +59,6 @@ test against a synthetic DOM. No ChatGPT output is read.
 
 The former installed debug-only MCP send/status capabilities and native bridge state are removed. The native pipe rejects the old request field; the original fixed synthetic DOM script is retained only for offline VM regression. The separate Node test bridge and loopback extension remain available for isolated tests, not normal MCP startup or ChatGPT transport. See [historical native fixture QA](../../../docs/validation/chat-fixture-native-webview-2026-11-11.md). Current retirement regressions are authored, NOT_EXECUTED.
 
-## Immutable fixture bundle / profile isolation
+## Offline fixture integrity
 
-Native debug runs now use `browser-profiles/fixture-debug`; the user-facing
-signed-in workspace profile `browser-profiles/browser-01` is unchanged.
-The Rust loader verifies SHA-256 of **all three** files
-(`manifest.json`, `background.js`, `content-script.js`) before attempting
-installation. Updating any of those files requires updating the pinned
-hashes **and** running `npm run test:fixture-extension-integrity`.
-No file should be modified in an installed extension directory in place.
-
-This does **not** guarantee that WebView2 installed the extension.
-There is no privileged page-to-host message interface in the retained offline
-fixture. The legacy debug-profile loader remains with the held desktop consumers. A trusted extension-to-host status transport for untrusted pages,
-Gate 0, and real Windows tests remain separate.
+The original loopback manifest and scripts retain their independent hash checks in `npm run test:fixture-extension-integrity`. The installed desktop no longer loads them. Old fixture enable/path configuration is rejected rather than redirected into the signed-in workspace profile. Existing profile data is untouched. The ordinary legacy desktop Companion loader remains byte-pinned until its UI consumers migrate. No installed test has been run.
