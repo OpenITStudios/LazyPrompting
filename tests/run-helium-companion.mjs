@@ -1,7 +1,10 @@
 /* Single production Helium manifest contract, authored not run. */
 import assert from "node:assert/strict";
-import {readFile} from "node:fs/promises";
-import {heliumManifest,nativeHostManifest} from "../scripts/package-helium-companion.mjs";
+import {readFile,mkdtemp,mkdir,writeFile,copyFile,rm,readdir} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {fileURLToPath} from "node:url";
+import {heliumManifest,nativeHostManifest,packageHelium} from "../scripts/package-helium-companion.mjs";
 const read=async path=>readFile(new URL("../"+path,import.meta.url),"utf8");
 const canonical="apps/desktop/browser-extension/chatgpt-composer/";
 const source=JSON.parse(await read(canonical+"manifest.json"));
@@ -29,7 +32,13 @@ for(const mutate of [
  m=>m.content_scripts[0].js.push("../content-script.js"),
  m=>m.content_scripts[0].js.push(m.content_scripts[0].js[0]),
  m=>m.content_scripts[0].all_frames=true,
- m=>m.externally_connectable={matches:["https://chatgpt.com/*"]}
+ m=>m.externally_connectable={matches:["https://chatgpt.com/*"]},
+ m=>m.permissions="",
+ m=>m.host_permissions="https://chatgpt.com/*",
+ m=>m.content_scripts[0].js={},
+ m=>m.content_scripts[0].js.push("companion/native-session.js"),
+ m=>m.content_scripts[0].world="MAIN",
+ m=>m.web_accessible_resources=[{resources:["*"],matches:["<all_urls>"]}]
 ]){
  const candidate=structuredClone(source);mutate(candidate);
  assert.throws(()=>heliumManifest(candidate),/HELIUM_CANONICAL_MANIFEST_REQUIRED/);
@@ -57,6 +66,32 @@ for(const asset of [...helium.content_scripts[0].js,...helium.content_scripts[0]
  const body=await read(canonical+asset);
  assert.ok(body.length>50,"missing shared file "+asset);
 }
+// Exercise the real packager in a disposable directory only, never the
+// operator's package or installed browser. Missing late asset must roll back.
+const packageTemp=await mkdtemp(join(tmpdir(),"lp-helium-package-"));
+try{
+ const sourceDir=join(packageTemp,"source"),outputDir=join(packageTemp,"output");
+ await mkdir(join(sourceDir,"companion"),{recursive:true});
+ await writeFile(join(sourceDir,"manifest.json"),JSON.stringify(source));
+ const packageAssets=[...helium.content_scripts[0].js,...helium.content_scripts[0].css,
+  helium.background.service_worker,helium.action.default_popup,
+  "companion/native-peer.mjs","companion/native-trust.mjs","companion/pairing.mjs",
+  "companion/wake.html","companion/wake.mjs"];
+ const copyAsset=asset=>copyFile(fileURLToPath(new URL("../"+canonical+asset,import.meta.url)),join(sourceDir,asset));
+ for(const asset of packageAssets.slice(0,-1))await copyAsset(asset);
+ await assert.rejects(packageHelium({sourceDir,outputDir}),{code:"ENOENT"});
+ assert.equal((await readdir(packageTemp)).includes("output"),false);
+ await copyAsset(packageAssets.at(-1));
+ assert.equal(await packageHelium({sourceDir,outputDir}),outputDir);
+ assert.deepEqual(JSON.parse(await readFile(join(outputDir,"manifest.json"),"utf8")),helium);
+ assert.deepEqual((await readdir(join(outputDir,"companion"))).sort(),
+  packageAssets.map(asset=>asset.split("/")[1]).sort());
+ for(const asset of packageAssets)assert.deepEqual(await readFile(join(outputDir,asset)),await readFile(join(sourceDir,asset)));
+ const sentinel=join(outputDir,"preserve.txt");
+ await writeFile(sentinel,"existing");
+ await assert.rejects(packageHelium({sourceDir,outputDir}),{code:"EEXIST"});
+ assert.equal(await readFile(sentinel,"utf8"),"existing");
+}finally{await rm(packageTemp,{recursive:true,force:true});}
 const packageSource=await read("scripts/package-helium-companion.mjs");
 assert.ok(packageSource.includes("optional_permissions"));
 assert.ok(packageSource.includes("manifest.content_scripts[0].js"));

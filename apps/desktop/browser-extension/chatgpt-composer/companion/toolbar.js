@@ -196,10 +196,12 @@
       {label:"—",title:list.length+" messages currently loaded, but complete message count is not verified."};
   }
   function refreshStatus(flags=C.ALL){
-    if((flags&C.METER_CHANGE)&&(!meterPending||flags&C.METER_VALUE_CHANGE)){
+    if(flags&C.METER_CHANGE){
       const sample=U.observe(document);
-      // An invalid or empty sample is not a fresh token estimate.
-      if(!meterPending||sample?.tokens!=null){usage=sample;meterPending=false;}
+      // A limit hint can suppress Retry without unlocking a stale estimate.
+      if(!meterPending||(flags&C.METER_VALUE_CHANGE)&&sample?.tokens!=null){
+        usage=sample;meterPending=false;
+      }else usage=sample?.limit===true?{tokens:null,limit:true}:null;
     }
     if(!bar?.isConnected)return;
     const tokens=usage?.tokens??null;
