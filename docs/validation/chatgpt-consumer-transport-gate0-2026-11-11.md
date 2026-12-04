@@ -1,6 +1,8 @@
-# Gate 0 decision — consumer ChatGPT Chat as an unattended worker
+# Historical transport feasibility assessment — unattended consumer ChatGPT Chat
 
 **Date:** 11 November 2026
+
+> **Scope correction — 4 December 2026:** The operator rejects treating this assessment as a blanket product requirement or extension-development prohibition. It records the earlier unattended live transport assessment only, not operator approval of a manual-only product. Extension-owned draft preparation, explicit user-operated prompt submission and user-supplied response transfer, local integration, and synthetic fixture development are separate scopes. Applicable platform restrictions, actual host authorization and runtime evidence remain required for the specific operation. This correction does not establish an approved automated consumer transport.
 
 > **Operator requirement update — 12 November 2026:** This dated feasibility finding preserves its original scope for audit. The selected future worker is now **ordinary, persistent ChatGPT Chat (non-temporary) only**. Temporary Chat and automatic `?temporary-chat=true` launch/handoff are cancelled. The underlying `BLOCKED_COMPLIANCE / HOST_UNSUPPORTED` verdict for unattended consumer-web orchestration remains unchanged.
 **Project:** OpenITStudios/LazyPrompting, development branch `Local`.
@@ -37,7 +39,7 @@ final-result retrieval was established from those sources. A
 browser's apparent ability to click Send **does not** establish
 permission or a reliable final-turn host receipt.
 
-## Binding implementation decision (until reviewed by the operator)
+## Historical implementation recommendation (unattended transport only)
 
 - **Keep** the original goal: one Codex-approved goal, ten
   WebView2 workspace views, ordinary ChatGPT Chat as the desired

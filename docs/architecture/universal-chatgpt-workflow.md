@@ -14,7 +14,7 @@ Project context is recovered from the project's existing GitHub records using th
 
 Once the installation and goal scope are explicitly authorized, the normal job must require zero interactive steps. MCP is the client-facing interface; Code Mode composes bounded approved capabilities; native Rust owns identity, admission, workspace selection, connection, reconciliation and STOP. No clipboard pairing, manual tab attach, per-turn copy/paste or routine UI confirmation is part of target acceptance. Tauri provides optional manual control, monitoring, configuration and emergency STOP through the same native core, not a required workflow. MCP-first is not MCP-only. Both surfaces use identical host admission, workspace ownership, recovery and STOP rules. Existing manual handoff is a transitional capability, not proof of the target.
 
-This does not authorize installation, account login, consent bypass, automatic scope expansion or unsupported consumer ChatGPT transport. Missing authorization, identity or verified delivery is a bounded hold, not a request to invent success or silently fall back to another engine. Gate 0 remains blocked. The current Code Mode catalog is confined; its future composition must reuse existing native owners rather than adding a parallel executor.
+This does not authorize installation, account login, consent bypass, automatic scope expansion or unsupported consumer ChatGPT transport. Missing authorization, identity or verified delivery is a bounded hold, not a request to invent success or silently fall back to another engine. The historical Gate 0 assessment applies to unattended live consumer transport only; local extension development and explicit operator handoff are separate. The current Code Mode catalog is confined; its future composition must reuse existing native owners rather than adding a parallel executor.
 
 ## Adaptive ChatGPT prompting — source design, 20 November 2026
 
@@ -397,7 +397,8 @@ Existing signed-in Codex `goal_run.*` is a **separate coding/worktree feature** 
 | Locally installed MCP clients → Tauri | Four-tool façade and browser operations; Codex/OpenCode client evidence from older Windows SHA | **No**: MCP browser access does not equal ChatGPT transcript access |
 | ChatGPT-hosted MCP Apps / `ui/message` | Officially documented for app-hosting conversation, experimental arithmetic probe | **Only host-supported, in-thread app-initiated follow-ups; not arbitrary other chats or unattended completion** |
 | Codex App Server / future worker providers | Codex V1 had Windows acceptance at older SHA; V2 adapters source only | **No**: these are distinct agent sessions, not ChatGPT consumer Chat |
-| Extension / DOM / private endpoints / cookie replay | No consumer output transport approval | **DISABLED / not an acceptable replacement** |
+| Companion extension / authenticated local host link | Local draft review and metadata binding source; installed behavior unverified | **No** unattended live send/result admission; explicit operator handoff and local integration are separate capabilities |
+| Programmatic consumer output extraction / private endpoints / cookie replay | No permitted consumer output transport established | **Not an approved live transport** |
 
 The consumer service [Terms of Use](https://openai.com/policies/row-terms-of-use/) restrict programmatic output extraction. OpenAI's [MCP Apps UI guide](https://developers.openai.com/plugins/build/chatgpt-ui) documents `ui/message` inside a hosting app, not a universal external session API. Respect per-account feature/permission differences and do not assume a ChatGPT plugin remains selected for later turns.
 
