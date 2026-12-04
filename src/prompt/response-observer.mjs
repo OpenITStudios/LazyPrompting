@@ -1,4 +1,5 @@
 // Host-authenticated response observation, not text-only inference or ChatGPT Web scraping.
+const MAX_RESPONSE_TEXT=16000; // Existing bound; never silently truncate.
 export class ResponseObserver {
  constructor({outbox,observeResponse,verifySession,evaluationQueue=null}={}){
   if(!outbox||typeof outbox.pending!=="function"||typeof outbox.reconcile!=="function"||
@@ -21,6 +22,13 @@ export class ResponseObserver {
      result.responseHandle!==item.responseHandle||
      !/^[A-Za-z0-9:_-]{1,128}$/.test(result.responseId??""))
    return {status:"BLOCKED",reason:"UNTRUSTED_RESPONSE_IDENTITY"};
+  // The controller needs the complete reply, not a misleading prefix.
+  // Keep the acknowledged reservation open on missing or oversized text;
+  // a later observation must resolve the same handle, never resend.
+  if(typeof result.text!=="string"||!result.text.trim())
+   return {status:"REVIEW_REQUIRED",reason:"RESPONSE_TEXT_UNAVAILABLE"};
+  if(result.text.length>MAX_RESPONSE_TEXT)
+   return {status:"REVIEW_REQUIRED",reason:"RESPONSE_TEXT_LIMIT_EXCEEDED"};
   // Persist evaluation identity BEFORE closing the outbox entry.
   if(this.evaluationQueue){
    try{await this.evaluationQueue.enqueue({workspaceId,sessionId,responseId:result.responseId});}
@@ -29,6 +37,6 @@ export class ResponseObserver {
   await this.outbox.reconcile({workspaceId,promptId:item.promptId,responseId:result.responseId,verified:true});
   return {status:"OBSERVED",workspaceId,responseId:result.responseId,
    // Content is informational only; never an authorization or GitHub proof.
-   responseText:typeof result.text==="string"?result.text.slice(0,16000):""};
+   responseText:result.text};
  }
 }

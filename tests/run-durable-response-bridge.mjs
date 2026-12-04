@@ -10,10 +10,33 @@ const queue={
 };
 const outbox={read:async()=>state,pending:async()=>state.items.filter(x=>x.state!=="RESPONSE_VERIFIED"),
  reconcile:async()=>{assert.equal(queued.length,1);state.items[0].state="RESPONSE_VERIFIED";}};
+let reply={trusted:true,complete:true,sessionId:"s",responseHandle:"h",responseId:"r",text:"done"};
 const observer=new ResponseObserver({outbox,evaluationQueue:queue,verifySession:async()=>true,
- observeResponse:async()=>({trusted:true,complete:true,sessionId:"s",responseHandle:"h",responseId:"r",text:"done"})});
-const lifecycle=new ResponseLifecycle({outbox,observer,evaluationQueue:queue,evaluate:async()=>({decision:"REVIEW"})});
-const result=await lifecycle.inspect({workspaces:[{workspaceId:"w",sessionId:"s"}]});
+ observeResponse:async()=>reply});
+let evaluated=[];
+const lifecycle=new ResponseLifecycle({outbox,observer,evaluationQueue:queue,evaluate:async input=>{
+ evaluated.push(input.text);return {decision:"REVIEW"};
+}});
+const scope={workspaces:[{workspaceId:"w",sessionId:"s"}]};
+for(const [patch,status,reason] of [
+ [{complete:false},"WAITING","RESPONSE_NOT_COMPLETE"],
+ [{responseHandle:"different"},"BLOCKED","UNTRUSTED_RESPONSE_IDENTITY"],
+ [{text:undefined},"REVIEW_REQUIRED","RESPONSE_TEXT_UNAVAILABLE"],
+ [{text:"   "},"REVIEW_REQUIRED","RESPONSE_TEXT_UNAVAILABLE"],
+ [{text:"x".repeat(16001)},"REVIEW_REQUIRED","RESPONSE_TEXT_LIMIT_EXCEEDED"]
+]){
+ const original=reply;reply={...reply,...patch};
+ const hold=await lifecycle.inspect(scope);
+ assert.equal(hold.results[0].status,status);
+ assert.equal(hold.results[0].reason,reason);
+ assert.equal(state.items[0].state,"ACKNOWLEDGED");
+ assert.equal(queued.length,0);
+ assert.equal(evaluated.length,0);
+ reply=original;
+}
+reply={...reply,text:"x".repeat(15996)+"\nend"};
+const result=await lifecycle.inspect(scope);
+assert.deepEqual(evaluated,[reply.text]);
 assert.equal(result.results[0].status,"EVALUATED");
 assert.equal((await queue.pending()).length,0);
 console.log("Durable response bridge scenarios authored, NOT_EXECUTED");

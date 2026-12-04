@@ -2,7 +2,7 @@
 
 The approved product boundary is prompt-only: LazyPrompting sends contextual prompts to ChatGPT and observes replies; ChatGPT owns GitHub work.
 
-`PromptOutbox` stores one pending prompt per workspace with an immutable prompt hash and durable reservation. The dispatch gate records the reservation before external send and requires a host response handle. `ResponseObserver` checks authenticated session identity, exact host response handle and trusted completion before closing the outbox entry. A response's text is not proof of GitHub activity or authorization.
+`PromptOutbox` stores one pending prompt per workspace with an immutable prompt hash and durable reservation. The dispatch gate records the reservation before external send and requires a host response handle. `ResponseObserver` checks authenticated session identity, exact host response handle and trusted completion before closing the outbox entry. A response's text is not proof of GitHub activity or authorization. The existing 16,000-character reply bound is an explicit review hold, not a truncation rule: missing/blank or oversized text does not close the acknowledged reservation or enqueue evaluation. A later observation must use the same response handle; no automatic resend. The approved transport must supply complete text; the observer does not independently attest provider completeness.
 
 Unknown delivery stays reserved and is never resent automatically. A
 `RESPONSE_VERIFIED` record must contain both its previously acknowledged
