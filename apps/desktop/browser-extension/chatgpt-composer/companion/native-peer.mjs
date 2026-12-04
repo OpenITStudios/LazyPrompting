@@ -1,4 +1,4 @@
-// Metadata-only peer for the single Companion connection owner.
+// Authenticated metadata and explicit operator draft-read peer.
 // No chrome API, storage, DOM access or background activation in this module.
 // The service worker must supply a browser-derived route and an explicitly
 // opened native port. The Helium-only worker owns activation.
@@ -6,6 +6,7 @@ const encoder=new TextEncoder();
 const PAIR="lazyprompting-helium-pair-v1";
 const FRAME="lazyprompting-helium-frame-v1";
 const MAX_FRAME=4096,MAX_PAYLOAD=2048,DEADLINE=5000;
+const MAX_DRAFT_REPLY_FRAME=64*1024,MAX_DRAFT_REPLY_PAYLOAD=32*1024,MAX_DRAFT_BYTES=12000;
 const exact=(value,keys)=>value&&typeof value==="object"&&!Array.isArray(value)&&
  Object.keys(value).sort().join(",")===keys;
 const bytes32=value=>Array.isArray(value)&&value.length===32&&
@@ -64,18 +65,18 @@ export async function openMetadataPeer({port,extensionId,code,credential,persist
   if(closed||!pending){close();return;}
   const p=pending;pending=null;clearTimeout(p.timer);
   try{
-   if(size(message)>MAX_FRAME)throw Error("HELIUM_FRAME_SIZE");
+   if(size(message)>p.responseLimit)throw Error("HELIUM_FRAME_SIZE");
    p.resolve(message);
   }catch(error){p.reject(error);close();}
  };
  const onDisconnect=()=>close();
  port.onMessage.addListener(onMessage);
  port.onDisconnect.addListener(onDisconnect);
- function exchange(value){
+ function exchange(value,responseLimit=MAX_FRAME){
   if(closed||pending||size(value)>MAX_FRAME)throw Error("HELIUM_LINK_UNAVAILABLE");
   return new Promise((resolve,reject)=>{
    const timer=setTimeout(()=>close(),DEADLINE);
-   pending={resolve,reject,timer};
+   pending={resolve,reject,timer,responseLimit};
    try{port.postMessage(value)}catch{close();}
   });
  }
@@ -83,11 +84,11 @@ export async function openMetadataPeer({port,extensionId,code,credential,persist
   {name:"HMAC",hash:"SHA-256"},false,["sign","verify"]);
  const sign=(secret,data)=>cryptoImpl.subtle.sign("HMAC",secret,data);
  const verify=(secret,mac,data)=>cryptoImpl.subtle.verify("HMAC",secret,new Uint8Array(mac),data);
- async function readSigned(frame){
+ async function readSigned(frame,payloadLimit=MAX_PAYLOAD){
   if(closed||!key||!exact(frame,"mac,payload,seq")||!bytes32(frame.mac)||
      !Number.isSafeInteger(frame.seq)||frame.seq!==incoming+1||
      typeof frame.payload!=="string"||!frame.payload||
-     encoder.encode(frame.payload).length>MAX_PAYLOAD||
+     encoder.encode(frame.payload).length>payloadLimit||
      !await verify(key,frame.mac,frameInput("host-to-client",frame.seq,frame.payload)))
    throw Error("HELIUM_SIGNED_PROOF");
   if(closed)throw Error("HELIUM_LINK_CLOSED");
@@ -135,7 +136,9 @@ export async function openMetadataPeer({port,extensionId,code,credential,persist
    const mac=Array.from(new Uint8Array(await sign(key,frameInput("client-to-host",seq,payload))));
    if(closed)throw Error("HELIUM_LINK_CLOSED");
    outgoing=seq;
-   const reply=await readSigned(await exchange({seq,payload,mac}));
+   const draft=request.type==="draftRead";
+   const reply=await readSigned(await exchange({seq,payload,mac},draft?MAX_DRAFT_REPLY_FRAME:MAX_FRAME),
+    draft?MAX_DRAFT_REPLY_PAYLOAD:MAX_PAYLOAD);
    if(!validate(reply))throw Error("HELIUM_ROUTE_RECEIPT");
    return reply;
   }catch(error){close();throw error;}
@@ -170,6 +173,15 @@ export async function openMetadataPeer({port,extensionId,code,credential,persist
    (r.status==="BOUND_METADATA_ONLY"?route!==null&&validId(r.bindingRevision):
     ["BLOCKED","STALE"].includes(r.status)&&r.bindingRevision===null));
  }
+ async function draftRead(workspaceId){
+  if(typeof workspaceId!=="string"||!/^workspace-(0[1-9]|10)$/.test(workspaceId)||workspaceId.length!==12)
+   throw Error("HELIUM_DRAFT_WORKSPACE_INVALID");
+  return signedExchange({type:"draftRead",workspaceId},r=>
+   exact(r,"draftPrompt,status,type,workspaceId")&&r.type==="draftRead"&&r.workspaceId===workspaceId&&
+   (r.status==="PENDING_REVIEW"?typeof r.draftPrompt==="string"&&!!r.draftPrompt.trim()&&
+    encoder.encode(r.draftPrompt).length<=MAX_DRAFT_BYTES:
+    ["EMPTY","UNAVAILABLE"].includes(r.status)&&r.draftPrompt===null));
+ }
  return Object.freeze({attach:(route,digest)=>routeExchange("attach",route,digest),
-  detach:route=>routeExchange("detach",route),workspaceTarget,workspaceResult,close,isOpen:()=>!closed});
+  detach:route=>routeExchange("detach",route),workspaceTarget,workspaceResult,draftRead,close,isOpen:()=>!closed});
 }

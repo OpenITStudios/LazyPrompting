@@ -436,6 +436,17 @@ impl PendingManualHandoffs {
         }))
     }
 
+    // Explicit operator read from the trusted extension popup. No route
+    // binding, delivery, approval, transcript or outbox mutation.
+    pub(crate) fn review_prompt(&self, workspace: &str) -> Result<Option<String>, String> {
+        crate::workspace_id::validate(workspace)?;
+        let drafts = self.drafts.try_lock().map_err(|_| "MANUAL_HANDOFF_BUSY")?;
+        drafts.get(workspace).map(|item| {
+            let prompt = item.receipt["draftPrompt"].as_str().ok_or("INVALID_MANUAL_HANDOFF_DRAFT")?;
+            if !bounded(prompt, 12_000) { return Err("INVALID_MANUAL_HANDOFF_DRAFT".to_owned()); }
+            Ok(prompt.to_owned())
+        }).transpose()
+    }
     fn snapshot(&self, workspace: &str) -> Result<Value, String> {
         crate::workspace_id::validate(workspace)?;
         let drafts = self.drafts.lock().map_err(|_| "MANUAL_HANDOFF_BUSY")?;
@@ -835,6 +846,9 @@ mod tests {
         assert_eq!(state.retain(prepared).unwrap(), first);
         assert!(state.snapshot("workspace-02").unwrap()["draft"].is_null());
         assert_eq!(state.snapshot("workspace-01").unwrap()["draft"], first);
+        assert_eq!(state.review_prompt("workspace-01").unwrap().as_deref(), first["draftPrompt"].as_str());
+        assert_eq!(state.review_prompt("workspace-02").unwrap(), None);
+        assert!(state.review_prompt("workspace-11").is_err());
         assert_eq!(state.snapshot("workspace-01").unwrap()["durable"], false);
         let code_status = state.code_mode_status("workspace-01").unwrap();
         assert_eq!(code_status["state"], "PENDING_REVIEW");
@@ -867,6 +881,7 @@ mod tests {
             true
         );
         assert!(state.snapshot("workspace-01").unwrap()["draft"].is_null());
+        assert_eq!(state.review_prompt("workspace-01").unwrap(), None);
         let after = state.code_mode_status("workspace-01").unwrap();
         assert_eq!(after["state"], "EMPTY_UNVERIFIED");
         assert!(after["draftFingerprint"].is_null());

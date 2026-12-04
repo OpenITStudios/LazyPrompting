@@ -237,6 +237,15 @@ async function handle(message,sender){
   if(exact(message,"type")&&message.type==="helium.end"){close();return status();}
   if(exact(message,"code,type")&&message.type==="helium.pair")return activate(message.code);
   if(exact(message,"type")&&message.type==="helium.connect")return connectForDemand();
+  if(exact(message,"type,workspaceId")&&message.type==="helium.draft.read"){
+   if(typeof message.workspaceId!=="string"||!/^workspace-(0[1-9]|10)$/.test(message.workspaceId)||message.workspaceId.length!==12)
+    throw Error("HELIUM_DRAFT_WORKSPACE_INVALID");
+   await connectForDemand();
+   const owner=peer;
+   const draft=await queue(p=>p.draftRead(message.workspaceId));
+   if(peer!==owner||!owner?.isOpen())throw Error("HELIUM_LINK_CLOSED");
+   return {...draft,connection:status()};
+  }
   if(exact(message,"tabId,type")&&message.type==="helium.attach")return requestAttach(message.tabId);
   if(exact(message,"tabId,type")&&message.type==="helium.detach"){invalidate(message.tabId);return status();}
  }else if(exact(message,"token,type")&&message.type==="helium.document.attach"&&typeof message.token==="string"){

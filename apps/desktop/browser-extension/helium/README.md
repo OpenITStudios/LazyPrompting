@@ -10,6 +10,10 @@ One active extension package. The Helium packager adds the worker and optional p
 
 The package contains the projected Helium manifest and its declared Companion assets, including the optional metadata peer, worker and pairing popup. It excludes the loopback development fixture. Existing output is not silently overwritten. The packager reserves a new output directory, copies all assets before writing the manifest, and removes its own incomplete output on a handled failure. An interrupted process or failed cleanup may leave an incomplete directory; inspect and remove that specific incomplete output before retrying. Manifest projection rejects unexpected fields or duplicate injected assets rather than broadening permissions or execution context. No additional extension is required for the core controls. The optional context estimate continues to use the existing separate Usage Meter; a replacement requires evidence of improvement. AutoPrompt is not connected yet.
 
+## Review AI-generated prompts (source-only)
+
+The AI uses the existing MCP `workspace_chat.prepare_handoff` (or the existing Code Mode manual handoff) to stage a prompt in the native inbox. If needed, it requests `helium_connection.ensure` **without** a workspace ID to activate the provisioned link. Open Companion, choose the workspace, select **Load draft**, review, and select **Copy prompt** or copy manually. Paste into the desired chat, edit and send yourself. A draft is a snapshot, not approval, delivery or ChatGPT access. It remains in the existing desktop inbox until explicitly dismissed/reviewed there; another different draft cannot overwrite it. No additional permission, storage, automatic Send, DOM read or prompt insertion. No active ChatGPT tab is required.
+
 ## Local metadata pairing (source-only)
 
 The native host name is `com.openitstudios.lazyprompting`. The Windows Native Messaging host manifest must point to the absolute path of the verified LazyPrompting executable, use type `stdio` and allow exactly the installed Companion extension ID. Use the existing packager to generate a JSON draft with the verified installed executable path and Companion ID:

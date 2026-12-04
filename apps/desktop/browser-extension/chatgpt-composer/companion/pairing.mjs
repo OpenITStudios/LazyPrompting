@@ -3,13 +3,17 @@ const $=id=>document.getElementById(id);
 $("extension-id").textContent=chrome.runtime.id;
 const code=$("code");
 const status=$("status");
-const buttons=["pair","connect","attach","detach","end"].map($);
+const buttons=["pair","connect","attach","detach","end","draft-load"].map($);
+const draftWorkspace=$("draft-workspace"),draftText=$("draft-text"),draftStatus=$("draft-status"),draftCopy=$("draft-copy");
 let currentStatus="DISCONNECTED";
 function controls(){
  const paired=currentStatus==="PAIRED_METADATA_ONLY",pairing=currentStatus==="PAIRING";
  $("pair-form").hidden=paired||pairing;
  $("connect").hidden=paired||pairing;$("attach").hidden=!paired;$("detach").hidden=!paired;$("end").hidden=!paired&&!pairing;
  buttons.forEach(b=>b.disabled=busy);
+ draftWorkspace.disabled=busy;
+ $("draft-load").disabled=busy||!draftWorkspace.value;
+ draftCopy.disabled=busy||draftText.hidden;
 }
 let busy=false;
 const call=message=>chrome.runtime.sendMessage(message);
@@ -32,7 +36,10 @@ async function action(type,pairCode=null){
    if(!await chrome.permissions.request({permissions:["nativeMessaging"]}))throw Error("Permission denied");
   }
   if(type==="helium.pair"){render(await call({type,code:pairCode}));return;}
-  if(type==="helium.end"||type==="helium.connect"){render(await call({type}));return;}
+  if(type==="helium.end"||type==="helium.connect"){
+   if(type==="helium.end")clearDraft();
+   render(await call({type}));return;
+  }
   const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
   if(!Number.isInteger(tab?.id)||tab.incognito)throw Error("No regular tab");
   render(await call({type,tabId:tab.id}));
@@ -43,6 +50,33 @@ async function action(type,pairCode=null){
  }
  finally{pairCode=null;busy=false;controls();}
 }
+function clearDraft(message="No draft loaded."){
+ draftText.value="";draftText.hidden=true;draftCopy.hidden=true;draftStatus.textContent=message;
+}
+draftWorkspace.addEventListener("change",()=>{clearDraft();controls();});
+$("draft-load").addEventListener("click",async event=>{
+ if(!event.isTrusted||busy||!draftWorkspace.value)return;
+ const workspaceId=draftWorkspace.value;
+ clearDraft("Loading…");busy=true;controls();
+ try{
+  const result=await call({type:"helium.draft.read",workspaceId});
+  if(result?.type!=="draftRead"||result.workspaceId!==workspaceId){
+   if(result?.operationFailed)render(result);
+   throw Error("Draft unavailable");
+  }
+  render(result.connection);
+  if(result.status==="PENDING_REVIEW"){
+   draftText.value=result.draftPrompt;draftText.hidden=false;draftCopy.hidden=false;
+   draftStatus.textContent="Review draft for "+workspaceId+". Not sent.";
+  }else clearDraft(result.status==="EMPTY"?"No pending draft.":"Draft unavailable. Try after checking the desktop.");
+ }catch{clearDraft("Draft unavailable. Check connection or host demand.");}
+ finally{busy=false;controls();}
+});
+draftCopy.addEventListener("click",async event=>{
+ if(!event.isTrusted||busy||draftText.hidden)return;
+ try{await navigator.clipboard.writeText(draftText.value);draftStatus.textContent="Copied. Paste and send manually after review.";}
+ catch{draftText.select();draftStatus.textContent="Select and copy the text manually.";}
+});
 $("pair-form").addEventListener("submit",event=>{
  event.preventDefault();const value=code.value.trim();code.value="";void action("helium.pair",value);
 });

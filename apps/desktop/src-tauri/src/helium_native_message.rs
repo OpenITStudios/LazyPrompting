@@ -1,11 +1,15 @@
-// Chromium Native Messaging metadata, pairing, route lifecycle and narrow Windows relay.
-// The desktop owns pairing and bookmark candidate lookup; no registration, workspace assignment or execution authority.
+// Chromium Native Messaging: metadata routes and explicit operator draft read.
+// The desktop owns pairing and workspace assignment; no registration or execution authority.
 use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};
 #[cfg(windows)]
 use tauri::Manager;
 
 const MAX_FRAME: usize = 4096;
+// Only a signed draft-read reply may exceed the metadata bound. A native
+// draft is at most 12,000 UTF-8 bytes; allow bounded JSON escaping.
+const MAX_DRAFT_REPLY_FRAME: usize = 64 * 1024;
+const MAX_DRAFT_REPLY_PAYLOAD: usize = 32 * 1024;
 const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
 
 // Match the registered extension ID exactly. The browser launch argument
@@ -52,6 +56,7 @@ enum UiHint {
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase", deny_unknown_fields)]
 enum Request {
+    DraftRead { workspace_id: String },
     WorkspaceTarget,
     WorkspaceResult { request_id: u64, route: Option<Route>, failure: Option<SelectionFailure> },
     Attach { route: Route, chat_digest: String },
@@ -90,6 +95,7 @@ fn valid_chat_digest(value: &str) -> bool {
 impl Request {
     fn valid(&self) -> bool {
         match self {
+            Self::DraftRead { workspace_id } => crate::workspace_id::is_valid(workspace_id),
             Self::WorkspaceTarget => true,
             Self::WorkspaceResult { request_id, route, failure } =>
                 (1..=MAX_SAFE_INTEGER).contains(request_id) &&
@@ -176,7 +182,11 @@ fn read_request<R: Read>(reader: &mut R) -> Result<Option<Request>, &'static str
 }
 
 fn write_payload<W: Write>(writer: &mut W, payload: &[u8]) -> Result<(), &'static str> {
-    if payload.is_empty() || payload.len() > MAX_FRAME {
+    write_payload_bounded(writer, payload, MAX_FRAME)
+}
+
+fn write_payload_bounded<W: Write>(writer: &mut W, payload: &[u8], limit: usize) -> Result<(), &'static str> {
+    if payload.is_empty() || payload.len() > limit {
         return Err("HELIUM_FRAME_SIZE");
     }
     writer.write_all(&(payload.len() as u32).to_ne_bytes())
@@ -238,7 +248,7 @@ impl ConnectionRoutes {
             return Err("HELIUM_INVALID_ROUTE");
         }
         match request {
-            Request::WorkspaceTarget | Request::WorkspaceResult { .. } => Ok(None),
+            Request::DraftRead { .. } | Request::WorkspaceTarget | Request::WorkspaceResult { .. } => Ok(None),
             Request::Attach { route, chat_digest } => {
                 if route.attach_id <= self.last_attach_id {
                     return Err("HELIUM_STALE_ATTACH");
@@ -684,6 +694,11 @@ impl PairedRoutes {
     }
 
     fn seal<T: Serialize>(&mut self, reply: &T) -> Result<Vec<u8>, &'static str> {
+        self.seal_bounded(reply, MAX_SIGNED_PAYLOAD, MAX_FRAME)
+    }
+
+    fn seal_bounded<T: Serialize>(&mut self, reply: &T, payload_limit: usize, frame_limit: usize)
+        -> Result<Vec<u8>, &'static str> {
         if self.closed {
             return Err("HELIUM_LINK_CLOSED");
         }
@@ -691,14 +706,14 @@ impl PairedRoutes {
             let payload = serde_json::to_string(reply)
                 .map_err(|_| "HELIUM_SERIALIZE_FAILED")?;
             let seq = self.outgoing + 1;
-            if seq > MAX_SAFE_INTEGER || payload.len() > MAX_SIGNED_PAYLOAD {
+            if seq > MAX_SAFE_INTEGER || payload.len() > payload_limit {
                 return Err("HELIUM_SIGNED_SEQUENCE");
             }
             let mac = frame_mac(&self.key, b"host-to-client", seq, &payload)
                 .finalize().into_bytes().into();
             let bytes = serde_json::to_vec(&SignedMetadata { seq, payload, mac })
                 .map_err(|_| "HELIUM_SERIALIZE_FAILED")?;
-            if bytes.len() > MAX_FRAME {
+            if bytes.len() > frame_limit {
                 return Err("HELIUM_FRAME_SIZE");
             }
             self.outgoing = seq;
@@ -731,6 +746,10 @@ impl PairedRoutes {
             .map_err(|_| "HELIUM_SIGNED_FRAME")?;
         match serde_json::from_str::<Request>(&frame.payload)
             .map_err(|_| "HELIUM_INVALID_REQUEST")? {
+            request @ Request::DraftRead { .. } => {
+                let response = selection(&mut self.routes, request)?;
+                self.seal_bounded(&response, MAX_DRAFT_REPLY_PAYLOAD, MAX_DRAFT_REPLY_FRAME)
+            }
             request @ (Request::WorkspaceTarget | Request::WorkspaceResult { .. }) => {
                 let response = selection(&mut self.routes, request)?;
                 self.seal(&response)
@@ -784,6 +803,13 @@ fn metadata_pipe_name(provision: bool) -> Result<String, &'static str> {
 async fn read_pipe_payload<R: tokio::io::AsyncRead + Unpin>(
     pipe: &mut R,
 ) -> Result<Vec<u8>, &'static str> {
+    read_pipe_payload_bounded(pipe, MAX_FRAME).await
+}
+
+#[cfg(windows)]
+async fn read_pipe_payload_bounded<R: tokio::io::AsyncRead + Unpin>(
+    pipe: &mut R, limit: usize,
+) -> Result<Vec<u8>, &'static str> {
     use tokio::io::AsyncReadExt;
     let mut header = [0u8; 4];
     // No heartbeat or idle timeout. Bound a partial frame once it starts.
@@ -791,7 +817,7 @@ async fn read_pipe_payload<R: tokio::io::AsyncRead + Unpin>(
     tokio::time::timeout(HANDSHAKE_TTL, async {
         pipe.read_exact(&mut header[1..]).await.map_err(|_| "HELIUM_PIPE_READ")?;
         let size = u32::from_ne_bytes(header) as usize;
-        if size == 0 || size > MAX_FRAME {
+        if size == 0 || size > limit {
             return Err("HELIUM_FRAME_SIZE");
         }
         let mut payload = vec![0; size];
@@ -804,8 +830,15 @@ async fn read_pipe_payload<R: tokio::io::AsyncRead + Unpin>(
 async fn write_pipe_payload<W: tokio::io::AsyncWrite + Unpin>(
     pipe: &mut W, bytes: &[u8],
 ) -> Result<(), &'static str> {
+    write_pipe_payload_bounded(pipe, bytes, MAX_FRAME).await
+}
+
+#[cfg(windows)]
+async fn write_pipe_payload_bounded<W: tokio::io::AsyncWrite + Unpin>(
+    pipe: &mut W, bytes: &[u8], limit: usize,
+) -> Result<(), &'static str> {
     use tokio::io::AsyncWriteExt;
-    if bytes.is_empty() || bytes.len() > MAX_FRAME {
+    if bytes.is_empty() || bytes.len() > limit {
         return Err("HELIUM_FRAME_SIZE");
     }
     tokio::time::timeout(HANDSHAKE_TTL, async {
@@ -1058,8 +1091,9 @@ impl HeliumLink {
         let flag = paired.clone();
         let selection: SelectionSlot = Default::default();
         let task_selection = selection.clone();
+        let app = app.clone();
         let task = tokio::spawn(async move {
-            let _ = serve_pairing(listener.server, offer, provision, flag.clone(), bookmarks, task_selection.clone()).await;
+            let _ = serve_pairing(listener.server, offer, provision, flag.clone(), bookmarks, task_selection.clone(), app).await;
             flag.store(false, std::sync::atomic::Ordering::Release);
             cancel_selection(&task_selection);
         });
@@ -1180,6 +1214,18 @@ impl HeliumLink {
     }
 }
 
+// Only the authenticated popup selects a workspace for human review.
+// This reads the existing inbox, not the browser or a ChatGPT session.
+#[cfg(windows)]
+fn draft_review_reply(inbox: &crate::chat_manual_handoff::PendingManualHandoffs, workspace: &str) -> serde_json::Value {
+    let (status, prompt) = match inbox.review_prompt(workspace) {
+        Ok(Some(prompt)) => ("PENDING_REVIEW", Some(prompt)),
+        Ok(None) => ("EMPTY", None),
+        Err(_) => ("UNAVAILABLE", None),
+    };
+    serde_json::json!({"type":"draftRead","workspaceId":workspace,"status":status,"draftPrompt":prompt})
+}
+
 #[cfg(windows)]
 async fn serve_pairing(
     mut pipe: tokio::net::windows::named_pipe::NamedPipeServer,
@@ -1188,6 +1234,7 @@ async fn serve_pairing(
     paired: std::sync::Arc<std::sync::atomic::AtomicBool>,
     bookmarks: std::path::PathBuf,
     selection: SelectionSlot,
+    app: tauri::AppHandle,
 ) -> Result<(), &'static str> {
     tokio::time::timeout_at(tokio::time::Instant::from_std(offer.expires), pipe.connect())
         .await.map_err(|_| "HELIUM_PAIR_EXPIRED")?
@@ -1228,9 +1275,15 @@ async fn serve_pairing(
         };
         let response = routes.exchange_selected(&bytes,
             |digest| crate::chat_bookmarks::helium_workspace_candidate(&bookmarks, digest).ok().flatten(),
-            |routes, request| handle_selection(&selection, routes, request, |digest|
-                crate::chat_bookmarks::helium_workspace_candidate(&bookmarks, digest).ok().flatten()))?;
-        write_pipe_payload(&mut pipe, &response).await?;
+            |routes, request| match request {
+                Request::DraftRead { workspace_id } => Ok(draft_review_reply(
+                    &app.state::<crate::chat_manual_handoff::PendingManualHandoffs>(), &workspace_id)),
+                request => handle_selection(&selection, routes, request, |digest|
+                    crate::chat_bookmarks::helium_workspace_candidate(&bookmarks, digest).ok().flatten()),
+            })?;
+        // The signed encoder enforces the message-specific reply limit;
+        // the relay needs only the bounded outer host-to-browser maximum.
+        write_pipe_payload_bounded(&mut pipe, &response, MAX_DRAFT_REPLY_FRAME).await?;
     }
 }
 
@@ -1335,8 +1388,8 @@ pub(crate) fn run_native_relay(origin: &str) -> Result<(), &'static str> {
     });
     let mut output = std::io::stdout().lock();
     loop {
-        let bytes = tauri::async_runtime::block_on(read_pipe_payload(&mut reader))?;
-        write_payload(&mut output, &bytes)?;
+        let bytes = tauri::async_runtime::block_on(read_pipe_payload_bounded(&mut reader, MAX_DRAFT_REPLY_FRAME))?;
+        write_payload_bounded(&mut output, &bytes, MAX_DRAFT_REPLY_FRAME)?;
     }
 }
 
@@ -1647,6 +1700,56 @@ mod tests {
         let (mut stopped, key) = pairing_fixture();
         stopped.close();
         assert_eq!(stopped.receive(&signed_request(&key, 1, &attach)), Err("HELIUM_LINK_CLOSED"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn authenticated_draft_read_returns_only_the_selected_inbox_prompt() {
+        let inbox = crate::chat_manual_handoff::PendingManualHandoffs::default();
+        let draft = "a".repeat(11_999) + "\n";
+        inbox.retain(serde_json::json!({"workspaceId":"workspace-01","status":"DRAFT_ONLY",
+            "sent":false,"nextPromptAllowed":false,"draftPrompt":draft})).unwrap();
+        let (mut paired, key) = pairing_fixture();
+        for (seq, workspace) in [(1, "workspace-01"), (2, "workspace-02")] {
+            let request = Request::DraftRead { workspace_id: workspace.into() };
+            let response = paired.exchange_selected(&signed_request(&key, seq, &request),
+                |_| None, |_, request| match request {
+                    Request::DraftRead { workspace_id } => Ok(draft_review_reply(&inbox, &workspace_id)),
+                    _ => Err("UNEXPECTED_REQUEST"),
+                }).unwrap();
+            let frame: SignedMetadata = serde_json::from_slice(&response).unwrap();
+            frame_mac(&key, b"host-to-client", frame.seq, &frame.payload).verify_slice(&frame.mac).unwrap();
+            let value: serde_json::Value = serde_json::from_str(&frame.payload).unwrap();
+            assert_eq!(value["workspaceId"], workspace);
+            if seq == 1 {
+                assert!(response.len() > MAX_FRAME && response.len() <= MAX_DRAFT_REPLY_FRAME);
+                assert_eq!(value["status"], "PENDING_REVIEW");
+                assert_eq!(value["draftPrompt"].as_str(), Some(draft.as_str()));
+            } else {
+                assert_eq!(value["status"], "EMPTY");
+                assert!(value["draftPrompt"].is_null());
+            }
+            assert!(paired.routes.entries.is_empty());
+        }
+        assert_eq!(inbox.review_prompt("workspace-01").unwrap().as_deref(), Some(draft.as_str()));
+        assert!(!Request::DraftRead { workspace_id: "workspace-11".into() }.valid());
+    }
+
+    #[test]
+    fn draft_reply_size_exception_does_not_expand_other_messages() {
+        let (mut paired, key) = pairing_fixture();
+        let request = Request::DraftRead { workspace_id: "workspace-01".into() };
+        let text = "a".repeat(12_000);
+        let reply = serde_json::json!({"type":"draftRead","workspaceId":"workspace-01",
+            "status":"PENDING_REVIEW","draftPrompt":text});
+        let frame = paired.exchange_selected(&signed_request(&key, 1, &request),
+            |_| None, |_, _| Ok(reply.clone())).unwrap();
+        assert!(frame.len() > MAX_FRAME && frame.len() <= MAX_DRAFT_REPLY_FRAME);
+        let mut output = Vec::new();
+        assert_eq!(write_payload(&mut output, &frame), Err("HELIUM_FRAME_SIZE"));
+        assert!(write_payload_bounded(&mut output, &frame, MAX_DRAFT_REPLY_FRAME).is_ok());
+        assert_eq!(paired.seal(&reply), Err("HELIUM_SIGNED_SEQUENCE"));
+        assert!(!(Request::DraftRead { workspace_id: "workspace-11".into() }).valid());
     }
 
     #[test]

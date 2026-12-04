@@ -6,5 +6,12 @@
 <p>In Desktop → Connections, choose Set up trusted connection. Paste the one-time setup key here and select Set up connection.</p>
 <form id="pair-form"><label>Pairing code<input id="code" type="password" autocomplete="off" spellcheck="false" maxlength="43" required></label><button id="pair" type="submit">Set up connection</button></form>
 <button id="connect" type="button">Connect</button><button id="attach" type="button">Attach this tab</button><button id="detach" type="button">Detach this tab</button><button id="end" type="button">Disconnect</button>
-<output id="status" role="status">Checking…</output><p>One-time setup remembers a local metadata key. Local metadata only. No automated prompt or chat content access.</p>
+<output id="status" role="status">Checking…</output>
+<hr><h2 style="font-size:14px">Review AI prompt</h2>
+<label>Workspace <select id="draft-workspace"><option value="">Choose workspace</option><option value="workspace-01">01</option><option value="workspace-02">02</option><option value="workspace-03">03</option><option value="workspace-04">04</option><option value="workspace-05">05</option><option value="workspace-06">06</option><option value="workspace-07">07</option><option value="workspace-08">08</option><option value="workspace-09">09</option><option value="workspace-10">10</option></select></label>
+<button id="draft-load" type="button">Load draft</button>
+<output id="draft-status" role="status">No draft loaded.</output>
+<textarea id="draft-text" aria-label="AI prompt draft" readonly rows="9" hidden style="width:100%;box-sizing:border-box;resize:vertical;font:inherit"></textarea>
+<button id="draft-copy" type="button" hidden>Copy prompt</button>
+<p>Review the draft, then paste and send it yourself. Nothing is sent to ChatGPT by this extension. Drafts remain in the desktop inbox.</p>
 <script type="module" src="pairing.mjs"></script></body></html>

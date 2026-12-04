@@ -1,5 +1,6 @@
 /* Single production Helium manifest contract, authored not run. */
 import assert from "node:assert/strict";
+import {runInNewContext as draftVM} from "node:vm";
 import {readFile,mkdtemp,mkdir,writeFile,copyFile,rm,readdir} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
@@ -143,7 +144,7 @@ assert.equal(code,"FxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxc");
 assert.equal(code.length,43);
 assert.ok(validPairingCode(code));
 for(const invalid of ["123456","17".repeat(32),code+"=",code.slice(0,-1)+"B",code.slice(1)," "+code])assert.equal(validPairingCode(invalid),false);
-function fakePort({tamperChallenge=false,tamperReceipt=false,provision=false,pairSecret=secret,onProvisioned=()=>{},workspaceCandidate=null,workspaceTarget=null}={}){
+function fakePort({tamperChallenge=false,tamperReceipt=false,provision=false,pairSecret=secret,onProvisioned=()=>{},workspaceCandidate=null,workspaceTarget=null,draftReply=null}={}){
  const listeners=new Set(),disconnects=new Set();
  let phase=0,client,key,host=Buffer.alloc(32,8),out=0,inc=0,targetOffered=false,targetSettled=false;
  const pair=(direction)=>createHmac("sha256",pairSecret)
@@ -179,6 +180,9 @@ function fakePort({tamperChallenge=false,tamperReceipt=false,provision=false,pai
    assert.equal(value.seq,++inc);
    assert.deepEqual(Buffer.from(value.mac),mac("client-to-host",value.seq,value.payload));
    const request=JSON.parse(value.payload);
+   if(request.type==="draftRead"){
+    emit(signed(draftReply??{type:"draftRead",workspaceId:request.workspaceId,status:"EMPTY",draftPrompt:null}));return;
+   }
    if(request.type==="workspaceTarget"){
     assert.deepEqual(request,{type:"workspaceTarget"});
     const target=targetOffered?null:workspaceTarget;
@@ -205,6 +209,18 @@ const peer=await openMetadataPeer({port:fakePort(),extensionId:id,code,cryptoImp
 assert.equal((await peer.attach(route,digest)).value.bindingRevision,null);
 assert.equal((await peer.detach(route)).type,"detached");
 assert.equal(peer.send,undefined);
+assert.deepEqual(await peer.draftRead("workspace-01"),{type:"draftRead",workspaceId:"workspace-01",status:"EMPTY",draftPrompt:null});
+await assert.rejects(peer.draftRead("workspace-11"),/HELIUM_DRAFT_WORKSPACE_INVALID/);
+const fullDraft='"\\\n'.repeat(4000);
+const draftReply={type:"draftRead",workspaceId:"workspace-01",status:"PENDING_REVIEW",draftPrompt:fullDraft};
+const draftPeer=await openMetadataPeer({port:fakePort({draftReply}),extensionId:id,code,cryptoImpl:webcrypto});
+assert.equal((await draftPeer.draftRead("workspace-01")).draftPrompt,fullDraft);
+draftPeer.close();
+const wrongDraft=await openMetadataPeer({port:fakePort({draftReply}),extensionId:id,code,cryptoImpl:webcrypto});
+await assert.rejects(wrongDraft.draftRead("workspace-02"),/HELIUM_ROUTE_RECEIPT/);
+assert.equal(wrongDraft.isOpen(),false);
+const oversizedDraft=await openMetadataPeer({port:fakePort({draftReply:{...draftReply,draftPrompt:"x".repeat(12001)}}),extensionId:id,code,cryptoImpl:webcrypto});
+await assert.rejects(oversizedDraft.draftRead("workspace-01"),/HELIUM_ROUTE_RECEIPT/);
 await assert.rejects(peer.attach({...route,workspaceId:"workspace-01"},digest),/HELIUM_ROUTE_UNAVAILABLE/);
 peer.close();assert.equal(peer.isOpen(),false);
 await assert.rejects(peer.attach(route,digest),/HELIUM_ROUTE_UNAVAILABLE/);
@@ -233,6 +249,31 @@ assert.ok(activateSource.includes("return status()"));
 assert.ok(!activateSource.includes("chrome.tabs.get("));
 assert.ok(!activateSource.includes("requestAttach("));
 assert.ok(worker.includes('message.type==="helium.connect"'));
+// Exercise actual message routing; only the exact extension-owned popup may
+// read the host draft. No tab attachment or ChatGPT content script involved.
+const handler=worker.slice(worker.indexOf("async function handle(message,sender)"),worker.indexOf("runtime.onMessage.addListener"));
+const readScope=runInNewContextForDraft(handler);
+async function runDraftRouting(){
+ const message={type:"helium.draft.read",workspaceId:"workspace-01"};
+ const loaded=await readScope.handle(message,{kind:"popup"});
+ assert.equal(loaded.draftPrompt,"review me");
+ assert.equal(loaded.connection.status,"PAIRED_METADATA_ONLY");
+ await assert.rejects(readScope.handle({...message,extra:true},{kind:"popup"}),/HELIUM_MESSAGE_DENIED/);
+ await assert.rejects(readScope.handle(message,{kind:"content"}),/HELIUM_MESSAGE_DENIED/);
+ await assert.rejects(readScope.handle({...message,workspaceId:"workspace-11"},{kind:"popup"}),/HELIUM_DRAFT_WORKSPACE_INVALID/);
+}
+await runDraftRouting();
+function runInNewContextForDraft(source){
+ return draftVM(`
+ const fromWake=()=>false,fromPopup=s=>s.kind==="popup";
+ const exact=(v,k)=>Object.keys(v).sort().join(",")===k;
+ const peer={isOpen:()=>true,draftRead:async workspaceId=>({type:"draftRead",workspaceId,status:"PENDING_REVIEW",draftPrompt:"review me"})};
+ const connectForDemand=async()=>{},queue=fn=>fn(peer);
+ const status=()=>({status:"PAIRED_METADATA_ONLY",routes:0});
+ ${source}
+ ({handle})
+ `);
+}
 assert.ok(worker.includes('message.type==="helium.attach")return requestAttach(message.tabId)'));
 const nativeSource=await read("apps/desktop/src-tauri/src/helium_native_message.rs");
 assert.ok(nativeSource.includes("timeout(UNBOUND_LINK_TTL, read_pipe_payload"));
@@ -346,11 +387,17 @@ await finalDemand;
 assert.deepEqual(Array.from(workerCancellation.counts()),[3,2]);
 
 // A failed attach must leave Disconnect available for a paired link.
-const popupElements=new Map();
+const popupElements=new Map(),popupCalls=[],copied=[];
 const popupSandbox={document:{getElementById:id=>{
- if(!popupElements.has(id))popupElements.set(id,{addEventListener(){}});
+ if(!popupElements.has(id))popupElements.set(id,{hidden:id==="draft-text"||id==="draft-copy",
+  value:"",handlers:{},addEventListener(name,handler){this.handlers[name]=handler;}});
  return popupElements.get(id);
-}},chrome:{runtime:{id,sendMessage:async()=>({status:"DISCONNECTED",routes:0})}},validPairingCode};
+}},chrome:{runtime:{id,sendMessage:async message=>{
+ popupCalls.push(message.type);
+ return message.type==="helium.draft.read"?
+  {type:"draftRead",workspaceId:message.workspaceId,status:"PENDING_REVIEW",draftPrompt:"Review me",connection:{status:"PAIRED_METADATA_ONLY",routes:0}}:
+  {status:"DISCONNECTED",routes:0};
+}}},navigator:{clipboard:{writeText:async text=>{copied.push(text);}}},validPairingCode};
 const popup=runInNewContext(popupSource.replace(/^import[^\n]*\n/,"")+"\n({render})",popupSandbox);
 await Promise.resolve();
 await Promise.resolve();
@@ -359,6 +406,23 @@ assert.equal(popupElements.get("end").hidden,false);
 assert.match(popupElements.get("status").textContent,/Operation failed/);
 popup.render({status:"DISCONNECTED",routes:0,operationFailed:true});
 assert.equal(popupElements.get("end").hidden,true);
+const picker=popupElements.get("draft-workspace"),load=popupElements.get("draft-load");
+const preview=popupElements.get("draft-text"),copy=popupElements.get("draft-copy");
+picker.value="workspace-01";picker.handlers.change();
+await load.handlers.click({isTrusted:false});
+assert.equal(popupCalls.filter(type=>type==="helium.draft.read").length,0);
+await load.handlers.click({isTrusted:true});
+assert.equal(preview.value,"Review me");
+assert.equal(preview.hidden,false);
+assert.equal(popupElements.get("end").hidden,false);
+assert.equal(copied.length,0);
+await copy.handlers.click({isTrusted:false});
+assert.equal(copied.length,0);
+await copy.handlers.click({isTrusted:true});
+assert.deepEqual(copied,["Review me"]);
+picker.value="workspace-02";picker.handlers.change();
+assert.equal(preview.value,"");
+assert.equal(preview.hidden,true);
 
 // Retain failed wake selections for operator diagnosis.
 for(const selection of ["BLOCKED","STALE","BOUND_METADATA_ONLY"]){
