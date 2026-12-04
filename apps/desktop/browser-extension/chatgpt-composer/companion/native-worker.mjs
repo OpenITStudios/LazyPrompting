@@ -37,7 +37,8 @@ function close(){
  try{pending?.disconnect()}catch{}
 }
 function status(){
- return {status:peer?.isOpen()?"PAIRED_METADATA_ONLY":attempt?"PAIRING":"DISCONNECTED",routes:entries.size};
+ return {status:peer?.isOpen()?"PAIRED_METADATA_ONLY":attempt?"PAIRING":"DISCONNECTED",
+  routes:Array.from(entries.values()).filter(entry=>entry.route&&!entry.cancelled).length};
 }
 function queue(fn){
  const owner=peer;
@@ -91,10 +92,12 @@ async function requestAttach(tabId,expectedDigest=null){
  if(entries.size>=MAX)throw Error("HELIUM_ROUTE_CAPACITY");
  const tab=await chrome.tabs.get(tabId);
  if(peer!==owner||!owner.isOpen()||tab.incognito!==false||!eligible(tab.url)||
-    entries.has(tabId)||entries.size>=MAX)throw Error("HELIUM_TAB_NOT_ELIGIBLE");
- if(expectedDigest&&await chatDigest(tab.url)!==expectedDigest)throw Error("HELIUM_STALE_DOCUMENT");
+    tab.status!=="complete"||tab.pendingUrl||entries.has(tabId)||entries.size>=MAX)throw Error("HELIUM_TAB_NOT_ELIGIBLE");
+ // Manual attachment also pins the exact URL observed before the request.
+ const digest=await chatDigest(tab.url);
+ if(expectedDigest&&digest!==expectedDigest)throw Error("HELIUM_STALE_DOCUMENT");
  if(peer!==owner||!owner.isOpen()||entries.has(tabId)||entries.size>=MAX)throw Error("HELIUM_STALE_DOCUMENT");
- const entry={owner,token:crypto.randomUUID(),route:null,digest:null,expectedDigest,attaching:false,cancelled:false};
+ const entry={owner,token:crypto.randomUUID(),route:null,digest:null,expectedDigest:digest,attaching:false,cancelled:false};
  entries.set(tabId,entry);
  let timer;
  try{
@@ -242,7 +245,8 @@ async function handle(message,sender){
  throw Error("HELIUM_MESSAGE_DENIED");
 }
 runtime.onMessage.addListener((message,sender,respond)=>{
- void handle(message,sender).then(respond,()=>respond({status:"ERROR"}));
+ void handle(message,sender).then(respond,()=>respond(fromPopup(sender)?
+  {...status(),operationFailed:true}:{status:"ERROR"}));
  return true;
 });
 chrome.tabs.onRemoved.addListener(invalidate);

@@ -21,6 +21,7 @@ function render(result){
    (result.workspaceCandidate?" · Saved bookmark match: "+result.workspaceCandidate:""):
   result?.status==="PAIRING"?"Pairing…":
   result?.status==="DISCONNECTED"?"Disconnected":"Connection unavailable. Check native host demand or setup.";
+ if(result?.operationFailed)status.textContent+=" · Operation failed.";
 }
 async function action(type,pairCode=null){
  if(busy)return;
@@ -35,7 +36,11 @@ async function action(type,pairCode=null){
   const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
   if(!Number.isInteger(tab?.id)||tab.incognito)throw Error("No regular tab");
   render(await call({type,tabId:tab.id}));
- }catch{render({status:"ERROR"});}
+ }catch{
+  // Local failure is not proof that the existing native link closed.
+  try{render({...await call({type:"helium.status"}),operationFailed:true});}
+  catch{status.textContent="Operation failed. Connection status unavailable.";}
+ }
  finally{pairCode=null;busy=false;controls();}
 }
 $("pair-form").addEventListener("submit",event=>{

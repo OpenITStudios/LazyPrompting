@@ -309,3 +309,51 @@ await Promise.resolve();
 workerCancellation.finish();
 await finalDemand;
 assert.deepEqual(Array.from(workerCancellation.counts()),[3,2]);
+
+// A failed attach must leave Disconnect available for a paired link.
+const popupElements=new Map();
+const popupSandbox={document:{getElementById:id=>{
+ if(!popupElements.has(id))popupElements.set(id,{addEventListener(){}});
+ return popupElements.get(id);
+}},chrome:{runtime:{id,sendMessage:async()=>({status:"DISCONNECTED",routes:0})}},validPairingCode};
+const popup=runInNewContext(popupSource.replace(/^import[^\n]*\n/,"")+"\n({render})",popupSandbox);
+await Promise.resolve();
+await Promise.resolve();
+popup.render({status:"PAIRED_METADATA_ONLY",routes:1,operationFailed:true});
+assert.equal(popupElements.get("end").hidden,false);
+assert.match(popupElements.get("status").textContent,/Operation failed/);
+popup.render({status:"DISCONNECTED",routes:0,operationFailed:true});
+assert.equal(popupElements.get("end").hidden,true);
+
+// Retain failed wake selections for operator diagnosis.
+for(const selection of ["BLOCKED","STALE","BOUND_METADATA_ONLY"]){
+ let removed=0;
+ const output={};
+ const href="chrome-extension://"+id+"/companion/wake.html";
+ const context={document:{getElementById:()=>output},location:{href},
+  chrome:{runtime:{sendMessage:async()=>({status:"PAIRED_METADATA_ONLY",selection})},
+   tabs:{getCurrent:async()=>({id:1,url:href,windowId:1}),query:async()=>[{id:2}],
+    get:async()=>({url:href}),remove:async()=>{removed++;}}}};
+ await runInNewContext("(async()=>{"+wake+"})()",context);
+ assert.equal(removed,selection==="BOUND_METADATA_ONLY"?1:0);
+ assert.match(output.textContent,selection==="STALE"?/expired/:selection==="BLOCKED"?/blocked/:/bound/);
+}
+
+// Manual attachment pins the observed URL and rejects an unsettled tab.
+const attachSource=worker.slice(worker.indexOf("async function requestAttach("),worker.indexOf("// Authenticate the single profile link"));
+const manualAttach=runInNewContext(`
+ const entries=new Map(),peer={isOpen:()=>true},MAX=10;
+ const eligible=()=>true,chatDigest=async url=>url,crypto={randomUUID:()=>"token"};
+ const status=()=>({status:"PAIRED_METADATA_ONLY"}),invalidate=id=>entries.delete(id),close=()=>{};
+ const chrome={tabs:{get:async()=>tab,sendMessage:async id=>{
+  const entry=entries.get(id);observed=entry.expectedDigest;entry.route={tabId:id};
+  return {status:"PAIRED_METADATA_ONLY"};
+ }}};
+ let observed=null,tab={url:"exact-url",incognito:false,status:"complete"};
+ ${attachSource}
+ ({requestAttach,observed:()=>observed,setTab:value=>{tab=value;}})
+`,{setTimeout,clearTimeout});
+await manualAttach.requestAttach(1);
+assert.equal(manualAttach.observed(),"exact-url");
+manualAttach.setTab({url:"other-url",incognito:false,status:"loading"});
+await assert.rejects(manualAttach.requestAttach(2),/HELIUM_TAB_NOT_ELIGIBLE/);

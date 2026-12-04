@@ -270,7 +270,8 @@
     meterPending=current!==null||meterPending;
     H.reset(document);resetTimer();
     current=chat;latest=null;count=null;lastRetryKey=null;newChatErrorFor=null;
-    usage=null;pageStatus={};
+    // Queued meter evidence belongs to the old chat, not the new one.
+    dirty=0;usage=null;pageStatus={};
     document.documentElement?.classList.remove("lp-companion-has-meter");
     if(bar){
       bar.dataset.statusKind="none";bar.remove();

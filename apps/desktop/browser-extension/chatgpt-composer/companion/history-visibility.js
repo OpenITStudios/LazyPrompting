@@ -5,7 +5,6 @@
   if(globalThis.__lpHistoryVisibility)return;
   const CLASS="lp-history-hidden", OWNER="lp-verified-history";
   const KEEP=6;
-  const TURN=':is(article,section)[data-turn="user"],:is(article,section)[data-turn="assistant"]';
   const NATIVE=Boolean(globalThis.CSS?.supports?.('selector(:nth-last-child(7 of article))'));
   let parent=null;
   function reset(doc){
@@ -18,9 +17,13 @@
   function apply(doc,{all=[]}={}){
     releaseDetached();
     const owner=all[0]?.parentElement;
-    const native=owner&&NATIVE&&
-      all.every(el=>el.parentElement===owner&&el.matches(TURN))&&
-      owner.querySelectorAll(":scope > :is(article,section)[data-turn]").length===all.length;
+    // One direct-child query proves membership and order. Avoid per-turn
+    // selector matching and parent traversal on the native path.
+    const siblings=owner&&NATIVE?owner.querySelectorAll(":scope > :is(article,section)[data-turn]"):null;
+    const native=siblings&&siblings.length===all.length&&all.every((el,i)=>{
+      const role=el.getAttribute("data-turn");
+      return siblings[i]===el&&(role==="user"||role==="assistant");
+    });
     if(native){
       if(parent!==owner){reset(doc);parent=owner;owner.classList.add(OWNER);}
       return {status:"ACTIVE"};
