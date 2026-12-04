@@ -4,6 +4,7 @@ import {spawnSync} from "node:child_process";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
 import {PromptOutbox} from "../src/prompt/prompt-outbox.mjs";
+import {UncertainDeliveryReconciler} from "../src/prompt/uncertain-delivery-reconciler.mjs";
 const root=await mkdtemp(join(tmpdir(),"lazy prompt outbox 'é'-"));
 try{
  const outbox=new PromptOutbox(join(root,"outbox.json"));
@@ -32,9 +33,29 @@ try{
  assert.equal((await reopened.reserve(req)).reason,"WORKSPACE_PROMPT_PENDING");
  assert.equal((await outbox.pending("ws1")).length,1);
  await outbox.ack({workspaceId:"ws1",promptId:first.promptId,hostReceipt:{responseHandle:"handle1"}});
+ for(const [expectedSessionId,expectedResponseHandle] of [["different-chat","handle1"],["chat1","different-handle"]]){
+  await assert.rejects(()=>outbox.reconcile({workspaceId:"ws1",promptId:first.promptId,
+   responseId:"response1",verified:true,expectedSessionId,expectedResponseHandle}),/RESPONSE_STATE_MISMATCH/);
+ }
+ assert.equal((await outbox.pending("ws1"))[0].state,"ACKNOWLEDGED");
  await outbox.reconcile({workspaceId:"ws1",promptId:first.promptId,responseId:"response1",verified:true});
  assert.equal((await outbox.pending("ws1")).length,0);
  assert.equal((await outbox.reserve(req)).reserved,true);
+
+ const recovered=(await reopened.pending("ws1"))[0];
+ const lookup={trusted:true,sessionId:"chat1",idempotencyKey:recovered.promptId,status:"ACCEPTED"};
+ const reconcileDelivery=responseHandle=>new UncertainDeliveryReconciler({outbox:reopened,
+  verifySession:async()=>true,lookupDelivery:async()=>({...lookup,responseHandle})})
+  .inspect({workspaceId:"ws1",sessionId:"chat1"});
+ assert.equal((await reconcileDelivery("handle1")).reason,"PREVIOUS_RESPONSE_HANDLE",
+  "the previous turn's receipt must not acknowledge this prompt after restart");
+ assert.equal((await reopened.reserve(req)).reason,"WORKSPACE_PROMPT_PENDING");
+ assert.equal((await reopened.pending("ws1"))[0].state,"RESERVED");
+ await reopened.transaction(state=>{state.items.find(item=>item.promptId===recovered.promptId).state="RECONCILE_REQUIRED";});
+ const replay={workspaceId:"ws1",promptId:recovered.promptId,hostReceipt:{responseHandle:"handle2"}};
+ await assert.rejects(()=>reopened.ack(replay),/PROMPT_ACK_STATE_MISMATCH/);
+ await assert.rejects(()=>reopened.ack({...replay,expectedSessionId:"other-chat"}),/PROMPT_ACK_STATE_MISMATCH/);
+ assert.equal((await reconcileDelivery("handle2")).status,"ACKNOWLEDGED");
 
  // A corrupted completed receipt must not release an unknown action for
  // another send. Keep distinct response handles and IDs valid: some

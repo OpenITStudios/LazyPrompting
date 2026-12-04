@@ -2,6 +2,13 @@
 // Neither a browser hint nor this projection authorizes sending or deletion.
 const view=(kind,step,title,detail)=>({kind,step,title,detail});
 
+/**
+ * @param {{
+ *  hasDraft?: boolean, sendStatus?: string|null, pluginStatus?: string|null,
+ *  responseHint?: string|null, chatState?: string|null, cleanupState?: string,
+ *  rolloverPrepared?: boolean, hasSavedChat?: boolean, oldChatReviewed?: boolean
+ * }} [input]
+ */
 export function projectBrowserWorkSummary({
  hasDraft=false,sendStatus=null,pluginStatus=null,responseHint=null,chatState=null,
  cleanupState="NONE",rolloverPrepared=false,hasSavedChat=false,oldChatReviewed=false
@@ -87,15 +94,21 @@ const CODEX_SIGNALS=new Set(["NOT_CHECKED","LOADING","AVAILABLE","UNAVAILABLE"])
 const COMPANION_SIGNALS=new Set([
  "NOT_CHECKED","UNAVAILABLE","none","limit","error",
  "possible-usage","possible-chat","newchat-error",
- "switch","soon","cleanup-unknown","cleanup-retained"
+ "near-limit","switch","soon","cleanup-unknown","cleanup-retained"
 ]);
 const COMPANION_LABELS=Object.freeze({
  "none":"no active warning",limit:"limit hint",error:"error hint",
  "possible-usage":"possible usage limit","possible-chat":"possible chat limit",
- "newchat-error":"New Chat unavailable",switch:"switch chat (estimate)",
+ "newchat-error":"New Chat unavailable","near-limit":"near context limit (estimate)",switch:"high context estimate",
  soon:"new chat soon (estimate)","cleanup-unknown":"old-chat deletion unverified",
  "cleanup-retained":"old chat retained"
 });
+/**
+ * @param {{
+ *  pluginStatus?: string, codexStatus?: string, codexRuns?: unknown[],
+ *  codexTruncated?: boolean, companionSignal?: string
+ * }} [input]
+ */
 export function projectIntegratedWorkSignals({
  pluginStatus="NOT_CHECKED",codexStatus="NOT_CHECKED",
  codexRuns=[],codexTruncated=false,companionSignal="NOT_CHECKED"

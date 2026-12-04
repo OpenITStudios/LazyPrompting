@@ -36,7 +36,7 @@ const P=sandbox.__lpCompanionStatusResolver;
 assert.ok(Object.isFrozen(P));
 const statusInput={tokens:3_850_000};
 const picked=patch=>P.resolve({...statusInput,...patch});
-assert.equal(picked({}).id,"none");
+assert.equal(picked({}).id,"near-limit");
 assert.equal(picked({tokens:4_200_000}).id,"switch");
 assert.equal(picked({tokens:null}).id,"none");
 assert.equal(picked({meterLimit:true,responseError:true,notice:"USAGE_CAP_POSSIBLE",
@@ -55,7 +55,7 @@ for(const notice of ["USAGE_CAP_POSSIBLE","CHAT_LENGTH_POSSIBLE"]){
 }
 assert.equal(P.resolve({}).id,"none");
 assert.equal(P.resolve({...statusInput,responseError:true}).id,"error");
-assert.equal(P.resolve(statusInput).id,"none");
+assert.equal(P.resolve(statusInput).id,"near-limit");
 const LN=sandbox.__lpCompanionLimit;
 assert.ok(Object.isFrozen(LN));
 assert.equal(LN.classify("This conversation has reached its maximum length"),"CHAT_LENGTH_POSSIBLE");
@@ -274,7 +274,33 @@ assert.ok(toolbar.includes("bar.dataset.statusKind=chosen.id"));
 assert.ok(toolbar.includes("!event?.isTrusted"));
 assert.ok(toolbar.includes("lastRetryKey===key"));
 assert.ok(toolbar.includes("control.click()"));
-assert.equal(P.resolve({tokens:3_999_999}).id,"none");
+{
+  const retryHandlers=toolbar.slice(toolbar.indexOf('  function responseErrorPresent('),toolbar.indexOf('  function cancelTimerTick('));
+  let nativeClicks=0;
+  const native={click(){nativeClicks++;}};
+  const latest={contains:button=>button===native};
+  const state={latest,document:{},location:{href:'current'},current:'current',lastRetryKey:null,
+    retryButton:{disabled:false},schedule(){},
+    C:{turnMarker:()=> 'turn-1',safeChatId:value=>value,turns:()=>[latest]},
+    L:{observe:()=>null,observeLatestError:()=>true,retryControl:()=>native},U:{observe:()=>null}};
+  const {trackNativeRetry,retryGeneration}=runInNewContext(retryHandlers+'\n({trackNativeRetry,retryGeneration})',state);
+  const trustedClick={isTrusted:true,target:{closest:()=>native}};
+  trackNativeRetry({...trustedClick,isTrusted:false});
+  assert.equal(state.lastRetryKey,null,'synthetic click must not claim the turn');
+  trackNativeRetry({...trustedClick,target:{closest:()=>({})}});
+  assert.equal(state.lastRetryKey,null,'unrelated native button must not claim the turn');
+  trackNativeRetry(trustedClick);
+  retryGeneration(trustedClick);
+  assert.equal(nativeClicks,0,'Companion must not click Retry after the same native action');
+  assert.equal(state.retryButton.disabled,true);
+  state.lastRetryKey=null;
+  retryGeneration(trustedClick);
+  retryGeneration(trustedClick);
+  assert.equal(nativeClicks,1,'Companion still submits one native retry for a fresh failure');
+}
+assert.equal(P.resolve({tokens:3_599_999}).id,"none");
+assert.equal(P.resolve({tokens:3_600_000}).id,"near-limit");
+assert.equal(P.resolve({tokens:3_999_999}).id,"near-limit");
 assert.equal(P.resolve({tokens:4_000_000}).id,"switch");
 for(const src of [core,history,notice,usage,rolloverSource,statusSource,toolbar])
  for(const forbidden of ["backend-api","document.cookie","window.fetch","XMLHttpRequest","setInterval(","chrome.storage"])

@@ -51,6 +51,8 @@ enum UiHint {
     Limit,
     PossibleUsage,
     PossibleChat,
+    NearLimit,
+    Switch,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -147,6 +149,7 @@ impl Status {
 #[serde(tag = "type", rename_all = "camelCase", deny_unknown_fields)]
 enum Reply {
     Status { value: Status },
+    HintIgnored,
 }
 
 // Clean EOF between frames is normal disconnect. Partial headers or payloads
@@ -224,11 +227,12 @@ struct RouteEntry {
     binding: Option<Binding>,
 }
 
+#[derive(Clone)]
 struct Binding {
     workspace_id: String,
     revision: u64,
     last_hint: Option<UiHint>,
-    require_owner: Box<dyn Fn() -> Result<(), &'static str> + Send>,
+    require_owner: std::sync::Arc<dyn Fn() -> Result<(), &'static str> + Send + Sync>,
 }
 
 // Metadata only: never a send, response receipt or execution permission.
@@ -302,7 +306,7 @@ impl ConnectionRoutes {
     // the approved workspace against the canonical conversation owner and
     // reconcile pending work. An unbound route cannot self-assign.
     fn bind(&mut self, route: &Route, workspace_id: &str,
-        require_owner: impl Fn() -> Result<(), &'static str> + Send + 'static) -> Result<Status, &'static str> {
+        require_owner: impl Fn() -> Result<(), &'static str> + Send + Sync + 'static) -> Result<Status, &'static str> {
         if !crate::workspace_id::is_valid(workspace_id) {
             return Err("HELIUM_INVALID_WORKSPACE");
         }
@@ -333,7 +337,7 @@ impl ConnectionRoutes {
             workspace_id: workspace_id.into(),
             revision,
             last_hint: None,
-            require_owner: Box::new(require_owner),
+            require_owner: std::sync::Arc::new(require_owner),
         });
         self.last_binding_revision = revision;
         self.status(route)
@@ -449,6 +453,37 @@ impl ProvisionedTrust {
             expires: Instant::now() + PAIR_TTL,
         }
     }
+}
+
+// Read the private key generated with the unpacked extension. The installation
+// path and exact extension ID are supplied by the local installer/operator.
+#[cfg(windows)]
+fn connection_trust() -> Result<ProvisionedTrust, &'static str> {
+    use std::{fs::File, io::Read, path::PathBuf};
+
+    let directory = std::env::var_os("LAZYPROMPTING_HELIUM_EXTENSION_DIR");
+    let extension_id = std::env::var_os("LAZYPROMPTING_HELIUM_EXTENSION_ID");
+    let (directory, extension_id) = match (directory, extension_id) {
+        (None, None) => return trust_vault::load()?.ok_or("HELIUM_TRUST_NOT_PROVISIONED"),
+        (Some(directory), Some(extension_id)) => (PathBuf::from(directory), extension_id),
+        _ => return Err("HELIUM_INSTALL_CONFIG_INCOMPLETE"),
+    };
+    let extension_id = extension_id.into_string().map_err(|_| "HELIUM_INSTALL_CONFIG_INVALID")?;
+    if !directory.is_absolute() || wake_url(&extension_id).is_err() {
+        return Err("HELIUM_INSTALL_CONFIG_INVALID");
+    }
+
+    let path = directory.join("companion").join("native-install-key.bin");
+    if !path.is_file() {
+        return Err("HELIUM_INSTALL_KEY_UNAVAILABLE");
+    }
+    let mut file = File::open(path).map_err(|_| "HELIUM_INSTALL_KEY_UNAVAILABLE")?;
+    let mut trust = ProvisionedTrust { extension_id, key: [0; 32] };
+    file.read_exact(&mut trust.key).map_err(|_| "HELIUM_INSTALL_KEY_INVALID")?;
+    if file.read(&mut [0]).map_err(|_| "HELIUM_INSTALL_KEY_INVALID")? != 0 {
+        return Err("HELIUM_INSTALL_KEY_INVALID");
+    }
+    Ok(trust)
 }
 
 // Use the existing Windows user credential vault, not a plaintext app file
@@ -668,6 +703,11 @@ impl PairedRoutes {
         let request: Request = serde_json::from_str(&frame.payload)
             .map_err(|_| "HELIUM_INVALID_REQUEST")?;
         self.incoming = frame.seq;
+        // Lease release or navigation can race a queued advisory. Once
+        // authenticated and validated, consume that frame without losing other tabs.
+        if matches!(&request, Request::UiHint { .. }) && request.valid() {
+            return Ok(self.routes.receive(request).unwrap_or(None));
+        }
         self.routes.receive(request)
     }
 
@@ -760,7 +800,13 @@ impl PairedRoutes {
                     .filter(|id| crate::workspace_id::is_valid(id));
                 self.seal(&Reply::Status { value: status })
             }
-            Request::UiHint { route, .. } => self.seal_status(&route),
+            Request::UiHint { route, binding_revision, .. } => {
+                match self.status(&route) {
+                    Ok(value) if value.binding_revision == Some(binding_revision) =>
+                        self.seal(&Reply::Status { value }),
+                    _ => self.seal(&Reply::HintIgnored),
+                }
+            }
             Request::Detach { route } => self.seal(&serde_json::json!({"type":"detached","route":route})),
         }
     }
@@ -887,7 +933,8 @@ impl BrowserActivation {
             return Err("HELIUM_BROWSER_CONFIG_INVALID");
         }
         let exe = dunce::canonicalize(exe).map_err(|_| "HELIUM_EXECUTABLE_UNAVAILABLE")?;
-        let profile = dunce::canonicalize(profile).map_err(|_| "HELIUM_PROFILE_UNAVAILABLE")?;
+        let resolved_profile =
+            dunce::canonicalize(&profile).map_err(|_| "HELIUM_PROFILE_UNAVAILABLE")?;
         if !exe.is_file() || !exe.file_name().and_then(|name| name.to_str())
             .is_some_and(|name| name.eq_ignore_ascii_case("chrome.exe")
                 || name.eq_ignore_ascii_case("helium.exe")) {
@@ -895,12 +942,20 @@ impl BrowserActivation {
         }
         let name = profile.file_name().and_then(|name| name.to_str())
             .filter(|name| regular_profile_name(name)).ok_or("HELIUM_PROFILE_INVALID")?;
-        let user_data = profile.parent().ok_or("HELIUM_PROFILE_INVALID")?;
         // Check existence only. Do not read, copy or modify browser data.
-        if !profile.is_dir() || !profile.join("Preferences").is_file()
+        let user_data = profile.parent().ok_or("HELIUM_PROFILE_INVALID")?;
+        let resolved_user_data = resolved_profile.parent().ok_or("HELIUM_PROFILE_INVALID")?;
+        if resolved_profile.file_name() != profile.file_name()
+            || dunce::canonicalize(user_data).ok().as_deref() != Some(resolved_user_data)
+        {
+            return Err("HELIUM_PROFILE_INVALID");
+        }
+        if !resolved_profile.is_dir() || !resolved_profile.join("Preferences").is_file()
             || !user_data.join("Local State").is_file() {
             return Err("HELIUM_PROFILE_UNAVAILABLE");
         }
+        // Helium's running instance uses the supplied user-data path for
+        // command forwarding. Preserve its spelling, including Windows 8.3 names.
         Ok(Some(Self { executable: exe, user_data: user_data.to_owned(), profile: name.into() }))
     }
 
@@ -922,9 +977,21 @@ impl BrowserActivation {
 }
 
 #[cfg(windows)]
-#[derive(Default)]
 pub(crate) struct HeliumLink {
     state: std::sync::Mutex<LinkState>,
+    binding_slots: tokio::sync::Semaphore,
+    binding_turn: tokio::sync::Mutex<()>,
+}
+
+#[cfg(windows)]
+impl Default for HeliumLink {
+    fn default() -> Self {
+        Self {
+            state: Default::default(),
+            binding_slots: tokio::sync::Semaphore::new(MAX_ROUTES),
+            binding_turn: Default::default(),
+        }
+    }
 }
 
 #[cfg(windows)]
@@ -955,6 +1022,7 @@ impl LinkState {
 // digest is a bookmark snapshot, never durable authority or a new registry.
 #[cfg(windows)]
 const SELECTION_TTL: std::time::Duration = std::time::Duration::from_secs(30);
+const BINDING_QUEUE_TTL: std::time::Duration = std::time::Duration::from_secs(45);
 #[cfg(windows)]
 type SelectionSlot = std::sync::Arc<std::sync::Mutex<Option<SelectionDemand>>>;
 
@@ -965,7 +1033,7 @@ struct SelectionDemand {
     digest: String,
     deadline: Instant,
     offered: bool,
-    require_owner: Box<dyn Fn() -> Result<(), &'static str> + Send>,
+    require_owner: Box<dyn Fn() -> Result<(), &'static str> + Send + Sync>,
     completed: tokio::sync::oneshot::Sender<Result<u64, &'static str>>,
 }
 
@@ -1026,10 +1094,15 @@ fn handle_selection(slot: &SelectionSlot, routes: &mut ConnectionRoutes, request
 struct ActiveLink {
     task: tokio::task::JoinHandle<()>,
     paired: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    companion_timed_out: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    observations: Observations,
     closing: bool,
     selection: SelectionSlot,
     next_selection_id: u64,
 }
+
+#[cfg(windows)]
+type Observations = std::sync::Arc<std::sync::Mutex<Vec<Binding>>>;
 
 #[cfg(windows)]
 fn cancel_selection(selection: &SelectionSlot) {
@@ -1052,10 +1125,32 @@ impl ActiveLink {
 
 #[cfg(windows)]
 impl HeliumLink {
+    pub(crate) fn observe_workspace(&self, workspace: &str) -> Result<serde_json::Value, &'static str> {
+        let state = self.state.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
+        let link = state.active.as_ref()
+            .filter(|link| Self::active_status(Some(link)) == "PAIRED_METADATA_ONLY")
+            .ok_or("HELIUM_LINK_UNAVAILABLE")?;
+        let observations = link.observations.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
+        let binding = observations.iter().find(|binding| binding.workspace_id == workspace)
+            .ok_or("HELIUM_ROUTE_UNBOUND")?;
+        (binding.require_owner)()?;
+        Ok(serde_json::json!({
+            "workspaceId": workspace, "status": "BOUND_METADATA_ONLY",
+            "localBindingRevision": binding.revision, "advisory": binding.last_hint,
+            "automationEnabled": false
+        }))
+    }
+
     // Same read-only projection for desktop UI and authenticated MCP clients.
     // No registration, credential, route identity or provider authority.
     pub(crate) fn status(&self) -> Result<&'static str, &'static str> {
         let state = self.state.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
+        if state.active.as_ref().is_some_and(|link| {
+            !link.closing && link.task.is_finished()
+                && link.companion_timed_out.load(std::sync::atomic::Ordering::Acquire)
+        }) {
+            return Ok("COMPANION_NO_RESPONSE");
+        }
         Ok(Self::active_status(state.active.as_ref()))
     }
 
@@ -1089,15 +1184,20 @@ impl HeliumLink {
             .map_err(|_| "HELIUM_PIPE_UNAVAILABLE")?;
         let paired = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let flag = paired.clone();
+        let companion_timed_out = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let timeout = companion_timed_out.clone();
         let selection: SelectionSlot = Default::default();
         let task_selection = selection.clone();
+        let observations: Observations = Default::default();
+        let task_observations = observations.clone();
         let app = app.clone();
         let task = tokio::spawn(async move {
-            let _ = serve_pairing(listener.server, offer, provision, flag.clone(), bookmarks, task_selection.clone(), app).await;
+            let result = serve_pairing(listener.server, offer, provision, flag.clone(), bookmarks, task_selection.clone(), task_observations, app).await;
+            timeout.store(result == Err("HELIUM_COMPANION_NO_RESPONSE"), std::sync::atomic::Ordering::Release);
             flag.store(false, std::sync::atomic::Ordering::Release);
             cancel_selection(&task_selection);
         });
-        *slot = Some(ActiveLink { task, paired, closing: false, selection, next_selection_id: 0 });
+        *slot = Some(ActiveLink { task, paired, companion_timed_out, observations, closing: false, selection, next_selection_id: 0 });
         Ok(())
     }
 
@@ -1112,7 +1212,7 @@ impl HeliumLink {
         if status != "DISCONNECTED" {
             return Ok(status);
         }
-        let trust = trust_vault::load()?.ok_or("HELIUM_TRUST_NOT_PROVISIONED")?;
+        let trust = connection_trust()?;
         let activation = BrowserActivation::configured()?;
         Self::begin_locked(slot, app, trust.offer(), false)?;
         if let Some(browser) = activation {
@@ -1132,10 +1232,17 @@ impl HeliumLink {
     // Select one saved workspace after read-only recovery preflight. Await a
     // signed current-route receipt and issue a local binding revision.
     pub(crate) async fn ensure_workspace(&self, app: &tauri::AppHandle, workspace: &str,
-        require_owner: impl Fn() -> Result<(), &'static str> + Send + 'static)
+        require_owner: impl Fn() -> Result<(), &'static str> + Send + Sync + 'static)
         -> Result<u64, &'static str> {
         if !crate::workspace_id::is_valid(workspace) { return Err("INVALID_WORKSPACE"); }
         let lifetime = self.state.lock().map_err(|_| "HELIUM_LINK_BUSY")?.lifetime.clone();
+        let _slot = self.binding_slots.try_acquire().map_err(|_| "HELIUM_BINDING_QUEUE_FULL")?;
+        let _turn = tokio::time::timeout(BINDING_QUEUE_TTL, self.binding_turn.lock())
+            .await.map_err(|_| "HELIUM_BINDING_QUEUE_TIMEOUT")?;
+        // Check again at the head of the queue, before any bookmark read,
+        // preflight or browser wake. An old lease cannot resume after STOP.
+        self.state.lock().map_err(|_| "HELIUM_LINK_BUSY")?.require_current(&lifetime)?;
+        require_owner()?;
         let bookmarks = app.path().app_local_data_dir()
             .map_err(|_| "BOOKMARK_DATA_DIR_UNAVAILABLE")?.join("chat-bookmarks");
         let digest = crate::chat_bookmarks::helium_workspace_digest(&bookmarks, workspace)
@@ -1148,7 +1255,7 @@ impl HeliumLink {
             let mut state = self.state.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
             state.require_current(&lifetime)?;
             let active = &mut state.active;
-            let trust = trust_vault::load()?.ok_or("HELIUM_TRUST_NOT_PROVISIONED")?;
+            let trust = connection_trust()?;
             let status = Self::active_status(active.as_ref());
             if status == "PAIRING_OR_CLOSING" { return Err("HELIUM_LINK_BUSY"); }
             let created = status == "DISCONNECTED";
@@ -1234,10 +1341,11 @@ async fn serve_pairing(
     paired: std::sync::Arc<std::sync::atomic::AtomicBool>,
     bookmarks: std::path::PathBuf,
     selection: SelectionSlot,
+    observations: Observations,
     app: tauri::AppHandle,
 ) -> Result<(), &'static str> {
     tokio::time::timeout_at(tokio::time::Instant::from_std(offer.expires), pipe.connect())
-        .await.map_err(|_| "HELIUM_PAIR_EXPIRED")?
+        .await.map_err(|_| "HELIUM_COMPANION_NO_RESPONSE")?
         .map_err(|_| "HELIUM_PIPE_CONNECT")?;
     let (origin, hello) = tokio::time::timeout(HANDSHAKE_TTL, async {
         let origin: String = serde_json::from_slice(&read_pipe_payload(&mut pipe).await?)
@@ -1281,6 +1389,11 @@ async fn serve_pairing(
                 request => handle_selection(&selection, routes, request, |digest|
                     crate::chat_bookmarks::helium_workspace_candidate(&bookmarks, digest).ok().flatten()),
             })?;
+        {
+            let mut snapshot = observations.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
+            snapshot.clear();
+            snapshot.extend(routes.routes.entries.values().filter_map(|entry| entry.binding.clone()));
+        }
         // The signed encoder enforces the message-specific reply limit;
         // the relay needs only the bounded outer host-to-browser maximum.
         write_pipe_payload_bounded(&mut pipe, &response, MAX_DRAFT_REPLY_FRAME).await?;
@@ -1507,7 +1620,8 @@ mod tests {
         let duplicate = br#"{"type":"attach","route":{"tabId":7,"tabId":8,"documentId":"doc","attachId":1}}"#;
         assert_eq!(read_request(&mut Cursor::new(frame(duplicate))), Err("HELIUM_INVALID_REQUEST"));
         let estimate_hint = br#"{"type":"uiHint","route":{"tabId":7,"documentId":"doc","attachId":1},"bindingRevision":2,"hint":"switch"}"#;
-        assert_eq!(read_request(&mut Cursor::new(frame(estimate_hint))), Err("HELIUM_INVALID_REQUEST"));
+        assert!(matches!(read_request(&mut Cursor::new(frame(estimate_hint))),
+            Ok(Some(Request::UiHint { hint: UiHint::Switch, .. }))));
         let stale_revision = Request::UiHint { route: route(), binding_revision: 0, hint: UiHint::None };
         assert_eq!(read_request(&mut Cursor::new(frame(&serde_json::to_vec(&stale_revision).unwrap()))), Err("HELIUM_INVALID_ROUTE"));
     }
@@ -1687,6 +1801,30 @@ mod tests {
     }
 
     #[test]
+    fn expired_advisory_does_not_disconnect_other_workspaces() {
+        let (mut paired, key) = pairing_fixture();
+        let first = route();
+        let second = Route { tab_id: 8, attach_id: 2, ..route() };
+        for (seq, route, workspace) in [(1, &first, "workspace-01"), (2, &second, "workspace-02")] {
+            paired.exchange(&signed_request(&key, seq, &Request::Attach {
+                route: route.clone(), chat_digest: "a".repeat(64)
+            })).unwrap();
+            paired.bind(route, workspace).unwrap();
+        }
+        paired.revoke_workspace("workspace-01");
+        let ignored = paired.exchange(&signed_request(&key, 3, &Request::UiHint {
+            route: first, binding_revision: 1, hint: UiHint::Error
+        })).unwrap();
+        let ignored: SignedMetadata = serde_json::from_slice(&ignored).unwrap();
+        assert!(matches!(serde_json::from_str::<Reply>(&ignored.payload), Ok(Reply::HintIgnored)));
+        paired.exchange(&signed_request(&key, 4, &Request::UiHint {
+            route: second.clone(), binding_revision: 2, hint: UiHint::Switch
+        })).unwrap();
+        assert_eq!(paired.routes.current(&second).unwrap().binding.as_ref().unwrap().last_hint,
+            Some(UiHint::Switch));
+    }
+
+    #[test]
     fn paired_route_rejects_tampering_foreign_link_and_unsigned_commands() {
         let (mut first, key) = pairing_fixture();
         let attach = Request::Attach { route: route(), chat_digest: "a".repeat(64) };
@@ -1773,7 +1911,7 @@ mod tests {
         assert_eq!(frame.seq, 1);
         frame_mac(&key, b"host-to-client", 1, &frame.payload).verify_slice(&frame.mac).unwrap();
         let status: Reply = serde_json::from_str(&frame.payload).unwrap();
-        let Reply::Status { value } = status;
+        let Reply::Status { value } = status else { panic!("expected route status") };
         assert_eq!(value.route, route);
         assert_eq!(value.status, ConnectionStatus::Disconnected);
         assert_eq!(value.binding_revision, None);
@@ -1801,6 +1939,71 @@ mod tests {
         assert!(link.state.lock().unwrap().active.is_none());
         link.stop().unwrap();
         assert_eq!(link.status(), Ok("DISCONNECTED"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn missing_companion_is_reported_without_preventing_a_new_attempt() {
+        use std::sync::{Arc, atomic::AtomicBool};
+        let instance = HeliumLink::default();
+        let task = tauri::async_runtime::block_on(async {
+            let mut task = tokio::spawn(async {});
+            (&mut task).await.unwrap();
+            task
+        });
+        instance.state.lock().unwrap().active = Some(ActiveLink {
+            task,
+            paired: Arc::new(AtomicBool::new(false)),
+            companion_timed_out: Arc::new(AtomicBool::new(true)),
+            observations: Default::default(),
+            closing: false,
+            selection: Default::default(),
+            next_selection_id: 0,
+        });
+        assert_eq!(instance.status(), Ok("COMPANION_NO_RESPONSE"));
+        assert_eq!(
+            HeliumLink::active_status(instance.state.lock().unwrap().active.as_ref()),
+            "DISCONNECTED"
+        );
+        instance.stop().unwrap();
+        assert_eq!(instance.status(), Ok("DISCONNECTED"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn workspace_observation_exposes_only_live_owned_advisory() {
+        use std::sync::{Arc, atomic::{AtomicBool, Ordering}};
+        let host = HeliumLink::default();
+        let owned = Arc::new(AtomicBool::new(true));
+        let guard = owned.clone();
+        let task = tauri::async_runtime::block_on(async {
+            tokio::spawn(std::future::pending::<()>())
+        });
+        host.state.lock().unwrap().active = Some(ActiveLink {
+            task,
+            paired: Arc::new(AtomicBool::new(true)),
+            companion_timed_out: Arc::new(AtomicBool::new(false)),
+            observations: Arc::new(std::sync::Mutex::new(vec![Binding {
+                workspace_id: "workspace-01".into(),
+                revision: 1,
+                last_hint: Some(UiHint::Switch),
+                require_owner: Arc::new(move || {
+                    if guard.load(Ordering::Acquire) { Ok(()) } else { Err("GOAL_LEASE_REQUIRED") }
+                }),
+            }])),
+            closing: false,
+            selection: Default::default(),
+            next_selection_id: 0,
+        });
+        assert_eq!(host.observe_workspace("workspace-01").unwrap(), serde_json::json!({
+            "workspaceId":"workspace-01","status":"BOUND_METADATA_ONLY","localBindingRevision":1,
+            "advisory":"switch","automationEnabled":false
+        }));
+        assert_eq!(host.observe_workspace("workspace-02"), Err("HELIUM_ROUTE_UNBOUND"));
+        owned.store(false, Ordering::Release);
+        assert_eq!(host.observe_workspace("workspace-01"), Err("GOAL_LEASE_REQUIRED"));
+        host.stop().unwrap();
+        assert_eq!(host.observe_workspace("workspace-01"), Err("HELIUM_LINK_UNAVAILABLE"));
     }
 
     #[cfg(windows)]
@@ -1882,7 +2085,8 @@ mod tests {
             Some("workspace-03".into())
         }).unwrap();
         let envelope: SignedMetadata = serde_json::from_slice(&reply).unwrap();
-        let Reply::Status { value } = serde_json::from_str(&envelope.payload).unwrap();
+        let Reply::Status { value } = serde_json::from_str(&envelope.payload).unwrap()
+            else { panic!("expected route status") };
         assert_eq!(value.workspace_candidate.as_deref(), Some("workspace-03"));
         assert_eq!(value.binding_revision, None);
         assert_eq!(value.status, ConnectionStatus::Disconnected);

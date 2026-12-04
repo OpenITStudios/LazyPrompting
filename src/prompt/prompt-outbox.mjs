@@ -402,23 +402,33 @@ export class PromptOutbox {
    return {reserved:true,promptId};
   });
  }
- async ack({workspaceId,promptId,hostReceipt}={}){
+ async ack({workspaceId,promptId,hostReceipt,expectedSessionId}={}){
   if(!ID.test(workspaceId??"")||!ID.test(promptId??"")||
      !hostReceipt||typeof hostReceipt!=="object"||
+     (expectedSessionId!==undefined&&(typeof expectedSessionId!=="string"||!ID.test(expectedSessionId)))||
      !ID.test(hostReceipt.responseHandle??""))throw new Error("INVALID_PROMPT_ACK");
   return this.transaction(state=>{
    const item=state.items.find(x=>x.workspaceId===workspaceId&&x.promptId===promptId);
-   if(!item||item.state!=="RESERVED")throw new Error("PROMPT_ACK_STATE_MISMATCH");
+   if(!item||(expectedSessionId!==undefined&&item.sessionId!==expectedSessionId)||
+      (item.state!=="RESERVED"&&!(item.state==="RECONCILE_REQUIRED"&&expectedSessionId!==undefined)))
+    throw new Error("PROMPT_ACK_STATE_MISMATCH");
+   if(state.items.some(x=>x!==item&&x.workspaceId===workspaceId&&x.sessionId===item.sessionId&&
+      x.responseHandle===hostReceipt.responseHandle))throw new Error("PROMPT_ACK_HANDLE_REUSED");
    item.state="ACKNOWLEDGED";item.responseHandle=hostReceipt.responseHandle;
    return {acknowledged:true};
   });
  }
- async reconcile({workspaceId,promptId,responseId,verified}={}){
+ async reconcile({workspaceId,promptId,responseId,verified,expectedSessionId,expectedResponseHandle}={}){
   if(!ID.test(workspaceId??"")||!ID.test(promptId??"")||!ID.test(responseId??"")||verified!==true)
    throw new Error("TRUSTED_RESPONSE_REQUIRED");
+  const scoped=expectedSessionId!==undefined||expectedResponseHandle!==undefined;
+  if(scoped&&(!ID.test(expectedSessionId??"")||!ID.test(expectedResponseHandle??"")))
+   throw Error("TRUSTED_RESPONSE_REQUIRED");
   return this.transaction(state=>{
    const item=state.items.find(x=>x.workspaceId===workspaceId&&x.promptId===promptId);
    if(!item||item.state!=="ACKNOWLEDGED")throw new Error("RESPONSE_STATE_MISMATCH");
+   if(scoped&&(item.sessionId!==expectedSessionId||item.responseHandle!==expectedResponseHandle))
+    throw Error("RESPONSE_STATE_MISMATCH");
    item.state="RESPONSE_VERIFIED";item.responseId=responseId;
    return {completed:true};
   });

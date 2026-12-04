@@ -51,6 +51,7 @@ assert.deepEqual(helium.action,{default_popup:"companion/pairing.html"});
 assert.equal(helium.options_page,undefined);
 assert.deepEqual(helium.background,{service_worker:"companion/native-worker.mjs",type:"module"});
 assert.deepEqual(helium.optional_permissions,["nativeMessaging"]);
+assert.equal(helium.web_accessible_resources,undefined);
 assert.equal(helium.incognito,"not_allowed");
 assert.deepEqual(helium.content_scripts[0].js,[
  "companion/core.js",
@@ -76,7 +77,7 @@ try{
  await writeFile(join(sourceDir,"manifest.json"),JSON.stringify(source));
  const packageAssets=[...helium.content_scripts[0].js,...helium.content_scripts[0].css,
   helium.background.service_worker,helium.action.default_popup,
-  "companion/native-peer.mjs","companion/native-trust.mjs","companion/pairing.mjs",
+  "companion/native-peer.mjs","companion/pairing.mjs",
   "companion/wake.html","companion/wake.mjs"];
  const copyAsset=asset=>copyFile(fileURLToPath(new URL("../"+canonical+asset,import.meta.url)),join(sourceDir,asset));
  for(const asset of packageAssets.slice(0,-1))await copyAsset(asset);
@@ -86,7 +87,13 @@ try{
  assert.equal(await packageHelium({sourceDir,outputDir}),outputDir);
  assert.deepEqual(JSON.parse(await readFile(join(outputDir,"manifest.json"),"utf8")),helium);
  assert.deepEqual((await readdir(join(outputDir,"companion"))).sort(),
-  packageAssets.map(asset=>asset.split("/")[1]).sort());
+  [...packageAssets.map(asset=>asset.split("/")[1]),"native-install-key.bin"].sort());
+ const keyPath="companion/native-install-key.bin";
+ const key=await readFile(join(outputDir,keyPath));
+ assert.equal(key.length,32);
+ const otherOutput=join(packageTemp,"other-install");
+ await packageHelium({sourceDir,outputDir:otherOutput});
+ assert.notDeepEqual(await readFile(join(otherOutput,keyPath)),key);
  for(const asset of packageAssets)assert.deepEqual(await readFile(join(outputDir,asset)),await readFile(join(sourceDir,asset)));
  const sentinel=join(outputDir,"preserve.txt");
  await writeFile(sentinel,"existing");
@@ -180,6 +187,13 @@ function fakePort({tamperChallenge=false,tamperReceipt=false,provision=false,pai
    assert.equal(value.seq,++inc);
    assert.deepEqual(Buffer.from(value.mac),mac("client-to-host",value.seq,value.payload));
    const request=JSON.parse(value.payload);
+   if(request.type==="uiHint"){
+    assert.deepEqual(Object.keys(request).sort(),["bindingRevision","hint","route","type"]);
+    emit(signed(request.bindingRevision===1?
+     {type:"status",value:{route:request.route,status:"disconnected",bindingRevision:1,workspaceCandidate:null}}:
+     {type:"hintIgnored"}));
+    return;
+   }
    if(request.type==="draftRead"){
     emit(signed(draftReply??{type:"draftRead",workspaceId:request.workspaceId,status:"EMPTY",draftPrompt:null}));return;
    }
@@ -207,6 +221,11 @@ function fakePort({tamperChallenge=false,tamperReceipt=false,provision=false,pai
 const route={tabId:7,documentId:"synthetic-doc",attachId:1},digest="a".repeat(64);
 const peer=await openMetadataPeer({port:fakePort(),extensionId:id,code,cryptoImpl:webcrypto});
 assert.equal((await peer.attach(route,digest)).value.bindingRevision,null);
+assert.equal(await peer.uiHint(route,1,"switch"),true);
+assert.equal(await peer.uiHint(route,1,"near-limit"),true);
+assert.equal(await peer.uiHint(route,2,"error"),false);
+await assert.rejects(peer.uiHint(route,1,"raw warning text"),/HELIUM_HINT_INVALID/);
+assert.equal(peer.isOpen(),true);
 assert.equal((await peer.detach(route)).type,"detached");
 assert.equal(peer.send,undefined);
 assert.deepEqual(await peer.draftRead("workspace-01"),{type:"draftRead",workspaceId:"workspace-01",status:"EMPTY",draftPrompt:null});
@@ -231,6 +250,32 @@ assert.equal(bad.isOpen(),false);
 
 const worker=await read(canonical+"companion/native-worker.mjs");
 const session=await read(canonical+"companion/native-session.js");
+let watch, finishHint;
+const sentHints=[];
+const sessionContext={
+ location:{href:"https://chatgpt.com/c/00000000-0000-0000-0000-000000000001"},
+ __lpCompanionCurrentHint:()=>"limit",
+ chrome:{runtime:{id,onMessage:{addListener:f=>{watch=f;}},sendMessage:message=>{
+  sentHints.push(message);
+  return new Promise(resolve=>{finishHint=resolve;});
+ }}}
+};
+draftVM(session,sessionContext);
+const startWatch={type:"helium.document.watch",revision:4};
+watch(startWatch,{id:"other-extension"},()=>{throw Error("foreign sender")});
+assert.equal(sentHints.length,0);
+watch(startWatch,{id},()=>{});
+sessionContext.__lpCompanionReportHint("error");
+sessionContext.__lpCompanionReportHint("switch");
+assert.equal(sentHints.length,1);
+finishHint({status:"ACKNOWLEDGED"});
+await new Promise(resolve=>setImmediate(resolve));
+assert.deepEqual(sentHints.map(x=>[x.hint,x.revision]),[["limit",4],["switch",4]]);
+sessionContext.location.href="https://chatgpt.com/c/00000000-0000-0000-0000-000000000002";
+sessionContext.__lpCompanionReportHint("none");
+finishHint({status:"ACKNOWLEDGED"});
+await new Promise(resolve=>setImmediate(resolve));
+assert.equal(sentHints.length,2);
 assert.equal((worker.match(/runtime\.connectNative\(/g)??[]).length,1);
 assert.ok(worker.includes('senderRoute(sender)'));
 assert.ok(worker.includes('s.documentLifecycle==="active"'));
@@ -241,10 +286,10 @@ assert.ok(!session.includes("connectNative"));
 assert.ok(!session.includes("MutationObserver"));
 assert.ok(!session.includes("code:"));
 assert.ok(!worker.includes("chrome.storage"));
-assert.ok(worker.includes("loadTrust"));
+assert.ok(worker.includes("loadInstallationKey"));
 assert.ok(worker.includes("void connectForDemand()"));
 // Authentication is profile-scoped; it cannot attach or choose a chat.
-const activateSource=worker.slice(worker.indexOf("async function activate(code)"),worker.indexOf("function connectForDemand()"));
+const activateSource=worker.slice(worker.indexOf("async function activate()"),worker.indexOf("function connectForDemand()"));
 assert.ok(activateSource.includes("return status()"));
 assert.ok(!activateSource.includes("chrome.tabs.get("));
 assert.ok(!activateSource.includes("requestAttach("));
@@ -278,7 +323,7 @@ assert.ok(worker.includes('message.type==="helium.attach")return requestAttach(m
 const nativeSource=await read("apps/desktop/src-tauri/src/helium_native_message.rs");
 assert.ok(nativeSource.includes("timeout(UNBOUND_LINK_TTL, read_pipe_payload"));
 const popupSource=await read(canonical+"companion/pairing.mjs");
-assert.ok(popupSource.includes('call({type,code:pairCode})'));
+assert.ok(!popupSource.includes("helium.pair"));
 assert.ok(popupSource.includes('type==="helium.end"||type==="helium.connect"'));
 
 // Initial setup derives the same persistent key on independent peers.
@@ -345,6 +390,23 @@ assert.ok(nativeSource.includes("SELECTION_TTL"));
 // Exercise the actual worker cancellation functions with isolated deferred
 // connection/selection operations. This is not a Chrome or native test.
 const {runInNewContext}=await import("node:vm");
+const readInstallKey=runInNewContext(
+ worker.slice(worker.indexOf("async function loadInstallationKey"),worker.indexOf("async function activate()"))+
+ "\nloadInstallationKey",
+ {runtime:{getURL:path=>path},crypto:webcrypto,Uint8Array,fetch:async path=>{
+  assert.equal(path,"companion/native-install-key.bin");
+  return {ok:true,arrayBuffer:async()=>Uint8Array.from(installBytes).buffer};
+ }}
+);
+let installBytes=secret;
+const installKey=await readInstallKey();
+assert.equal(installKey.extractable,false);
+const installedPeer=await openMetadataPeer({port:fakePort(),extensionId:id,
+ credential:installKey,cryptoImpl:webcrypto});
+assert.equal(installedPeer.isOpen(),true);
+installedPeer.close();
+installBytes=new Uint8Array(31);
+await assert.rejects(readInstallKey(),/HELIUM_INSTALL_KEY_INVALID/);
 const workerCancellation=runInNewContext(`
  let peer=null,attempt=null,connecting=null,selecting=null,trailingSelection=null,nextAttach=0;
  const entries=new Map();
@@ -388,6 +450,7 @@ assert.deepEqual(Array.from(workerCancellation.counts()),[3,2]);
 
 // A failed attach must leave Disconnect available for a paired link.
 const popupElements=new Map(),popupCalls=[],copied=[];
+let permissionRequests=0,permissionGranted=false;
 const popupSandbox={document:{getElementById:id=>{
  if(!popupElements.has(id))popupElements.set(id,{hidden:id==="draft-text"||id==="draft-copy",
   value:"",handlers:{},addEventListener(name,handler){this.handlers[name]=handler;}});
@@ -397,8 +460,12 @@ const popupSandbox={document:{getElementById:id=>{
  return message.type==="helium.draft.read"?
   {type:"draftRead",workspaceId:message.workspaceId,status:"PENDING_REVIEW",draftPrompt:"Review me",connection:{status:"PAIRED_METADATA_ONLY",routes:0}}:
   {status:"DISCONNECTED",routes:0};
-}}},navigator:{clipboard:{writeText:async text=>{copied.push(text);}}},validPairingCode};
-const popup=runInNewContext(popupSource.replace(/^import[^\n]*\n/,"")+"\n({render})",popupSandbox);
+}},permissions:{request:async request=>{
+  assert.equal(request.permissions[0],"nativeMessaging");
+  permissionRequests++;
+  return permissionGranted;
+ }}},navigator:{clipboard:{writeText:async text=>{copied.push(text);}}}};
+const popup=runInNewContext(popupSource+"\n({render,action})",popupSandbox);
 await Promise.resolve();
 await Promise.resolve();
 popup.render({status:"PAIRED_METADATA_ONLY",routes:1,operationFailed:true});
@@ -406,6 +473,15 @@ assert.equal(popupElements.get("end").hidden,false);
 assert.match(popupElements.get("status").textContent,/Operation failed/);
 popup.render({status:"DISCONNECTED",routes:0,operationFailed:true});
 assert.equal(popupElements.get("end").hidden,true);
+popupElements.get("connect").handlers.click({isTrusted:false});
+assert.equal(permissionRequests,0);
+await popup.action("helium.connect");
+assert.equal(permissionRequests,1);
+assert.ok(!popupCalls.includes("helium.connect"));
+permissionGranted=true;
+await popup.action("helium.connect");
+assert.equal(permissionRequests,2);
+assert.ok(popupCalls.includes("helium.connect"));
 const picker=popupElements.get("draft-workspace"),load=popupElements.get("draft-load");
 const preview=popupElements.get("draft-text"),copy=popupElements.get("draft-copy");
 picker.value="workspace-01";picker.handlers.change();

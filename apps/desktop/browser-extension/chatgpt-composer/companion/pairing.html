@@ -2,9 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LazyPrompting connection</title>
 <style>body{font:13px system-ui;width:290px;padding:12px;margin:0;color:CanvasText;background:Canvas;color-scheme:light dark}h1{font-size:15px;margin:0 0 10px}label,output{display:block;margin:8px 0}input{box-sizing:border-box;width:100%;padding:7px}[hidden]{display:none!important}button{margin:4px 4px 4px 0;padding:6px}code{overflow-wrap:anywhere}p{line-height:1.45}</style></head>
-<body><h1>LazyPrompting connection</h1><details><summary>First-time setup</summary><p>Extension ID: <code id="extension-id"></code></p></details>
-<p>In Desktop → Connections, choose Set up trusted connection. Paste the one-time setup key here and select Set up connection.</p>
-<form id="pair-form"><label>Pairing code<input id="code" type="password" autocomplete="off" spellcheck="false" maxlength="43" required></label><button id="pair" type="submit">Set up connection</button></form>
+<body><h1>LazyPrompting connection</h1><details><summary>Extension ID</summary><p><code id="extension-id"></code></p></details>
 <button id="connect" type="button">Connect</button><button id="attach" type="button">Attach this tab</button><button id="detach" type="button">Detach this tab</button><button id="end" type="button">Disconnect</button>
 <output id="status" role="status">Checking…</output>
 <hr><h2 style="font-size:14px">Review AI prompt</h2>

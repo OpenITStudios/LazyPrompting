@@ -345,7 +345,7 @@ fn parse_companion_observation<'a>(value: &'a Value, expected_url: &str) -> Opti
     let signal=value["signal"].as_str()?;
     if !matches!(signal,
         "none" | "limit" | "error" | "possible-usage" | "possible-chat" |
-        "newchat-error" | "switch" | "soon" | "cleanup-unknown" | "cleanup-retained"
+        "newchat-error" | "near-limit" | "switch" | "soon" | "cleanup-unknown" | "cleanup-retained"
     ) {
         return None;
     }

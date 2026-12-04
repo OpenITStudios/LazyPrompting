@@ -9,6 +9,7 @@
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "dev:app": "tauri dev",
     "build:app": "tauri build",
+    "build:installer": "node ../../scripts/verify-gateway-stage.mjs && tauri build --config src-tauri/tauri.gateway.conf.json --ci -- --locked",
     "test:work-admission": "node --test src/app/work-admission.test.mjs src/app/browser-work-summary.test.mjs",
     "test:browser-address": "node --test src/app/browser-address.test.mjs",
     "test:browser-shortcuts": "node --test src/app/browser-shortcuts.test.mjs src/app/browser-ui-layout.test.mjs",

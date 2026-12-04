@@ -36,7 +36,7 @@ pub(crate) const CAPABILITIES: [(&str, &str); 25] = [
     ),
     ("workspace_browser.reload", "Unavailable during Helium migration; embedded reload retired from installed MCP"),
     ("workspace_browser.release", "Release this MCP client's ownership of one workspace without closing its tab"),
-    ("workspace_browser.observe", "Unavailable during Helium migration; embedded supporting-tab observation retired from installed MCP"),
+    ("workspace_browser.observe", "Read the latest advisory for an owned, bound Helium workspace in compact mode"),
     ("workspace_chat.prepare_handoff", "Prepare an operator-reviewed ordinary ChatGPT prompt; manual copy only, no send or reply access"),
     ("workspace_chat.rollover_status", "Read saved bookmark rollover state only; no live browser proof, transcript or send grant"),
 ];
@@ -61,7 +61,7 @@ fn code_mode_native_policy(name: &str) -> (&'static str, &'static str, Option<&'
         "workspace_goal.prepare" => ("APPROVAL", "NATIVE_GOAL_OPERATOR_REVIEW", None),
         "workspace_goal.status" => ("READ", "OWNED_WORKSPACE", Some("workspace_goal.status")),
         "workspace_browser.location" => ("READ", "HELIUM_MIGRATION_UNAVAILABLE", None),
-        "workspace_browser.observe" => ("SENSITIVE_READ", "HELIUM_MIGRATION_UNAVAILABLE", None),
+        "workspace_browser.observe" => ("SENSITIVE_READ", "HELIUM_METADATA_ONLY", None),
         "workspace_browser.open" => ("CONTROL", "PROVISIONED_LOCAL_METADATA_ONLY", None),
         "workspace_browser.navigate"
         | "workspace_browser.back"

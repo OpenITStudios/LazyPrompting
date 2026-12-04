@@ -42,6 +42,10 @@ export class ResponseLifecycle {
    for(const item of backlog){
     if(!workspaces.some(w=>w.workspaceId===item.workspaceId&&w.sessionId===item.sessionId))continue;
     if(results.some(r=>r.workspaceId===item.workspaceId&&r.responseId===item.responseId))continue;
+    // Enqueue precedes the outbox commit. Replay only an identity already
+    // committed when this inspection began; a later sweep can catch up.
+    if(!items.some(row=>row.state==="RESPONSE_VERIFIED"&&row.workspaceId===item.workspaceId&&
+       row.sessionId===item.sessionId&&row.responseId===item.responseId))continue;
     // The evaluator must retrieve trusted response content by identity if needed.
     try{
      const evaluation=await this.evaluate({...item,text:null,recovery:true});

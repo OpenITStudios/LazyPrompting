@@ -31,8 +31,11 @@
       return status("newchat-error","New Chat unavailable","advisory",
         "New Chat could not start. The current chat remains unchanged.");
     if(Number.isSafeInteger(tokens)&&tokens>=4_000_000)
-      return status("switch","Switch chat","switch",
-        "Planning warning from estimated tokens, not an official hard limit.");
+      return status("switch","High context estimate","switch",
+        "Estimated context is at least 4 million tokens. Automatic rollover requires a confirmed chat limit.");
+    if(Number.isSafeInteger(tokens)&&tokens>=3_600_000)
+      return status("near-limit","Near limit","advisory",
+        "Estimated context is approaching 4 million tokens.");
     return NONE;
   }
   globalThis.__lpCompanionStatusResolver=Object.freeze({resolve});

@@ -1,4 +1,5 @@
 /* Package the single production Companion for Helium. Legacy desktop consumers are unchanged. */
+import {randomBytes} from "node:crypto";
 import {mkdir,readFile,copyFile,writeFile,rm} from "node:fs/promises";
 import {resolve,dirname,join,win32} from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
@@ -50,7 +51,7 @@ export async function packageHelium({sourceDir=canonical,outputDir=output}={}){
  const manifest=heliumManifest(JSON.parse(await readFile(join(sourceDir,"manifest.json"),"utf8")));
  const files=[...manifest.content_scripts[0].js,...manifest.content_scripts[0].css,
   manifest.background.service_worker,manifest.action.default_popup,
-  "companion/native-peer.mjs","companion/native-trust.mjs","companion/pairing.mjs",
+  "companion/native-peer.mjs","companion/pairing.mjs",
   "companion/wake.html","companion/wake.mjs"];
  await mkdir(dirname(outputDir),{recursive:true});
  // Exclusive ownership: never enter cleanup if an output already exists.
@@ -58,6 +59,11 @@ export async function packageHelium({sourceDir=canonical,outputDir=output}={}){
  try{
   await mkdir(join(outputDir,"companion"));
   for(const path of files)await copyFile(join(sourceDir,path),join(outputDir,path));
+  // The local package is an installation credential. Never publish it.
+  const key=randomBytes(32);
+  try{
+   await writeFile(join(outputDir,"companion/native-install-key.bin"),key,{flag:"wx",mode:0o600});
+  }finally{key.fill(0);}
   // Publish the loadable manifest only after all assets are copied.
   await writeFile(join(outputDir,"manifest.json"),JSON.stringify(manifest,null,2)+"\n",{flag:"wx"});
   return outputDir;

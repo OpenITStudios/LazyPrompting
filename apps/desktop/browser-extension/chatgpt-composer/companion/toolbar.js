@@ -18,6 +18,8 @@
   let timerBox=null,timerText=null,timerIcon=null,timerTick=null,startedAt=null,elapsed=null,timerState="idle";
   let latest=null,count=null;
   let dirty=C.ALL,usage=null,pageStatus={};
+  let reportedHint=null;
+  globalThis.__lpCompanionCurrentHint=()=>current===chatId()?reportedHint:null;
   let cachedHref=null,cachedChat=null,meterPending=false;
   function chatId(){if(cachedHref!==location.href){cachedHref=location.href;cachedChat=C.safeChatId(cachedHref);}return cachedChat;}
   function el(tag,className,text){
@@ -92,20 +94,32 @@
   function currentRetryKey(){
     return current+"|"+(C.turnMarker(latest)??"latest");
   }
-  function retryGeneration(event){
-    // An actual user click invokes the site's own Regenerate once.
-    // No automatic, background, or parallel prompt transport is created.
-    if(!event?.isTrusted||!current||C.safeChatId(location.href)!==current)return;
+  function retryTarget(){
+    if(!current||C.safeChatId(location.href)!==current)return null;
     const notice=L.observe(document);
     if(!latest||C.turns(document,1)[0]!==latest||!responseErrorPresent(notice)||
        ["USAGE_CAP_POSSIBLE","CHAT_LENGTH_POSSIBLE"].includes(notice?.status)||
-       notice?.retryBlocked||U.observe(document)?.limit)return;
-    const control=L.retryControl(document,latest);
+       notice?.retryBlocked||U.observe(document)?.limit)return null;
+    return L.retryControl(document,latest);
+  }
+  function claimRetry(control){
     const key=currentRetryKey();
-    if(!control||lastRetryKey===key)return;
-    lastRetryKey=key;retryButton.disabled=true;
-    control.click();
+    if(!control||lastRetryKey===key)return false;
+    lastRetryKey=key;
+    if(retryButton)retryButton.disabled=true;
     schedule();
+    return true;
+  }
+  function retryGeneration(event){
+    if(!event?.isTrusted)return;
+    const control=retryTarget();
+    if(!claimRetry(control))return;
+    control.click();
+  }
+  function trackNativeRetry(event){
+    if(!event?.isTrusted)return;
+    const button=event.target?.closest?.('button');
+    if(button&&latest?.contains(button)&&retryTarget()===button)claimRetry(button);
   }
   function cancelTimerTick(){
     if(timerTick!==null){clearTimeout(timerTick);timerTick=null;}
@@ -234,6 +248,10 @@
     // Stable, bounded UI-only enum for the owned WebView2 readback.
     // Never put chat text, a prompt, authorization, or a host grant here.
     if(bar.dataset.statusKind!==chosen.id)bar.dataset.statusKind=chosen.id;
+    if(reportedHint!==chosen.id){
+      reportedHint=chosen.id;
+      globalThis.__lpCompanionReportHint?.(chosen.id);
+    }
     const hidden=chosen.id==="none";
     if(status.hidden!==hidden)status.hidden=hidden;
     if(statusText.textContent!==chosen.label)statusText.textContent=chosen.label;
@@ -273,7 +291,7 @@
     H.reset(document);resetTimer();
     current=chat;latest=null;count=null;lastRetryKey=null;newChatErrorFor=null;
     // Queued meter evidence belongs to the old chat, not the new one.
-    dirty=0;usage=null;pageStatus={};
+    dirty=0;usage=null;pageStatus={};reportedHint=null;
     document.documentElement?.classList.remove("lp-companion-has-meter");
     if(bar){
       bar.dataset.statusKind="none";bar.remove();
@@ -309,6 +327,7 @@
     if(change)schedule(change);
   });
   observer.observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeOldValue:true,attributeFilter:["title","data-testid","data-turn","role","data-sonner-toast","aria-label","disabled","aria-disabled","inert","data-theme"]});
+  document.addEventListener("click",trackNativeRetry,true);
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden)cancelTimerTick();
     else schedule(C.STATUS|C.UI|C.METER_CHANGE);

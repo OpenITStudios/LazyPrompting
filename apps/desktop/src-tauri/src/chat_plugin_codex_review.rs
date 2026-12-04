@@ -275,7 +275,7 @@ mod tests {
         json!({
             "source":"NATIVE_CODEX_V1_READ_ONLY_SCOPE",
             "runId":RUN,"reviewState":"REVIEW_COMPLETE",
-            "goalDigest":GO,
+            "goalDigest":GOAL,
             "baseSha":"a".repeat(40),
             "operatorChatApproved":false,
             "pluginAuthorized":false,"qa":"NOT_VERIFIED",
@@ -287,7 +287,7 @@ mod tests {
         let mut raw = json!({
             "schemaVersion":1,"kind":"CHATGPT_CODEX_REVIEW_PROPOSAL",
             "scope":{
-                "workspaceId":"workspace-01","goalDigest":GO,
+                "workspaceId":"workspace-01","goalDigest":GOAL,
                 "conversationDigest":CHAT,"epoch":1
             },
             "proposal":{

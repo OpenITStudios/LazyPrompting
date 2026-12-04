@@ -182,6 +182,17 @@ export async function openMetadataPeer({port,extensionId,code,credential,persist
     encoder.encode(r.draftPrompt).length<=MAX_DRAFT_BYTES:
     ["EMPTY","UNAVAILABLE"].includes(r.status)&&r.draftPrompt===null));
  }
+ async function uiHint(route,bindingRevision,hint){
+  if(!routeValid(route)||!validId(bindingRevision)||
+     !["none","error","limit","possible-usage","possible-chat","near-limit","switch"].includes(hint))
+   throw Error("HELIUM_HINT_INVALID");
+  const reply=await signedExchange({type:"uiHint",route,bindingRevision,hint},r=>
+   (exact(r,"type")&&r.type==="hintIgnored")||
+   (exact(r,"type,value")&&r.type==="status"&&
+    exact(r.value,"bindingRevision,route,status,workspaceCandidate")&&sameRoute(r.value.route,route)&&
+    r.value.bindingRevision===bindingRevision&&r.value.status==="disconnected"&&r.value.workspaceCandidate===null));
+  return reply.type==="status";
+ }
  return Object.freeze({attach:(route,digest)=>routeExchange("attach",route,digest),
-  detach:route=>routeExchange("detach",route),workspaceTarget,workspaceResult,draftRead,close,isOpen:()=>!closed});
+  detach:route=>routeExchange("detach",route),workspaceTarget,workspaceResult,draftRead,uiHint,close,isOpen:()=>!closed});
 }

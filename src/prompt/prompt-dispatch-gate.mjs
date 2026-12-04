@@ -13,13 +13,14 @@ export class PromptDispatchGate {
      !/^[A-Za-z0-9:_-]{1,128}$/.test(plan.workspaceId??"")||
      !/^[A-Za-z0-9:_-]{1,128}$/.test(plan.sessionId??""))
    return {status:"NOT_SENT",reason:"INVALID_PROMPT_PLAN"};
-  if((await this.verifySession({hostIdentity,workspaceId:plan.workspaceId,
-      sessionId:plan.sessionId,taskId:plan.taskId,contextRevision:plan.contextRevision}))!==true)
+  const policyScope={hostIdentity,workspaceId:plan.workspaceId,sessionId:plan.sessionId,
+   contextRevision:plan.contextRevision};
+  const sessionScope={...policyScope,taskId:plan.taskId};
+  if((await this.verifySession(sessionScope))!==true)
    return {status:"NOT_SENT",reason:"SESSION_AUTHENTICATION_FAILED"};
   if(this.policy){
    let resolved;
-   try{resolved=await this.policy.resolve({hostIdentity,workspaceId:plan.workspaceId,
-    sessionId:plan.sessionId,contextRevision:plan.contextRevision});}
+   try{resolved=await this.policy.resolve(policyScope);}
    catch{return {status:"NOT_SENT",reason:"HOST_POLICY_UNAVAILABLE"};}
    if(resolved?.authorized!==true)return {status:"NOT_SENT",reason:resolved?.reason??"HOST_POLICY_DENIED"};
    promptLimit=resolved.promptLimit;maxConcurrent=resolved.maxConcurrent;
@@ -31,6 +32,20 @@ export class PromptDispatchGate {
    singleDispatchPerTask:this.singleDispatchPerTask
   });}catch{return {status:"RECONCILE_REQUIRED",reason:"PROMPT_RESERVATION_UNKNOWN"};}
   if(!reservation||reservation.reserved!==true)return {status:"NOT_SENT",reason:reservation?.reason??"PROMPT_NOT_RESERVED"};
+  // The durable reservation can wait on disk while the operator stops the
+  // workspace or its session changes. Retain the reservation when admission
+  // is lost so a restarted caller cannot silently send it.
+  const held=reason=>({status:"RECONCILE_REQUIRED",reason,promptId:reservation.promptId});
+  try{
+   if(this.policy){
+    const current=await this.policy.resolve(policyScope);
+    if(current?.authorized!==true||
+       current.promptLimit!==promptLimit||current.maxConcurrent!==maxConcurrent)
+     return held("HOST_POLICY_CHANGED_BEFORE_SEND");
+   }
+   if((await this.verifySession(sessionScope))!==true)
+    return held("SESSION_CHANGED_BEFORE_SEND");
+  }catch{return held("SEND_ADMISSION_UNAVAILABLE");}
   try{
    const result=await this.sendPrompt({sessionId:plan.sessionId,prompt:plan.prompt,
      idempotencyKey:reservation.promptId});

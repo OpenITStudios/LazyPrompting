@@ -769,6 +769,16 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                 }
                                 ("open", None) => helium_ensure(&app, &leases, client.unwrap(),
                                     Some(&request.workspace_id)).await,
+                                ("observe", None) if request.mode.as_deref() != Some("delta") => {
+                                    let lease = leases.capture_owned(&request.workspace_id, client.unwrap())
+                                        .map_err(str::to_owned)?;
+                                    let observation = app.state::<crate::helium_native_message::HeliumLink>()
+                                        .observe_workspace(&request.workspace_id)
+                                        .map_err(str::to_owned)?;
+                                    leases.require_current(&request.workspace_id, &lease)
+                                        .map_err(str::to_owned)?;
+                                    Ok(observation)
+                                }
                                 _ => Err("HELIUM_LEGACY_BROWSER_UNAVAILABLE".into()),
                             }
                         }.await
@@ -1034,9 +1044,8 @@ async fn connect_with_wait(
         match attempt {
             Ok(pipe) => return Ok(pipe),
             Err(error) => {
-                if error.raw_os_error() == Some(231) {
-                    return Err("BROWSER_MCP_BUSY".into());
-                }
+                // The server may be handing the previous client to a worker.
+                // Wait for a free instance before writing any request bytes.
                 if std::time::Instant::now() >= deadline {
                     return Err(match error.raw_os_error() {
                         Some(231) => "BROWSER_MCP_BUSY".into(),

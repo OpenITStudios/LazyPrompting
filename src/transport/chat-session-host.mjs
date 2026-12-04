@@ -8,11 +8,14 @@ export class ChatSessionHost {
    if(typeof callbacks?.[name]!=="function")throw new Error("MISSING_TRUSTED_CALLBACK:"+name);
   this.callbacks=callbacks;
  }
- async createSession({workspaceId,oldSessionId,handoffId,capsule}={}){
+ async createSession({workspaceId,oldSessionId,handoffId,capsule,bootstrapPrompt}={}){
   if(![workspaceId,oldSessionId,handoffId].every(x=>ID.test(x??""))||
-     !capsule||capsule.workspaceId!==workspaceId||capsule.sessionId!==oldSessionId)
+     !capsule||capsule.workspaceId!==workspaceId||capsule.sessionId!==oldSessionId||
+     (bootstrapPrompt!==undefined&&(typeof bootstrapPrompt!=="string"||!bootstrapPrompt.trim()||
+      Buffer.byteLength(bootstrapPrompt,"utf8")>12000)))
    throw new Error("INVALID_SESSION_CREATE_SCOPE");
-  return this.callbacks.createSession({workspaceId,oldSessionId,handoffId,capsule});
+  return this.callbacks.createSession({workspaceId,oldSessionId,handoffId,capsule,
+   ...(bootstrapPrompt!==undefined?{bootstrapPrompt}:{})});
  }
  async sendPrompt({sessionId,prompt,idempotencyKey}={}){
   if(!ID.test(sessionId??"")||!ID.test(idempotencyKey??"")||

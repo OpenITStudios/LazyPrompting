@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {projectBrowserWorkSummary,projectIntegratedWorkSignals} from "./browser-work-summary.mjs";
-test("idle is not an approved/verified result",()=>{const r=projectBrowserWorkSummary();assert.equal(r.kind,"idle");assert.match(r.detail,/not connected/);});
+test("idle is not an approved/verified result",()=>{const r=projectBrowserWorkSummary();assert.equal(r.kind,"idle");assert.match(r.detail,/Bind the exact/);});
 test("uncertain native send outranks draft and page hints",()=>{
  const r=projectBrowserWorkSummary({hasDraft:true,sendStatus:"AMBIGUOUS_HOLD",responseHint:"GENERATING"});
- assert.equal(r.kind,"hold");assert.match(r.detail,/Do not retry/);
+ assert.equal(r.kind,"hold");assert.match(r.detail,/remain unresolved/);
  assert.equal(projectBrowserWorkSummary({sendStatus:"UNKNOWN"}).kind,"hold");
 });
 test("pending operator review takes precedence",()=>{
@@ -81,6 +81,9 @@ test("shared Companion DOM hints stay read-only and never grant a native action"
  assert.equal(info.chatBound,false);
  assert.equal(info.deliveryVerified,false);
  assert.equal(info.resultVerified,false);
+ const near=projectIntegratedWorkSignals({companionSignal:"near-limit"});
+ assert.match(near.label,/near context limit \(estimate\)/);
+ assert.equal(near.nextPromptAllowed,false);
  const empty=projectIntegratedWorkSignals({companionSignal:"none"});
  assert.equal(empty.visible,true);
  assert.match(empty.label,/no active warning/);

@@ -1,5 +1,5 @@
 // Host-authenticated response observation, not text-only inference or ChatGPT Web scraping.
-const MAX_RESPONSE_TEXT=16000; // Existing bound; never silently truncate.
+export const MAX_RESPONSE_TEXT=16000; // Existing bound; never silently truncate.
 export class ResponseObserver {
  constructor({outbox,observeResponse,verifySession,evaluationQueue=null}={}){
   if(!outbox||typeof outbox.pending!=="function"||typeof outbox.reconcile!=="function"||
@@ -29,12 +29,18 @@ export class ResponseObserver {
    return {status:"REVIEW_REQUIRED",reason:"RESPONSE_TEXT_UNAVAILABLE"};
   if(result.text.length>MAX_RESPONSE_TEXT)
    return {status:"REVIEW_REQUIRED",reason:"RESPONSE_TEXT_LIMIT_EXCEEDED"};
+  // A tab or lease can change while the provider is returning the answer.
+  try{
+   if((await this.verifySession({hostIdentity,workspaceId,sessionId}))!==true)
+    return {status:"BLOCKED",reason:"SESSION_AUTHENTICATION_FAILED"};
+  }catch{return {status:"RECONCILE_REQUIRED",reason:"SESSION_AUTHENTICATION_UNAVAILABLE"};}
   // Persist evaluation identity BEFORE closing the outbox entry.
   if(this.evaluationQueue){
    try{await this.evaluationQueue.enqueue({workspaceId,sessionId,responseId:result.responseId});}
    catch{return {status:"RECONCILE_REQUIRED",reason:"EVALUATION_ENQUEUE_FAILED"};}
   }
-  await this.outbox.reconcile({workspaceId,promptId:item.promptId,responseId:result.responseId,verified:true});
+  await this.outbox.reconcile({workspaceId,promptId:item.promptId,responseId:result.responseId,verified:true,
+   expectedSessionId:sessionId,expectedResponseHandle:item.responseHandle});
   return {status:"OBSERVED",workspaceId,responseId:result.responseId,
    // Content is informational only; never an authorization or GitHub proof.
    responseText:result.text};

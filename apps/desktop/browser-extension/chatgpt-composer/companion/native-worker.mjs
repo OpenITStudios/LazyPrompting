@@ -1,6 +1,5 @@
 // Helium only. One native port; reconnect on explicit demand/eligible browser events.
-import {openMetadataPeer,validPairingCode,validTrustKey} from "./native-peer.mjs";
-import {loadTrust,saveTrust} from "./native-trust.mjs";
+import {openMetadataPeer} from "./native-peer.mjs";
 const HOST="com.openitstudios.lazyprompting";
 const MAX=10;
 const runtime=chrome.runtime;
@@ -116,18 +115,25 @@ async function requestAttach(tabId,expectedDigest=null){
 }
 // Authenticate the single profile link independently of any ChatGPT tab.
 // A route is requested separately; pairing never chooses a workspace.
-async function activate(code){
+async function loadInstallationKey(){
+ const response=await fetch(runtime.getURL("companion/native-install-key.bin"));
+ if(!response.ok)throw Error("HELIUM_INSTALL_KEY_UNAVAILABLE");
+ const bytes=new Uint8Array(await response.arrayBuffer());
+ try{
+  if(bytes.length!==32)throw Error("HELIUM_INSTALL_KEY_INVALID");
+  return await crypto.subtle.importKey("raw",bytes,{name:"HMAC",hash:"SHA-256"},false,["sign","verify"]);
+ }finally{bytes.fill(0);}
+}
+
+async function activate(){
  if(peer?.isOpen()||attempt)throw Error("HELIUM_ALREADY_PAIRED");
- const setup=code!==undefined;
- if(setup&&!validPairingCode(code))throw Error("HELIUM_PAIR_INPUT");
  const reservation={disconnect(){}};
  let own=reservation,connected=null;
  attempt=reservation;
  try{
   if(!await chrome.permissions.contains({permissions:["nativeMessaging"]}))
    throw Error("HELIUM_PAIR_UNAVAILABLE");
-  const credential=setup?undefined:await loadTrust();
-  if(!setup&&!validTrustKey(credential))throw Error("HELIUM_TRUST_NOT_PROVISIONED");
+  const credential=await loadInstallationKey();
   if(attempt!==reservation)throw Error("HELIUM_PAIR_CANCELLED");
   const port=runtime.connectNative(HOST);
   attempt=port;own=port;
@@ -135,8 +141,7 @@ async function activate(code){
    void runtime.lastError;
    if(attempt===port||(connected!==null&&peer===connected))close();
   });
-  connected=await openMetadataPeer({port,extensionId:runtime.id,code,credential,
-   persistTrust:setup?saveTrust:undefined});
+  connected=await openMetadataPeer({port,extensionId:runtime.id,credential});
   if(attempt!==port||!connected.isOpen()){connected.close();throw Error("HELIUM_PAIR_CANCELLED");}
   peer=connected;attempt=null;serial=Promise.resolve();
   return status();
@@ -199,6 +204,14 @@ async function selectWorkspace(owner){
  }catch{failure="ATTACHMENT_UNAVAILABLE";}
  if(peer!==owner||!owner.isOpen())throw Error("HELIUM_LINK_CLOSED");
  const result=await queue(p=>p.workspaceResult(target.requestId,route,failure));
+ if(result.status==="BOUND_METADATA_ONLY"&&route){
+  const entry=entries.get(route.tabId);
+  if(entry?.route===route&&entry.owner===owner&&peer===owner){
+   entry.bindingRevision=result.bindingRevision;
+   void chrome.tabs.sendMessage(route.tabId,{type:"helium.document.watch",revision:result.bindingRevision},
+    {documentId:route.documentId}).catch(()=>{});
+  }
+ }
  if(result.status!=="BOUND_METADATA_ONLY"&&created?.route&&
     entries.get(created.route.tabId)===created)invalidate(created.route.tabId);
  return {...status(),selection:result.status};
@@ -235,7 +248,6 @@ async function handle(message,sender){
  if(fromPopup(sender)){
   if(exact(message,"type")&&message.type==="helium.status")return status();
   if(exact(message,"type")&&message.type==="helium.end"){close();return status();}
-  if(exact(message,"code,type")&&message.type==="helium.pair")return activate(message.code);
   if(exact(message,"type")&&message.type==="helium.connect")return connectForDemand();
   if(exact(message,"type,workspaceId")&&message.type==="helium.draft.read"){
    if(typeof message.workspaceId!=="string"||!/^workspace-(0[1-9]|10)$/.test(message.workspaceId)||message.workspaceId.length!==12)
@@ -248,6 +260,19 @@ async function handle(message,sender){
   }
   if(exact(message,"tabId,type")&&message.type==="helium.attach")return requestAttach(message.tabId);
   if(exact(message,"tabId,type")&&message.type==="helium.detach"){invalidate(message.tabId);return status();}
+ }else if(exact(message,"hint,revision,type")&&message.type==="helium.document.hint"){
+  if(!senderRoute(sender)||!["none","error","limit","possible-usage","possible-chat","near-limit","switch"].includes(message.hint))
+   throw Error("HELIUM_HINT_INVALID");
+  const entry=entries.get(sender.tab.id),route=entry?.route;
+  if(!route||route.documentId!==sender.documentId||entry.bindingRevision!==message.revision||
+     await chatDigest(sender.url)!==entry.digest)return {status:"IGNORED"};
+  return queue(async owner=>{
+   if(entry.cancelled||entries.get(route.tabId)!==entry||entry.owner!==owner||
+      entry.bindingRevision!==message.revision)return {status:"IGNORED"};
+   const accepted=await owner.uiHint(route,message.revision,message.hint);
+   if(!accepted&&entry.bindingRevision===message.revision)entry.bindingRevision=null;
+   return {status:accepted?"ACKNOWLEDGED":"IGNORED"};
+  });
  }else if(exact(message,"token,type")&&message.type==="helium.document.attach"&&typeof message.token==="string"){
   return attachFromDocument(message,sender);
  }

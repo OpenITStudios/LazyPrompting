@@ -142,6 +142,7 @@ fn helium_status_projection(result: Result<Value, String>) -> Value {
             "DISCONNECTED" => Some("DISCONNECTED"),
             "PAIRING_OR_CLOSING" => Some("PAIRING_OR_CLOSING"),
             "PAIRED_METADATA_ONLY" => Some("PAIRED_METADATA_ONLY"),
+            "COMPANION_NO_RESPONSE" => Some("COMPANION_NO_RESPONSE"),
             _ => None,
         }
     });
@@ -442,7 +443,7 @@ fn call(params: &Value) -> Result<Value, String> {
                        "enum":["compact","delta"],"default":"compact"});
                 }
                 return Ok(json!({"name":name,"description":description,"inputSchema":schema,
-                    "availability":if matches!(action,"open"|"release") {"HELIUM_METADATA_ONLY"} else {"UNAVAILABLE_DURING_MIGRATION"}}));
+                    "availability":if matches!(action,"open"|"release"|"observe") {"HELIUM_METADATA_ONLY"} else {"UNAVAILABLE_DURING_MIGRATION"}}));
             }
             let args = object_or_parsed(&input["arguments"])?;
             let args = args.as_object().ok_or("INVALID_ARGUMENTS")?;
@@ -453,7 +454,7 @@ fn call(params: &Value) -> Result<Value, String> {
             crate::workspace_id::validate(workspace)?;
             let mut request = json!({"workspaceId":workspace,"action":action});
             if action == "observe" {
-                if args.len() > 2 {
+                if args.keys().any(|key| !matches!(key.as_str(), "workspaceId" | "mode")) {
                     return Err("INVALID_ARGUMENTS".into());
                 }
                 if let Some(mode) = args.get("mode") {
@@ -461,9 +462,12 @@ fn call(params: &Value) -> Result<Value, String> {
                     if !matches!(mode, "compact" | "delta") {
                         return Err("OBSERVATION_INVALID_MODE".into());
                     }
+                    if mode == "delta" {
+                        return Err("HELIUM_LEGACY_BROWSER_UNAVAILABLE".into());
+                    }
                     request["mode"] = json!(mode);
                 }
-                return Err("HELIUM_LEGACY_BROWSER_UNAVAILABLE".into());
+                return crate::browser_mcp_pipe::request(request);
             }
             if matches!(action, "open" | "navigate") && args.len() == 2 {
                 request["address"] = json!(args
@@ -875,7 +879,7 @@ mod tests {
     }
     #[test]
     fn helium_status_projection_never_implies_execution_or_binding() {
-        for status in ["DISCONNECTED", "PAIRING_OR_CLOSING", "PAIRED_METADATA_ONLY"] {
+        for status in ["DISCONNECTED", "PAIRING_OR_CLOSING", "PAIRED_METADATA_ONLY", "COMPANION_NO_RESPONSE"] {
             let result = super::helium_status_projection(Ok(json!({"status":status})));
             assert_eq!(result["source"], "NATIVE_HOST");
             assert_eq!(result["status"], status);
@@ -915,7 +919,7 @@ mod tests {
 
     #[test]
     fn desktop_ensure_receipt_never_claims_ui_or_browser_readiness() {
-        for status in ["DISCONNECTED", "PAIRING_OR_CLOSING", "PAIRED_METADATA_ONLY"] {
+        for status in ["DISCONNECTED", "PAIRING_OR_CLOSING", "PAIRED_METADATA_ONLY", "COMPANION_NO_RESPONSE"] {
             let result = super::desktop_ensure_receipt(Ok(json!({"status":status}))).unwrap();
             assert_eq!(result["host"], "RESPONDED");
             assert_eq!(result["uiVisibility"], "NOT_VERIFIED");
@@ -997,7 +1001,7 @@ mod tests {
             ("workspace_browser.open", json!({"workspaceId":"workspace-01","address":"https://example.org"})),
             ("workspace_browser.navigate", json!({"workspaceId":"workspace-01","address":"https://example.org"})),
             ("workspace_browser.location", json!({"workspaceId":"workspace-01"})),
-            ("workspace_browser.observe", json!({"workspaceId":"workspace-01","mode":"compact"})),
+            ("workspace_browser.observe", json!({"workspaceId":"workspace-01","mode":"delta"})),
             ("workspace_browser.back", json!({"workspaceId":"workspace-01"})),
             ("workspace_browser.forward", json!({"workspaceId":"workspace-01"})),
             ("workspace_browser.reload", json!({"workspaceId":"workspace-01"})),

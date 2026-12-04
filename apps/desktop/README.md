@@ -60,12 +60,11 @@ Invoke-WebRequest https://raw.githubusercontent.com/nodejs/node/v24.14.1/LICENSE
 # Point to the verified official Windows x64 Node 24.14.1 binary (not the .node-version development Node 22):
 $node24 = "C:\\absolute\\path\\to\\node-v24.14.1-win-x64\\node.exe"
 node scripts/stage-gateway-resources.mjs $node24 $nodeLicense
-npm run preflight:gateway-stage # read-only checksum and current-source parity; must PASS
 Set-Location apps/desktop
-npm run build:app -- --debug --config src-tauri/tauri.gateway.conf.json
+npm run build:installer
 ```
 
-The installer is under `apps/desktop/src-tauri/target/debug/bundle/nsis/`. Staging refuses to overwrite an existing gateway directory. Move the old generated staging directory aside before staging a new source revision.
+The installer is under `apps/desktop/src-tauri/target/release/bundle/nsis/`. This command checks staged files against the source and includes the gateway used by workspace binding and recovery. Staging refuses to overwrite an existing gateway directory. Move the old generated staging directory aside before staging a new source revision.
 
 The installed Rust MCP now accepts an optional `runId` for
 `code_mode.execute`. The original MCP client must already hold that approved

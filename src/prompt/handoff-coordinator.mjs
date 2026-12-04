@@ -26,6 +26,14 @@ export class HandoffCoordinator {
   const reservation=await this.ledger.reserve({workspaceId,oldSessionId:plan.oldSessionId,
    contextRevision:plan.contextRevision,capsuleHash});
   if(!reservation.reserved)return {status:"BLOCKED",reason:reservation.reason};
+  const hold=reason=>({status:"RECONCILE_REQUIRED",reason,handoffId:reservation.handoffId});
+  try{
+   if((await this.outbox.pending(workspaceId)).length)return hold("PENDING_PROMPT_REQUIRES_RECONCILIATION");
+   const current=await this.registry.read(),selected=current.workspaces.find(w=>w.workspaceId===workspaceId);
+   if(current.version!==state.version||selected?.status!=="PAUSED"||
+      selected.sessionId!==plan.oldSessionId||selected.contextRevision!==plan.contextRevision)
+    return hold("WORKSPACE_CHANGED_BEFORE_HANDOFF");
+  }catch{return hold("HANDOFF_PREFLIGHT_UNAVAILABLE");}
   // A crash after this call can leave a new chat with unknown identity.
   // Do not automatically create another chat after uncertain delivery.
   let newSessionId,proof;
@@ -37,14 +45,22 @@ export class HandoffCoordinator {
    proof=await this.verifyNewSession({workspaceId,sessionId:newSessionId,
     handoffId:reservation.handoffId,capsuleHash,contextRevision:plan.contextRevision});
   }catch{return {status:"RECONCILE_REQUIRED",reason:"NEW_SESSION_OUTCOME_UNKNOWN",handoffId:reservation.handoffId};}
+  if(proof?.handoffId!==reservation.handoffId||proof?.capsuleHash!==capsuleHash)
+   return {status:"RECONCILE_REQUIRED",reason:"HANDOFF_RECEIPT_SCOPE_MISMATCH",handoffId:reservation.handoffId};
   const verified=verifyChatHandoff({plan,newSessionId,hostProof:proof});
   if(!verified.activated)return {status:"RECONCILE_REQUIRED",reason:verified.reason,handoffId:reservation.handoffId};
   let switched;
-  try{switched=await this.registry.switchSession({expectedVersion:state.version,workspaceId,
-    oldSessionId:plan.oldSessionId,newSessionId,contextRevision:plan.contextRevision});}
+  try{
+   if((await this.outbox.pending(workspaceId)).length)return hold("PENDING_PROMPT_REQUIRES_RECONCILIATION");
+   switched=await this.registry.switchSession({expectedVersion:state.version,workspaceId,
+    oldSessionId:plan.oldSessionId,newSessionId,contextRevision:plan.contextRevision});
+  }
   catch{return {status:"RECONCILE_REQUIRED",reason:"SESSION_BINDING_SWITCH_UNKNOWN",handoffId:reservation.handoffId};}
   if(!switched.ok)return {status:"RECONCILE_REQUIRED",reason:"STALE_REGISTRY_VERSION",handoffId:reservation.handoffId};
-  try{await this.ledger.activate({handoffId:reservation.handoffId,workspaceId,newSessionId,verified:true});}
+  try{
+   const activated=await this.ledger.activate({handoffId:reservation.handoffId,workspaceId,newSessionId,verified:true});
+   if(activated?.activated!==true)return hold("HANDOFF_LEDGER_ACTIVATION_UNKNOWN");
+  }
   catch{return {status:"RECONCILE_REQUIRED",reason:"HANDOFF_LEDGER_ACTIVATION_UNKNOWN",handoffId:reservation.handoffId};}
   return {status:"HANDOFF_COMPLETE_PAUSED",workspaceId,newSessionId,
    oldSessionId:plan.oldSessionId,oldSessionDisposition:"RETAIN_ARCHIVED"};

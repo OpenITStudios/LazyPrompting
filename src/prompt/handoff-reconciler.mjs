@@ -2,12 +2,12 @@ import {classifyHandoffRecovery} from "./handoff-recovery.mjs";
 const ID=/^[A-Za-z0-9:_-]{1,128}$/;
 // Explicit, host-authenticated reconciliation; never creates, deletes or resends a chat.
 export class HandoffReconciler {
- constructor({registry,ledger,lookupSession,verifySession}={}){
+ constructor({registry,ledger,outbox,lookupSession,verifySession}={}){
   if(!registry||typeof registry.read!=="function"||typeof registry.switchSession!=="function"||
      !ledger||typeof ledger.read!=="function"||typeof ledger.activate!=="function"||
-     typeof lookupSession!=="function"||typeof verifySession!=="function")
+     typeof outbox?.pending!=="function"||typeof lookupSession!=="function"||typeof verifySession!=="function")
    throw new Error("TRUSTED_HANDOFF_RECONCILER_REQUIRED");
-  Object.assign(this,{registry,ledger,lookupSession,verifySession});
+  Object.assign(this,{registry,ledger,outbox,lookupSession,verifySession});
  }
  async reconcile(workspaceId){
   if(!ID.test(workspaceId??""))return {status:"BLOCKED",reason:"INVALID_WORKSPACE_ID"};
@@ -36,16 +36,24 @@ export class HandoffReconciler {
   catch{return {status:"RECONCILE_REQUIRED",reason:"HOST_VERIFICATION_UNAVAILABLE"};}
   if(proof?.trusted!==true||proof.workspaceId!==workspaceId||
      proof.sessionId!==newSessionId||proof.handoffId!==entry.handoffId||
-     proof.capsuleHash!==entry.capsuleHash||proof.contextAccepted!==true)
+     proof.capsuleHash!==entry.capsuleHash||proof.contextRevision!==entry.contextRevision||
+     proof.contextAccepted!==true)
    return {status:"BLOCKED",reason:"HOST_PROOF_MISMATCH"};
   if(state.status==="RECONCILE_REQUIRED"){
    let switched;
-   try{switched=await this.registry.switchSession({expectedVersion:registry.version,workspaceId,
-    oldSessionId:entry.oldSessionId,newSessionId,contextRevision:entry.contextRevision});}
+   try{
+    if((await this.outbox.pending(workspaceId)).length)
+     return {status:"RECONCILE_REQUIRED",reason:"PENDING_PROMPT_REQUIRES_RECONCILIATION"};
+    switched=await this.registry.switchSession({expectedVersion:registry.version,workspaceId,
+     oldSessionId:entry.oldSessionId,newSessionId,contextRevision:entry.contextRevision});
+   }
    catch{return {status:"RECONCILE_REQUIRED",reason:"REGISTRY_SWITCH_UNCERTAIN"};}
    if(switched?.ok!==true)return {status:"RECONCILE_REQUIRED",reason:"STALE_REGISTRY"};
   }
-  try{await this.ledger.activate({handoffId:entry.handoffId,workspaceId,newSessionId,verified:true});}
+  try{
+   const activated=await this.ledger.activate({handoffId:entry.handoffId,workspaceId,newSessionId,verified:true});
+   if(activated?.activated!==true)return {status:"RECONCILE_REQUIRED",reason:"LEDGER_ACTIVATION_UNCERTAIN"};
+  }
   catch{return {status:"RECONCILE_REQUIRED",reason:"LEDGER_ACTIVATION_UNCERTAIN"};}
   return {status:"HANDOFF_COMPLETE_PAUSED",workspaceId,newSessionId,
    oldSessionId:entry.oldSessionId,oldSessionDisposition:"RETAIN_ARCHIVED"};
