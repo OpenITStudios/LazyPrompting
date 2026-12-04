@@ -38,12 +38,16 @@
   const METER_TOKEN='.cgum-tokens,.cgum-summary .cgum-mini[title^="This chat:"]';
   const METER_VALUE=METER_TOKEN+',.cgum-hit';
   const SIGNAL='[role="alert"],[role="alertdialog"],[data-sonner-toast],[data-testid="conversation-turn-error"],[data-testid="response-error"],button[data-testid="stop-button"],button[data-testid*="retry"],button[data-testid*="regenerate"],button[aria-label="Stop generating"],button[aria-label="Stop response"],button[aria-label="Retry"],button[aria-label="Regenerate"],button[aria-label="Regenerate response"],button[aria-label="Try again"],button[aria-label="Coba lagi"],button[aria-label="Buat ulang"],button[aria-label="Stop"]';
+  const TEXT_SIGNAL=METER+","+SIGNAL;
   const STRUCTURE=1,METER_CHANGE=2,STATUS=4,UI=8,ALL=15,METER_VALUE_CHANGE=16;
   function mutationKind(records){
     let flags=0;
     for(const record of records){
       const target=record.target?.nodeType===1?record.target:record.target?.parentElement;
-      if(!target?.closest||target.closest(OWNED))continue;
+      if(!target?.closest)continue;
+      // Ordinary streamed text needs just one combined signal lookup.
+      if(record.type==="characterData"&&!target.closest(TEXT_SIGNAL))continue;
+      if(target.closest(OWNED))continue;
       if(target.closest(METER)){
         // Removal invalidates the cache but does not establish a new chat value.
         const scalar=target.closest(METER_VALUE);
@@ -68,8 +72,10 @@
       if(target.closest(SIGNAL)){flags|=STATUS;continue;}
       if(record.type==="characterData")continue;
       if(record.type==="attributes"){
-        if(record.attributeName==="data-turn"||record.attributeName==="data-testid"&&(target.matches(TURN)||record.oldValue?.startsWith("conversation-turn")))flags|=STRUCTURE;
-        else if(record.attributeName==="role"||record.attributeName==="data-sonner-toast")flags|=STATUS;
+        if(record.attributeName==="data-turn"||record.attributeName==="data-testid"&&(target.matches(TURN)||record.oldValue?.startsWith("conversation-turn")&&record.oldValue!=="conversation-turn-error"))flags|=STRUCTURE;
+        else if(record.attributeName==="role"||record.attributeName==="data-sonner-toast"||
+          record.attributeName==="data-testid"&&/^(?:conversation-turn-error|response-error)$/.test(record.oldValue??"")||
+          record.attributeName==="aria-disabled"||record.attributeName==="inert")flags|=STATUS;
         else if(record.attributeName==="data-theme")flags|=UI;
         else if(target.matches("button")&&["data-testid","aria-label","disabled"].includes(record.attributeName))flags|=STATUS;
         continue;
@@ -79,6 +85,7 @@
         for(const node of nodes??[]){
           if(node.nodeType!==1)continue;
           if(node.matches(OWNED)){if(nodes===record.removedNodes)flags|=UI;continue;}
+          if(!insideTurn&&nodes===record.removedNodes&&node.querySelector(OWNED))flags|=UI;
           if(!insideTurn&&(node.matches(TURN)||node.querySelector(TURN)))flags|=STRUCTURE;
           if(!insideTurn&&(node.matches(METER)||node.querySelector(METER))){
             flags|=METER_CHANGE;

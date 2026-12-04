@@ -7,8 +7,11 @@
   const ERROR_MARKER='[data-testid="conversation-turn-error"],[data-testid="response-error"]';
   const RETRY_CONTROLS='button[data-testid="regenerate-button"],button[data-testid="retry-button"],button[data-testid="regenerate-response-button"],button[aria-label="Regenerate"],button[aria-label="Regenerate response"],button[aria-label="Retry"],button[aria-label="Try again"],button[aria-label="Coba lagi"],button[aria-label="Buat ulang"]';
   const STOP_CONTROLS='button[data-testid="stop-button"],button[aria-label="Stop generating"],button[aria-label="Stop response"],button[aria-label="Stop"]';
-  const visible=el=>Boolean(el&&el.disabled!==true&&
-    (typeof el.getClientRects!=="function"||el.getClientRects().length>0));
+  const visible=el=>Boolean(el&&el.isConnected!==false&&
+    (typeof el.checkVisibility==="function"?el.checkVisibility({visibilityProperty:true,opacityProperty:true}):
+      typeof el.getClientRects!=="function"||el.getClientRects().length>0));
+  const actionable=el=>visible(el)&&el.disabled!==true&&!el.matches?.(":disabled")&&
+    !el.closest?.('[aria-disabled="true"],[inert]')&&!el.closest?.("#lp-companion,#lp-companion-settings");
   const TURN='[data-testid^="conversation-turn-"],[data-testid="conversation-turn"],section[data-turn],article[data-turn]';
   function classify(value){
     if(typeof value!=="string"||value.length>360)return null;
@@ -41,25 +44,25 @@
   function retryControl(root,latest=globalThis.__lpCompanionCore?.turns(root,1)?.[0],generating=isGenerating(root)){
     if(!root?.querySelectorAll||generating)return null;
     if(!latest?.querySelectorAll)return null;
-    let buttons=Array.from(latest.querySelectorAll(RETRY_CONTROLS)).filter(b=>
-      visible(b)&&!b.closest?.("#lp-companion,#lp-companion-settings"));
-    if(!buttons.length){
-      buttons=Array.from(latest?.querySelectorAll?.("button")??[]).filter(b=>
-        visible(b)&&/^(?:retry|try again|regenerate(?: response)?|coba lagi|buat ulang)$/i.test(
-          (b.textContent??"").trim()));
-    }
+    const named=Array.from(latest.querySelectorAll(RETRY_CONTROLS));
+    const candidates=named.length?named:Array.from(latest.querySelectorAll("button")).filter(b=>
+      /^(?:retry|try again|regenerate(?: response)?|coba lagi|buat ulang)$/i.test(
+        (b.textContent??"").trim()));
+    const buttons=candidates.filter(actionable);
     return buttons.length===1?buttons[0]:null;
   }
   function observe(root){
     if(!root?.querySelectorAll)return null;
     let inspected=0,error=null;
     for(const el of root.querySelectorAll(SELECTOR)){
-      if(++inspected>24)break;
       if(!el?.closest||el.closest(TURN)||el.closest("#lp-companion"))continue;
+      // Incomplete notice scans cannot establish that Retry is safe.
+      // Possible limit notices remain conservative, even when hidden.
+      if(++inspected>24)return {status:error?.status??null,source:"UNVERIFIED_PAGE_UI_ALERT",retryBlocked:true};
       const status=classify(el.textContent);
       if(status==="USAGE_CAP_POSSIBLE"||status==="CHAT_LENGTH_POSSIBLE")
         return {status,source:"UNVERIFIED_PAGE_UI_ALERT"};
-      if(status==="RESPONSE_ERROR_POSSIBLE")error={status,source:"UNVERIFIED_PAGE_UI_ALERT"};
+      if(status==="RESPONSE_ERROR_POSSIBLE"&&visible(el))error={status,source:"UNVERIFIED_PAGE_UI_ALERT"};
     }
     return error;
   }

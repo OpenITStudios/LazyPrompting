@@ -99,7 +99,7 @@
     const notice=L.observe(document);
     if(!latest||C.turns(document,1)[0]!==latest||!responseErrorPresent(notice)||
        ["USAGE_CAP_POSSIBLE","CHAT_LENGTH_POSSIBLE"].includes(notice?.status)||
-       U.observe(document)?.limit)return;
+       notice?.retryBlocked||U.observe(document)?.limit)return;
     const control=L.retryControl(document,latest);
     const key=currentRetryKey();
     if(!control||lastRetryKey===key)return;
@@ -196,8 +196,12 @@
       {label:"—",title:list.length+" messages currently loaded, but complete message count is not verified."};
   }
   function refreshStatus(flags=C.ALL){
+    if((flags&C.METER_CHANGE)&&(!meterPending||flags&C.METER_VALUE_CHANGE)){
+      const sample=U.observe(document);
+      // An invalid or empty sample is not a fresh token estimate.
+      if(!meterPending||sample?.tokens!=null){usage=sample;meterPending=false;}
+    }
     if(!bar?.isConnected)return;
-    if(flags&C.METER_CHANGE)usage=meterPending?null:U.observe(document);
     const tokens=usage?.tokens??null;
     if(!document.hidden&&(flags&(C.METER_CHANGE|C.STRUCTURE|C.UI))){
     const tokenText=U.format(tokens);
@@ -218,7 +222,7 @@
       observeTimer(generating,responseError);
       if(!responseError)lastRetryKey=null;
       pageStatus={notice:notice?.status??null,responseError,
-        retryAvailable:responseError&&!generating&&Boolean(L.retryControl(document,latest,generating))};
+        retryAvailable:responseError&&!notice?.retryBlocked&&!generating&&Boolean(L.retryControl(document,latest,generating))};
     }
     const chosen=P.resolve({
       ...pageStatus,meterLimit:usage?.limit===true,tokens,
@@ -250,7 +254,7 @@
     const editor=document.querySelector('#prompt-textarea,[data-testid="composer-text-input"]');
     const anchor=editor?.closest("form")??editor?.parentElement;
     if(anchor?.parentNode&&bar.parentNode!==anchor.parentNode)anchor.before(bar);
-    if(!bar.isConnected)return;
+    if(!bar.isConnected){refreshStatus(flags);return;}
     const root=document.documentElement;
     const dark=root.classList.contains("dark")||root.dataset.theme==="dark"||
       (!(root.classList.contains("light")||root.dataset.theme==="light")&&
@@ -296,12 +300,12 @@
     if(chat!==current){schedule(C.ALL);return;}
     H.releaseDetached();
     let change=C.mutationKind(records);
-    if(change&C.METER_VALUE_CHANGE)meterPending=false;
     if(latest&&!latest.isConnected){latest=null;count=null;change|=C.STRUCTURE|C.STATUS;}
-    if(bar&&!bar.isConnected){cancelTimerTick();change|=C.UI;}
-    if(change)schedule(change&C.ALL);
+    // A missing composer must not cause scans on unrelated mutations.
+    if(bar&&!bar.isConnected){cancelTimerTick();if(change&(C.STRUCTURE|C.UI))change|=C.UI;}
+    if(change)schedule(change);
   });
-  observer.observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeOldValue:true,attributeFilter:["title","data-testid","data-turn","role","data-sonner-toast","aria-label","disabled","data-theme"]});
+  observer.observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeOldValue:true,attributeFilter:["title","data-testid","data-turn","role","data-sonner-toast","aria-label","disabled","aria-disabled","inert","data-theme"]});
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden)cancelTimerTick();
     else schedule(C.STATUS|C.UI|C.METER_CHANGE);

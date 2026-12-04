@@ -90,6 +90,20 @@ const generating={querySelectorAll:q=>q.includes('stop-button')?[regenerate]:[]}
 assert.equal(LN.retryControl(uniqueRetry,uniqueRetry),regenerate);
 assert.equal(LN.retryControl(doubleRetry,doubleRetry),null);
 assert.equal(LN.retryControl(generating,uniqueRetry),null);
+for(const unavailable of [{...regenerate,checkVisibility:()=>false},
+ {...regenerate,closest:s=>s.includes("aria-disabled")?{}:null},{...regenerate,disabled:true}]){
+ const latest={querySelectorAll:q=>q.includes("regenerate-button")?[unavailable]:[regenerate]};
+ assert.equal(LN.retryControl(uniqueRetry,latest,false),null,"no fallback around unavailable named controls");
+}
+const disabledStop={querySelectorAll:q=>q.includes("stop-button")?[{...regenerate,disabled:true}]:[]};
+assert.equal(LN.isGenerating(disabledStop),true);
+const hiddenAlert={textContent:"Something went wrong",closest:()=>null,checkVisibility:()=>false};
+assert.equal(LN.observe({querySelectorAll:()=>[hiddenAlert]}),null);
+const ignoredAlerts=Array.from({length:25},()=>({textContent:"Something went wrong",closest:()=>({})}));
+const limitAlert={textContent:"This conversation has reached its maximum length",closest:()=>null};
+assert.equal(LN.observe({querySelectorAll:()=>[...ignoredAlerts,limitAlert]}).status,"CHAT_LENGTH_POSSIBLE");
+const unknownAlerts=Array.from({length:25},()=>({textContent:"Other notice",closest:()=>null}));
+assert.equal(LN.observe({querySelectorAll:()=>[...unknownAlerts,limitAlert]}).retryBlocked,true);
 assert.equal(LN.observe({querySelectorAll:q=>q.includes('role="alert"')?
  [{textContent:"Something went wrong",closest:()=>null}]:[]})?.status,
  "RESPONSE_ERROR_POSSIBLE");
@@ -117,7 +131,7 @@ const turnRoot={querySelectorAll:s=>s.includes("data-testid^=")?[fakeTurn]:[]};
 assert.equal(C.turns(turnRoot).length,1);
 assert.equal(C.turns({querySelectorAll:()=>[]}).length,0);
 // Structural changes and meter changes are distinct; streaming text is ignored.
-const target=(kind)=>({nodeType:1,closest:s=>kind==="turn"&&s.includes("conversation-turn")?{}:kind.startsWith("meter")&&s.includes("usage-overlay")?{}:(kind==="meter"||kind==="meter-limit")&&s.includes(".cgum-tokens")?{matches:()=>kind==="meter"}:null,matches:()=>false});
+const target=(kind)=>({nodeType:1,closest:s=>kind==="turn"&&s.startsWith('[data-testid^="conversation-turn-"')?{}:kind.startsWith("meter")&&s.includes("usage-overlay")?{}:(kind==="meter"||kind==="meter-limit")&&s.includes(".cgum-tokens")?{matches:()=>kind==="meter"}:null,matches:()=>false});
 const change=(kind)=>({type:"characterData",target:target(kind)});
 assert.equal(C.mutationKind([change("turn")]),0);
 assert.equal(C.mutationKind([change("meter")]),C.METER_CHANGE|C.METER_VALUE_CHANGE);
@@ -128,7 +142,10 @@ assert.equal(C.mutationKind([{type:"childList",target:target("meter"),addedNodes
 let lookups=0;
 const plainText={nodeType:1,closest:()=>{lookups++;return null;}};
 assert.equal(C.mutationKind([{type:"characterData",target:plainText}]),0);
-assert.equal(lookups,3);
+assert.equal(lookups,1,"ordinary streamed text needs one ancestor lookup");
+const attrTarget={nodeType:1,closest:()=>null,matches:()=>false};
+for(const [attributeName,oldValue] of [["data-testid","response-error"],["data-testid","conversation-turn-error"],["aria-disabled","true"]])
+ assert.equal(C.mutationKind([{type:"attributes",target:attrTarget,attributeName,oldValue}]),C.STATUS);
 const V=sandbox.__lpHistoryVisibility;
 // Strict fallback restores newly recent turns without a scroll deferral.
 const makeTurn=()=>{const classes=new Set();return {classList:{contains:k=>classes.has(k),add:k=>classes.add(k),remove:k=>classes.delete(k)}};};
@@ -201,9 +218,20 @@ assert.ok(!toolbar.includes("scrollTo("));
 assert.ok(!toolbar.includes("scrollTop="));
 assert.ok(history.includes("const KEEP=6"));
 assert.equal(manifest.content_scripts[0].run_at,"document_start");
-assert.ok(toolbar.includes("if(flags&C.METER_CHANGE)usage=meterPending?null:U.observe(document)"));
-assert.ok(toolbar.includes("if(change&C.METER_VALUE_CHANGE)meterPending=false"));
-assert.ok(!toolbar.includes("if(change&C.METER_CHANGE)meterPending=false"));
+// Exercise the actual meter-update block, without a browser.
+const meterUpdate=toolbar.slice(toolbar.indexOf("    if((flags&C.METER_CHANGE)"),toolbar.indexOf("    if(!bar?.isConnected)return;"));
+const meterScope={C,flags:C.METER_CHANGE|C.METER_VALUE_CHANGE,meterPending:true,usage:null,U:{observe:()=>({tokens:null})},document:{}};
+runInNewContext(meterUpdate,meterScope);
+assert.equal(meterScope.meterPending,true);
+assert.equal(meterScope.usage,null);
+meterScope.flags=C.METER_CHANGE;
+meterScope.U.observe=()=>({tokens:1000});
+runInNewContext(meterUpdate,meterScope);
+assert.equal(meterScope.meterPending,true,"limit-only update cannot unlock a pending estimate");
+meterScope.flags|=C.METER_VALUE_CHANGE;
+runInNewContext(meterUpdate,meterScope);
+assert.equal(meterScope.meterPending,false);
+assert.equal(meterScope.usage.tokens,1000);
 assert.ok(toolbar.includes("if(flags&(C.STATUS|C.STRUCTURE))"));
 assert.ok(toolbar.includes("cachedHref!==location.href"));
 assert.ok(history.includes("function releaseDetached()"));
