@@ -166,6 +166,10 @@
     {
       "path": "apps/desktop/src-tauri/src/gateway_session.rs",
       "owner": "native-gateway"
+    },
+    {
+      "path": "apps/desktop/src-tauri/src/mcp_workspace_leases.rs",
+      "owner": "native-workspace-admission"
     }
   ],
   "permissions": {

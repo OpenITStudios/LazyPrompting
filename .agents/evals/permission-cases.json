@@ -760,5 +760,105 @@
       }
     },
     "expected": "deny"
+  },
+  {
+    "name": "native workspace lease read",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "PLAN",
+      "mode": "read",
+      "action": "source-read",
+      "path": "apps/desktop/src-tauri/src/mcp_workspace_leases.rs"
+    },
+    "expected": "allow"
+  },
+  {
+    "name": "native workspace lease write requires trusted exact approval",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/src-tauri/src/mcp_workspace_leases.rs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "apps/desktop/src-tauri/src/mcp_workspace_leases.rs"
+        ]
+      }
+    },
+    "expected": "ask"
+  },
+  {
+    "name": "native workspace lease write without approval",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/src-tauri/src/mcp_workspace_leases.rs"
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "native workspace lease write other branch",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "main",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/src-tauri/src/mcp_workspace_leases.rs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "apps/desktop/src-tauri/src/mcp_workspace_leases.rs"
+        ]
+      }
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "native workspace lease wrong approval path",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/src-tauri/src/mcp_workspace_leases.rs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "apps/desktop/src-tauri/src/browser_mcp_pipe.rs"
+        ]
+      }
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "adjacent native pipe remains unowned",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/src-tauri/src/browser_mcp_pipe.rs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "apps/desktop/src-tauri/src/browser_mcp_pipe.rs"
+        ]
+      }
+    },
+    "expected": "deny"
   }
 ]
