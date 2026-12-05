@@ -136,20 +136,27 @@ assert.ok(cleanupBookmarks.includes('chat_url(&live).as_deref()!=Some(url.as_str
 assert.ok(manualHandoff.includes("fn cleanup_guard_denies_pending_drafts_and_busy_owner()"));
 assert.ok(!ui.includes("lazyprompting/workspaceCleanupPending"));
 
-const native=await readFile(new URL("../apps/desktop/src-tauri/src/lightpanda_controls.rs",import.meta.url),"utf8");
-for(const control of ["open","index","close","toggle_checkbox","fill_search"]){
- assert.ok(ui.includes(`operateOfflinePreview("${control}")`));
+// The retired Lightpanda fixture controls must not reappear after migration.
+const desktopRegistration=await readFile(new URL("../apps/desktop/src-tauri/src/main.rs",import.meta.url),"utf8");
+for(const retired of ["operateOfflinePreview(","lightpanda_preview_action","lightpanda_preview","LP.clickNode","LP.fillNode"]){
+ assert.ok(!ui.includes(retired),retired+" must remain retired");
+ assert.ok(!desktopRegistration.includes(retired),retired+" must not be registered");
 }
-assert.ok(ui.includes('"lightpanda_preview_action"'));
-assert.ok(ui.includes('"lightpanda_preview"'));
-assert.ok(ui.includes("do not repeat the action"));
-assert.ok(ui.includes("Local Lightpanda test page only"));
-assert.ok(native.includes('webview.label() != "main"'));
-assert.ok(native.includes("operator_confirmation::confirm("));
-assert.ok(native.includes("PreviewFixtureAction::ToggleCheckbox"));
-assert.ok(native.includes("PreviewFixtureAction::FillSearch"));
-assert.ok(!ui.includes("LP.clickNode"));
-assert.ok(!ui.includes("LP.fillNode"));
+assert.ok(!desktopRegistration.includes("mod lightpanda_controls;"));
+assert.ok(desktopRegistration.includes("helium_native_message::helium_connect"));
+assert.ok(desktopRegistration.includes("embedded_webview::mount_embedded_view"));
+// Tab transitions invalidate observation state; optional panels read only
+// on demand. Explicit arm/read/cancel paths still use the native owner.
+const tabTransition=ui.slice(ui.indexOf(" async function tabAction("),ui.indexOf(" async function refreshPendingOffer("));
+assert.ok(tabTransition.includes("delete observationStatus[id];delete observationText[id]"));
+assert.ok(tabTransition.includes('if(observationOpen[id]&&browserPanel[id]==="activity"&&showDiagnostics)'));
+assert.ok(tabTransition.includes('if(browserPanel[id]==="downloads")void refreshDownloads(id)'));
+assert.ok(!tabTransition.includes("void refreshObservation(id);void refreshDownloads(id);"));
+assert.ok(ui.includes('downloadOpen[id]=true;void refreshDownloads(id)'));
+assert.ok(ui.includes('if(observationOpen[id])void refreshObservation(id)'));
+assert.ok(ui.includes('if(browserPanel[current.id]==="activity"&&observationOpen[current.id]&&mountedSlots.includes(current.id))'));
+assert.ok(ui.includes('workspaceState.selectedId===payload.workspaceId&&browserPanel[payload.workspaceId]==="activity"&&showDiagnostics'));
+assert.ok(ui.includes('if(!active||!/^workspace-(0[1-9]|10)$/.test(payload?.workspaceId??""))return;'));
 // Adaptive UI-control polling is pure policy: no tokens, no idle watcher.
 // All cases below are authored, not executed on the user's Windows PC.
 assert.equal(nextChatWatchDelay("WAITING",0,0),3000);

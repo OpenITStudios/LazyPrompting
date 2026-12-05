@@ -308,7 +308,11 @@
  }
  function toggleWorkDiagnostics(){
   showDiagnostics=!showDiagnostics;
-  if(showDiagnostics&&nativeDesktop)void refreshNativeCodexGoals();
+  if(showDiagnostics&&nativeDesktop){
+   void refreshNativeCodexGoals();
+   if(browserPanel[current.id]==="activity"&&observationOpen[current.id]&&mountedSlots.includes(current.id))
+    void refreshObservation(current.id);
+  }
  }
  // One manual browser-profile measurement, never a model or polling cycle.
  async function inspectBrowserMemory(){
@@ -646,7 +650,11 @@
    const args={workspaceId:id,bounds:b,...(tabId?{tabId}:{}),...(address?{address}:{})};
    applyTabs(id,await invoke<TabReceipt>(command,args));
    delete observationStatus[id];delete observationText[id];
-   void refreshObservation(id);void refreshDownloads(id);
+   // Hidden panels hydrate when opened; tab actions already invalidate
+   // the previous observation and native admission remains authoritative.
+   if(observationOpen[id]&&browserPanel[id]==="activity"&&showDiagnostics)
+    void refreshObservation(id);
+   if(browserPanel[id]==="downloads")void refreshDownloads(id);
    // Native tab transitions also cancel any pending observation approval.
    // Any tab transition invalidates a previously offered manual retry.
    delete failedNavigation[id];
@@ -1620,6 +1628,7 @@
    }
    if(payload.state==="LOAD_FINISHED_UNVERIFIED"&&
       /^workspace-(0[1-9]|10)$/.test(payload.workspaceId??"")&&
+      workspaceState.selectedId===payload.workspaceId&&browserPanel[payload.workspaceId]==="activity"&&showDiagnostics&&
       observationOpen[payload.workspaceId]&&mountedSlots.includes(payload.workspaceId)&&
       (tabs[payload.workspaceId]?.activeTab??"main")===payload.tabId)
     void refreshObservation(payload.workspaceId);
@@ -1633,6 +1642,7 @@
      sessionHistory[payload.workspaceId]??[],payload.workspaceId,payload.tabId??"main",payload.url);
   }).then(stop=>{if(active)stopAddressListener=stop;else stop();}).catch(()=>{});
   void listen<{workspaceId:string}>("browser-opened",({payload})=>{
+   if(!active||!/^workspace-(0[1-9]|10)$/.test(payload?.workspaceId??""))return;
    const id=payload.workspaceId;
    if(!mountedSlots.includes(id)){
     mountedSlots=[...mountedSlots,id];
