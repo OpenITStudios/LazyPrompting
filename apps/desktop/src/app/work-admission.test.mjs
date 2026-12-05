@@ -40,7 +40,7 @@ test("goal lifecycle never promotes UI observations into host authority",()=>{
  assert.equal(projectGoalLifecycle({workspaceId:"workspace-11"}).stage,"INVALID_WORKSPACE");
 });
 
-test("native Codex goal list is read-only and cannot falsely complete a ChatGPT goal",()=>{
+test("native Codex goal list is read-only and cannot falsely complete a chat goal",()=>{
  const run={runId:"12345678-1234-1234-1234-123456789abc.0123456789abcdef0123456789abcdef",
   mode:"READ_ONLY",state:"REVIEW_COMPLETE",checkpointRevision:3,
   taskCount:1,tasks:[{id:"task-1",state:"REVIEWED",recordedCheck:"NOT_RECORDED",

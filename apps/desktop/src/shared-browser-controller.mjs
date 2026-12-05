@@ -1,6 +1,6 @@
 import {SharedBrowserTopology} from "./shared-browser-topology.mjs";
 const ID=/^[A-Za-z0-9:_-]{1,128}$/;
-// Pure planning only: no browser process, credentials, navigation, or ChatGPT Web access.
+// Pure planning only: no browser process, credentials, navigation, or access to the selected chat website.
 export class SharedBrowserController {
  constructor({maxWorkspaces=10,maxVisible=2}={}){
   if(!Number.isSafeInteger(maxVisible)||maxVisible<1||maxVisible>maxWorkspaces)throw Error("INVALID_VISIBLE_LIMIT");
