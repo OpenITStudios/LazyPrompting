@@ -843,7 +843,7 @@
     "expected": "deny"
   },
   {
-    "name": "adjacent native pipe remains unowned",
+    "name": "native routing write requires trusted exact approval",
     "request": {
       "repository": "OpenITStudios/LazyPrompting",
       "branch": "Local",
@@ -856,6 +856,87 @@
         "reference": "fixture-user-message",
         "paths": [
           "apps/desktop/src-tauri/src/browser_mcp_pipe.rs"
+        ]
+      }
+    },
+    "expected": "ask"
+  },
+  {
+    "name": "native routing read",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "PLAN",
+      "mode": "read",
+      "action": "source-read",
+      "path": "apps/desktop/src-tauri/src/browser_mcp_pipe.rs"
+    },
+    "expected": "allow"
+  },
+  {
+    "name": "native routing write without approval",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/src-tauri/src/browser_mcp_pipe.rs"
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "native routing write other branch",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "main",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/src-tauri/src/browser_mcp_pipe.rs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "apps/desktop/src-tauri/src/browser_mcp_pipe.rs"
+        ]
+      }
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "native routing wrong approval path",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/src-tauri/src/browser_mcp_pipe.rs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          ".agents/permissions/path-access.json"
+        ]
+      }
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "adjacent native goal path remains unowned",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/src-tauri/src/workspace_goal_native.rs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "apps/desktop/src-tauri/src/workspace_goal_native.rs"
         ]
       }
     },
