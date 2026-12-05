@@ -1,5 +1,5 @@
 // Display-only lifecycle projection. UI signals, client drafts and public
-// GitHub observations do not certify a goal, ChatGPT delivery or QA.
+// GitHub observations do not certify a goal, chat delivery or QA.
 const WS=/^workspace-(0[1-9]|10)$/;
 /** @param {{workspaceId?: string, hasDraft?: boolean, chatHint?: string, savedChatUrl?: boolean, hasPublicSource?: boolean}} options */
 export function projectGoalLifecycle({workspaceId,hasDraft=false,chatHint="UNKNOWN",
@@ -17,16 +17,16 @@ export function projectGoalLifecycle({workspaceId,hasDraft=false,chatHint="UNKNO
    "Inspect the chat, then independently verify source and QA before continuing.");
  if(chatHint==="GENERATING"||chatHint==="WAITING")
   return state("CHAT_UI_STATUS_UNVERIFIED",
-   "Inspect ordinary ChatGPT Chat; no authenticated delivery or result receipt exists.");
+   "Inspect the existing persistent chat; no authenticated delivery or result receipt exists.");
  if(hasDraft===true)return state("MANUAL_DRAFT_REVIEW_REQUIRED",
-  "Review the client draft and verify its scope before manually using ChatGPT.");
+  "Review the client draft and verify its scope before manually submitting it in the chat.");
  return state("GOAL_BINDING_UNVERIFIED",
   "Inspect existing native goal scope and approval before requesting more work.");
 }
 
 
-// Native Codex v1 status is global to the app, not assigned to one ChatGPT
-// workspace. It is never a ChatGPT turn receipt or independent QA.
+// Native Codex v1 status is global to the app, not assigned to one chat
+// workspace. It is never a chat turn receipt or independent QA.
 const RUN=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.[a-f0-9]{32}$/i;
 const CODEX_V1_TASK_STATES=new Set(["QUEUED","RUNNING","REVIEWED","VERIFIED",
  "BLOCKED","STOPPED","PAUSED","RECONCILE_REQUIRED","UNKNOWN"]);
