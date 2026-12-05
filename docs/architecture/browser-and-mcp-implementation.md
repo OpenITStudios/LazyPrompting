@@ -1,4 +1,26 @@
-# MCP and Browser Implementation — v0
+# MCP and Browser Implementation
+
+## Active migration — INT-03 consumer inventory (6 December 2026)
+
+Source baseline: `220dc1d606193b9b8797a12f1f27c6b0ab5b0e5d` on Local. This section describes current source boundaries, not an installed build or runtime acceptance. The dated implementation notes below are historical, not instructions for the current MCP/CLI.
+
+| Consumer / responsibility | Current source owner | Migration decision |
+| --- | --- | --- |
+| Tauri shell renderer | `main.rs`, `webview_provider.rs` | Retain WebView2 for the shell; not a workspace browser fallback. |
+| Installed MCP open, compact observation, release | `mcp_stdio_host.rs`, `browser_mcp_pipe.rs`, `HeliumLink` | Already Helium metadata-only; keep the exact process/lease/document checks. No address, delta, navigation, chat content or execution. |
+| Direct browser CLI | `browser_cli.rs` | Compatibility parser remains; execution accepts only address-free open and release. One-shot process lifetime cannot carry a prior client lease to the next invocation. Do not enable observe or transfer ownership merely to match MCP labels. |
+| Desktop connection panel | `App.svelte`, `helium_native_message.rs` | Existing connect/status/disconnect uses the same link owner as MCP; no new status store. |
+| Canonical chat bookmarks | `chat_bookmarks.rs` | Helium reads the existing saved digest; initial save/replacement still requires the protected embedded WebView URL. Restore currently requests embedded navigation. This is the first dependency to resolve. Saved URL and digest are not provider identity or session proof. |
+| Manual draft and local recovery | `chat_manual_handoff.rs`, `gateway_session.rs`, Helium popup | Existing session-memory inbox can be reviewed/copied manually through the authenticated popup without a bound chat; native operator review and advance have WebView-dependent paths. Keep the existing inbox/outbox owners and review requirements. |
+| Manual chat status, send-once, plugin scope | `chat_operator_send.rs`, `chat_plugin_preflight.rs`, `chat_bookmarks.rs` | Legacy native view consumers. Do not port DOM send/readback or infer verified chat delivery; preserve existing gates and approved behavior. |
+| Workspace views and manual browser chrome | `App.svelte`, `embedded_webview.rs`, `browser_support_tabs.rs`, `browser_tab_sessions.rs` | Legacy mounted views, active tab, history, saved tabs and bookmarks. Browser-native tab/navigation ownership is the Helium target; UI removal/redesign and profile migration are held. |
+| Browser diagnostics and support permissions | `browser_observation.rs`, `browser_memory.rs`, `browser_find.rs`, `browser_downloads.rs`, `browser_site_permissions.rs` | Legacy support-tab and profile-specific functionality. Do not reinterpret WebView2 measurements, accessibility output, permissions or downloads as Helium evidence. Preserve until compatible consumers are resolved. |
+
+**Dependency order:** establish a separately approved operator-controlled way to register the existing ordinary-chat bookmark without mounting a workspace WebView; then review manual draft/recovery consumers, status presentation and finally native-browser controls/dependencies. The existing bookmark owner and validation/recovery rules must remain canonical. A possible design is an explicitly selected URL saved as a local bookmark only, with no programmatic provider content read, navigation, credential transfer, session verification, automatic send or new chat. Existing replacement/rollover and pending-effect rules remain mandatory; new path ownership and implementation scope require explicit approval. Do not delete old commands or remove the embedded runtime until affected consumers and native validation are accepted.
+
+No runtime source, UI, CLI behavior or permissions changed by this inventory. Live transport, recovery-only binding, atomic execution admission and PC-local acceptance remain held. See [active state](../operations/current-state.md) and [MCP ownership](../../mcp/ARCHITECTURE.md).
+
+## Historical v0 implementation notes
 
 ## Implemented source
 - `src/mcp/server.mjs`: stdio JSON-RPC MCP initialize/ping/tools-list/tools-call, three read-only tools.

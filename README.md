@@ -98,7 +98,7 @@ WebView2 or live Chat deletion tests have been performed.
 
 | Layer | Canonical location | Responsibility |
 | --- | --- | --- |
-| Desktop | `apps/desktop/` | Svelte shell, Tauri/Rust host and ten WebView2 workspace views |
+| Desktop | `apps/desktop/` | Svelte shell and Tauri/Rust host; embedded WebView2 workspace views are legacy migration-pending |
 | Installed MCP client facade | `apps/desktop/src-tauri/src/mcp_stdio_host.rs` + `mcp_capabilities.rs` | Four-tool stdio interface for compatible MCP clients; native browser, Codex V1 and V2 preparation |
 | Desktop-owned Node gateway | `src/gateway/` | Separate internal MCP tool catalog, routing and scoped native transport |
 | Confined Code Mode | `src/gateway/code-mode-runtime.mjs` | Read-only JavaScript-subset composition; existing router and native host gate retained |
@@ -107,7 +107,7 @@ WebView2 or live Chat deletion tests have been performed.
 | Authority | `src/governance/`, native Rust host | Host-owned permission, single-use grants and replay safeguards |
 | Compatibility and experiments | `src/mcp/` | Legacy Node MCP and opt-in synthetic chat service transport probe, **not** production desktop entrypoints |
 
-Both current MCP facades use `status`, `search_capabilities`, `describe_capability`, `invoke_capability`, but their catalogs, processes and trust conditions differ. [MCP architecture](mcp/ARCHITECTURE.md) is the canonical map. WebView2 and Lightpanda are separate browser runtimes. The optional
+Both current MCP facades use `status`, `search_capabilities`, `describe_capability`, `invoke_capability`, but their catalogs, processes and trust conditions differ. [MCP architecture](mcp/ARCHITECTURE.md) is the canonical map. Helium is the sole target workspace browser. See the [active consumer inventory](docs/architecture/browser-and-mcp-implementation.md#active-migration--int-03-consumer-inventory-6-december-2026) for the remaining embedded WebView2 dependencies. The following Lightpanda notes describe retired historical source, not available runtime capabilities. The former
 local-preview Node Lightpanda adapter has a read-only
 `lightpanda.snapshot({workspaceId,view:"index"})` that projects
 numbered **display-only** semantic controls through the original

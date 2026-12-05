@@ -14,13 +14,13 @@ Codex V1 runs are not bound to a specific chat host conversation;
 plugin status `NO_PENDING` is not permission to send.
 Unknown/error receipts fail closed and native STOP remains authoritative.
 
-Companion extension status remains local browser observation until
-an authenticated host↔extension bridge is designed and actually
-verified. The installed MCP and chat-hosted plugin contracts are
-still separate surfaces; do not infer live OAuth or a privileged
-browser-to-native channel from shared Work status.
+The Work projection remains a local advisory UI readback, distinct
+from the authenticated Helium metadata link described below. The
+installed MCP and chat-hosted plugin contracts remain separate;
+neither advisory status nor a signed local link establishes live
+OAuth, provider session identity or task authority.
 
-## Companion UI readback through owned WebView2 (read-only)
+## Legacy desktop Companion UI readback through owned WebView2 (read-only)
 
 The native main window can request `operator_companion_status` from
 the already-mounted protected WebView2. The host checks the exact
@@ -34,11 +34,18 @@ Work projection displays this source next to native plugin pending and
 app-wide Codex V1 summaries, without creating a new scheduler,
 outbox, OAuth principal, browser messaging permission or MCP tool.
 
-Helium uses the same Companion assets but has **no native status
-readback** from its standalone process. A separately authenticated
-transport would be required before accepting commands or claims from
-either browser extension. The chat-hosted plugin bridge remains
-source-only until its OAuth and native authorization owners are proven.
+Helium uses the same Extension assets and a separate, authenticated
+metadata-only native link owned by `HeliumLink`. Installed MCP
+`workspace_browser.observe` reads the fixed advisory of an already
+bound, caller-owned workspace in compact mode; it returns a local
+binding revision and automationEnabled false, not the legacy WebView2
+readback, page contents or verified delivery. Delta remains unavailable.
+The standalone CLI does not admit observe; ownership is per live
+client process, so separate CLI invocations cannot inherit a prior
+binding. Desktop Work still reads the legacy native UI projection.
+The chat-hosted plugin bridge remains source-only until its OAuth and
+native authorization owners are proven. See the
+[consumer migration inventory](../docs/architecture/browser-and-mcp-implementation.md#active-migration--int-03-consumer-inventory-6-december-2026).
 
 ## Four distinct surfaces
 
