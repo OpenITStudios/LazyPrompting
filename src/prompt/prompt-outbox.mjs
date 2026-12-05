@@ -189,6 +189,32 @@ const validAgentIntent=x=>{
    AGENT_PROFILE.test(x.profileId??"")&&SHA256.test(x.scopeHash??"")&&
    SOURCE_SHA.test(x.sourceSha??"");
 };
+// A duplicate identity or two unresolved rows of one kind for a workspace
+// make receipts ambiguous. Validate and count in one pass, without keeping
+// derived indexes between transactions. Historical rows retain their rules.
+const promptPending=x=>x.state!=="RESPONSE_VERIFIED";
+function validPromptRow(x){
+ return x&&typeof x==="object"&&ID.test(x.workspaceId??"")&&
+  (x.state==="SESSION_PENDING"?x.sessionId===undefined&&x.agentIntent!==undefined:ID.test(x.sessionId??""))&&
+  ID.test(x.taskId??"")&&ID.test(x.promptId??"")&&
+  ["SESSION_PENDING","RESERVED","ACKNOWLEDGED","RECONCILE_REQUIRED","RESPONSE_VERIFIED"].includes(x.state)&&
+  (x.agentIntent===undefined||validAgentIntent(x.agentIntent))&&validPromptReceipt(x);
+}
+function validRows(rows,limit,validate,key,pending){
+ if(!Array.isArray(rows)||rows.length>limit)return false;
+ const ids=new Set(),workspaces=new Set();
+ for(const row of rows){
+  if(!validate(row)||ids.has(row[key]))return false;
+  ids.add(row[key]);
+  if(pending(row)){
+   if(workspaces.has(row.workspaceId))return false;
+   workspaces.add(row.workspaceId);
+  }
+ }
+ return true;
+}
+const validOptionalRows=(rows,limit,validate,key,pending)=>
+ rows===undefined||validRows(rows,limit,validate,key,pending);
 // Single-host durable prompt outbox; no network send and no implicit retries.
 export class PromptOutbox {
  constructor(path){if(typeof path!=="string"||!path.trim())throw new Error("OUTBOX_PATH_REQUIRED");this.path=resolve(path);this.lock=this.path+".lock";}
@@ -209,48 +235,12 @@ export class PromptOutbox {
  async read(){
   try{
    const data=JSON.parse(await readBoundedOutbox(this.path));
-   if(data?.schemaVersion!==1||!Array.isArray(data.items)||data.items.length>1000||
-      data.items.some(x=>!x||typeof x!=="object"||
-       !ID.test(x.workspaceId??"")||
-       (x.state==="SESSION_PENDING"
-         ?(x.sessionId!==undefined||!validAgentIntent(x.agentIntent))
-         :!ID.test(x.sessionId??""))||
-       !ID.test(x.taskId??"")||!ID.test(x.promptId??"")||
-       !["SESSION_PENDING","RESERVED","ACKNOWLEDGED","RECONCILE_REQUIRED","RESPONSE_VERIFIED"].includes(x.state)||
-       (x.agentIntent!==undefined&&!validAgentIntent(x.agentIntent))||
-       !validPromptReceipt(x))||
-      // A duplicate prompt ID or two unresolved rows for one workspace
-      // make acknowledgements ambiguous. Never let such rows release a hold.
-      new Set(data.items.map(x=>x.promptId)).size!==data.items.length||
-      new Set(data.items.filter(x=>x.state!=="RESPONSE_VERIFIED").map(x=>x.workspaceId)).size!==
-       data.items.filter(x=>x.state!=="RESPONSE_VERIFIED").length||
-      (data.browserActions!==undefined &&
-       (!Array.isArray(data.browserActions)||data.browserActions.length>1000||
-        data.browserActions.some(x=>!validBrowserReservation(x))||
-        new Set(data.browserActions.map(x=>x.actionId)).size!==data.browserActions.length||
-        new Set(data.browserActions.filter(browserPending).map(x=>x.workspaceId)).size!==
-          data.browserActions.filter(browserPending).length))||
-       (data.operatorChatAttempts!==undefined&&
-        (!Array.isArray(data.operatorChatAttempts)||
-         data.operatorChatAttempts.length>1000||
-         data.operatorChatAttempts.some(x=>!validOperatorChatAttempt(x))||
-         new Set(data.operatorChatAttempts.map(x=>x.attemptId)).size!==
-          data.operatorChatAttempts.length||
-         // Historical REVIEWED_UNVERIFIED rows may repeat exact prompt
-         // hashes in later operator-approved turns. Pending rows may not.
-         new Set(data.operatorChatAttempts.filter(operatorChatPending).map(x=>x.workspaceId)).size!==
-          data.operatorChatAttempts.filter(operatorChatPending).length))||
-       (data.chatPluginIntents!==undefined&&
-         (!Array.isArray(data.chatPluginIntents)||data.chatPluginIntents.length>1000||
-          data.chatPluginIntents.some(x=>!validPluginIntent(x))||
-          new Set(data.chatPluginIntents.map(x=>x.turnId)).size!==data.chatPluginIntents.length||
-          new Set(data.chatPluginIntents.map(x=>x.workspaceId)).size!==data.chatPluginIntents.length))||
-       (data.apiGoalRuns!==undefined&&
-        (!Array.isArray(data.apiGoalRuns)||data.apiGoalRuns.length>100||
-         data.apiGoalRuns.some(x=>!validApiRun(x))||
-         new Set(data.apiGoalRuns.map(x=>x.runId)).size!==data.apiGoalRuns.length||
-         new Set(data.apiGoalRuns.filter(apiActive).map(x=>x.workspaceId)).size!==
-          data.apiGoalRuns.filter(apiActive).length)))
+   if(data?.schemaVersion!==1||
+      !validRows(data.items,1000,validPromptRow,"promptId",promptPending)||
+      !validOptionalRows(data.browserActions,1000,validBrowserReservation,"actionId",browserPending)||
+      !validOptionalRows(data.operatorChatAttempts,1000,validOperatorChatAttempt,"attemptId",operatorChatPending)||
+      !validOptionalRows(data.chatPluginIntents,1000,validPluginIntent,"turnId",pluginPending)||
+      !validOptionalRows(data.apiGoalRuns,100,validApiRun,"runId",apiActive))
      throw new Error("CORRUPT_PROMPT_OUTBOX");
    // Backward-compatible with files written before this optional type existed.
    return data;

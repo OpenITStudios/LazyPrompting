@@ -139,6 +139,43 @@ try{
   // A refused transaction never rewrites the disk record or grants replay.
   assert.equal(await readFile(damaged,"utf8"),encoded);
  }
+ // Preserve the uniqueness and capacity rules of all five persisted row kinds.
+ const fixtureId="12345678-1234-1234-1234-123456789abc";
+ const fixtureId2="87654321-4321-4321-4321-abcdefabcdef";
+ const browserRow={actionId:fixtureId,reservationNonce:"a".repeat(32),
+  workspaceId:"workspace-01",origin:"http://127.0.0.1:1425/browser-preview.html",
+  documentEpoch:1,snapshotFingerprint:"a".repeat(64),targetDigest:"b".repeat(64),
+  operation:"CLICK",textDigest:null,state:"RESERVED"};
+ const operatorRow={attemptId:fixtureId,workspaceId:"workspace-01",
+  conversationDigest:"a".repeat(64),promptDigest:"b".repeat(64),state:"ATTEMPT_UNVERIFIED"};
+ const pluginRow={turnId:fixtureId,workspaceId:"workspace-01",
+  goalDigest:"a".repeat(64),conversationDigest:"b".repeat(64),promptDigest:"c".repeat(64),
+  bindDigest:"d".repeat(64),claimDigest:"e".repeat(64),receiptDigest:"f".repeat(64),
+  state:"RESERVED_UNVERIFIED"};
+ for(const [field,key,row,terminal] of [
+  ["items","promptId",pending,originalVerified],
+  ["browserActions","actionId",browserRow,{...browserRow,state:"VERIFIED",resultDigest:"c".repeat(64)}],
+  ["operatorChatAttempts","attemptId",operatorRow,{...operatorRow,state:"REVIEWED_UNVERIFIED"}],
+  ["chatPluginIntents","turnId",pluginRow,null],
+  ["apiGoalRuns","runId",legacyRun,{...legacyRun,state:"STOPPED"}]
+ ]){
+  const fixture=rows=>({schemaVersion:1,items:[],[field]:rows});
+  const another={...row,[key]:row[key]===fixtureId2?fixtureId:fixtureId2};
+  const valid=fixture([row]);
+  await writeFile(damaged,JSON.stringify(valid));
+  assert.deepEqual(await damagedBox.read(),valid);
+  for(const rows of [[row,row],[row,another],Array(field==="apiGoalRuns"?101:1001).fill(row),[null]]){
+   const encoded=JSON.stringify(fixture(rows));
+   await writeFile(damaged,encoded);
+   await assert.rejects(()=>damagedBox.read(),/CORRUPT_PROMPT_OUTBOX/);
+   assert.equal(await readFile(damaged,"utf8"),encoded);
+  }
+  if(terminal){
+   const history=fixture([terminal,{...terminal,[key]:terminal[key]===fixtureId2?fixtureId:fixtureId2}]);
+   await writeFile(damaged,JSON.stringify(history));
+   assert.deepEqual(await damagedBox.read(),history);
+  }
+ }
  // Unknown delivery without a response handle remains a pending hold, not
  // a corruption that the store clears or silently upgrades.
  await writeFile(damaged,JSON.stringify({schemaVersion:1,items:[
