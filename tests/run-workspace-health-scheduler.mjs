@@ -28,4 +28,16 @@ assert.equal(blocked.actions[0].action,"RECONCILE");
 assert.equal(blocked.actions[1].action,"PLAN_NEXT");
 for(const bad of [{signals:Array(1)},{pending:Array(1)},{pending:[{workspaceId:"foreign"}]}])
  assert.equal(scheduleWorkspaceHealth({workspaces,signals,...bad}).reason,"CROSS_WORKSPACE_OR_DUPLICATE_SIGNAL");
+// Missing, malformed or explicitly pending host evidence must not plan a turn.
+for(const pendingPrompt of [undefined,null,"false",0,true]){
+ const partial=scheduleWorkspaceHealth({workspaces,signals:[{...signals[0],pendingPrompt},...signals.slice(1)],maxActive:10});
+ assert.equal(partial.actions[0].action,"PAUSE");
+ assert.equal(partial.actions[0].reason,"INSUFFICIENT_HOST_EVIDENCE");
+ assert.equal(partial.activeSlots,9);
+}
+const spoof={workspaceId:["w0"],sessionId:"s0",status:"READY"};
+const identity=scheduleWorkspaceHealth({workspaces:[spoof],signals:[{...spoof,trusted:true,
+ code:"READY",responseTerminal:true,pendingPrompt:false}]});
+assert.equal(identity.actions[0].action,"PAUSE");
+assert.equal(identity.activeSlots,0);
 console.log("Workspace health scheduler scenarios authored, NOT_EXECUTED");

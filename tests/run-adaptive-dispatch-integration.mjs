@@ -31,7 +31,7 @@ for(const dispatch of [
 }
 const colonWorkspaces=[{workspaceId:"a:b",sessionId:"c",status:"READY"}];
 coordinator.readSnapshot=async()=>({workspaces:colonWorkspaces,
- signals:[{...colonWorkspaces[0],trusted:true,code:"READY",responseTerminal:true}],pending:[]});
+ signals:[{...colonWorkspaces[0],trusted:true,code:"READY",responseTerminal:true,pendingPrompt:false}],pending:[]});
 coordinator.adaptiveSnapshot={inspect:async()=>({ready:true,dispatch:[{workspaceId:"a",sessionId:"b:c"}]})};
 assert.equal((await coordinator.sweep()).reason,"ADAPTIVE_SNAPSHOT_STALE");
 assert.deepEqual(sent,["w2"]);

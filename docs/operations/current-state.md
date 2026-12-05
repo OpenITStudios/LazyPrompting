@@ -2,10 +2,12 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** system-integration — INT-02 recovery receipt consistency; INT-01 scoped source closure retained.
+**Work:** system-integration — INT-02 restart classification and readiness; INT-01 scoped source closure retained.
 **State:** source integration active; previous terminology and optimization source phases remain closed at their recorded proof levels.
 
 ## System integration — current increment
+
+- **INT-02 restart and readiness:** Prompt recovery rejects malformed workspace/receipt identities before declaring an empty pending set; completed records require valid session, prompt, response handle and response IDs, while valid historical sessions remain allowed. Session Health (used by the health scheduler and nonblocking/adaptive planners) requires an explicit false pendingPrompt flag before PLAN_NEXT, not merely absence of true. Source fixtures cover malformed/sparse rows, historical completed receipts, incomplete host signals and primitive IDs; the existing adaptive tuple collision fixture keeps complete readiness input. NOT_EXECUTED. No state, capability, new scheduler, retry, transport or binding permission. Next review handoff ledger recovery and the read-only native recovery status path; preserve STOP and metadata binding holds.
 
 - **INT-02 first source increment:** Existing uncertain-delivery reconciliation now rejects malformed/cross-workspace pending identities and non-string handles, rechecks the trusted session after the outbox read before lookup or cached ACK return, and preserves the prior post-lookup verification and scoped outbox acknowledgement. Existing fixture suite expanded; NOT_EXECUTED. No live transport, new state, retry or binding permission. Helium metadata preflight continues to block pending effects; an advisory link cannot settle them. Next inspect restart classification and recovery-only status consumers; do not relax execution admission.
 
