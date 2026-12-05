@@ -53,7 +53,7 @@ The chat-hosted plugin bridge remains source-only until its OAuth and
 native authorization owners are proven. See the
 [consumer migration inventory](../docs/architecture/browser-and-mcp-implementation.md#active-migration--int-03-consumer-inventory-6-december-2026).
 
-## Four distinct surfaces
+## Two active MCP surfaces
 
 The installed native catalog declares 25 entries, including migration-unavailable compatibility names. The internal gateway catalog is separate; its synthetic fixtures do not restore the retired native fixture routes. The four top-level public tools are unchanged. See the [system ownership map](../docs/architecture/system-contract.md#current-source-ownership-and-integration-boundaries) for response and checkpoint settlement boundaries.
 
@@ -61,10 +61,9 @@ The installed native catalog declares 25 entries, including migration-unavailabl
 | --- | --- | --- | --- |
 | Installed desktop MCP | `apps/desktop/src-tauri/src/mcp_stdio_host.rs` + `mcp_capabilities.rs` (`lazyprompting-desktop.exe mcp`) | Any conforming stdio MCP client on the installed Windows host (Codex, Claude, OpenCode, Cursor, VS Code, …) | `workspace_browser.*`, Codex v1 `goal_run.*`, source-only `agent_run.*` via the local native host |
 | Packaged internal gateway | `src/gateway/mcp-gateway.mjs`, `src/gateway/capability-router.mjs`, `src/gateway/capability-registry.mjs` | Desktop-owned gateway child / controlled internal client | Supervisor, checkpoint and confined Code Mode |
-| Legacy Node MCP | `src/mcp/server.mjs` | Opt-in compatibility or isolated test only | Old standalone supervisor tool names; **not** the desktop public endpoint |
-| host arithmetic probe | `src/mcp/host-probe.mjs`, `src/mcp/host-probe-widget.mjs` | Explicitly configured test plugin / isolated probe | Disposable synthetic math; not a production task transport |
 
-**Source-only planned adapter (not a fifth live surface):** `src/mcp/chat-goal/` now defines strict, four-operation chat host in-thread plugin contracts, a host-injected authentication/native delegate, and widget send-request handling. It registers no actual endpoint; `host probe` stays disposable and separate. The new module owns **no** scheduler, durable file, conversation identity or authority; host grant/STOP/PromptOutbox owners remain native. Never infer chat completion from an accepted `ui/message` request or a model-supplied `DONE_PROPOSED` report. OAuth resource-server integration and native dispatch remain unbound and blocked for live work. See [MCP entrypoints](README.md#chat-host-goal-plugin--current-source-only-contract).
+
+**Source-only planned adapter (not a live surface):** `src/mcp/chat-goal/` now defines strict, four-operation chat host in-thread plugin contracts, a host-injected authentication/native delegate, and widget send-request handling. It registers no actual endpoint. The legacy standalone MCP server and arithmetic Host Probe are retired from active source; their [historical contracts and evidence](https://github.com/OpenITStudios/LazyPrompting/blob/19302b15366dd5cfbf3772abbc5f02592264fb60/mcp/ARCHITECTURE.md#four-distinct-surfaces) remain available. The new module owns **no** scheduler, durable file, conversation identity or authority; host grant/STOP/PromptOutbox owners remain native. Never infer chat completion from an accepted `ui/message` request or a model-supplied `DONE_PROPOSED` report. OAuth resource-server integration and native dispatch remain unbound and blocked for live work. See [MCP entrypoints](README.md#chat-host-goal-plugin--current-source-only-contract).
 
 The retired Codex preview dynamic tools and Lightpanda callback channel are no longer registered. The existing authenticated native callbacks for Code Mode and Agent remain.
 
@@ -186,9 +185,6 @@ Desktop-owned, packaged internal gateway (separate session)
    -> capability-router.mjs -> trusted native grant / scoped backend
    -> bounded source/recovery/Code Mode services (Lightpanda retired)
 
-Opt-in experiments (neither is the installed desktop MCP):
-   src/mcp/server.mjs           legacy standalone MCP
-   src/mcp/host-probe.mjs    synthetic chat host plugin transport probe
 ```
 
 ## Native approved goal intake — source-only, 20 Nov 2026
@@ -288,8 +284,7 @@ Both the installed Rust facade and the internal Node gateway expose the four **n
 
 - Rust desktop capabilities: `workspace_browser.open`, `navigate`, `location`, `back`, `forward`, `reload`, `release`; **read-only `workspace_chat.prepare_handoff`** (native-leased, manual draft only) and **read-only `workspace_chat.rollover_status`** (operator-reported native bookmark state, no transcript or grant); Codex v1 `goal_run.start/status/report/control/turn_receipt`; source-only v2 `agent_run.prepare/status/review_execution/stop` with no worker dispatch.
 - Node gateway capabilities: `supervisor.*`, `checkpoint.read` and confined Code Mode; standalone browser launch capabilities are retired. Registry and routing are owned by `src/gateway/`.
-- Legacy `supervisor_status`, `supervisor_evaluate`, `checkpoint_read`, and `browser_*` are compatibility-only. Never publish these alongside the canonical four-tool production facade.
-- host probe tools are synthetic and opt-in, with separate setup, transport, ephemeral state and consent. Never infer that chat website automation or conversation scraping is permitted.
+- Legacy top-level `supervisor_status`, `supervisor_evaluate`, `checkpoint_read`, `browser_*` and arithmetic probe tools are retired, not aliases of the canonical four-tool production facades. Never infer that chat website automation or conversation scraping is permitted.
 
 ## One owner per layer
 

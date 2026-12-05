@@ -6,8 +6,6 @@ The installed Windows client MCP and the packaged Node gateway are **two differe
 | --- | --- | --- |
 | Local control of installed desktop from any conforming MCP client | `lazyprompting-desktop.exe mcp` (Rust) | Native, host-mediated capabilities |
 | Desktop internal supervisor transport | `npm run start:mcp:gateway` / packaged `src/gateway/mcp-gateway.mjs` | Internal Node gateway; requires trusted native channel for privileged operations |
-| Old standalone Node surface | `npm run start:mcp:legacy` | Compatibility/debug only; not a production facade |
-| Synthetic chat host transport experiment | `npm run start:mcp:probe` | Opt-in, arithmetic-only; never a production automation path |
 | chat host goal-bound plugin contract (source-only) | `src/mcp/chat-goal/` | Not exposed as an HTTP endpoint; requires OAuth and authenticated native host adapter |
 
 Register the installed executable as a stdio MCP in Codex as shown in [Windows setup](../apps/desktop/README.md#control-that-browser-from-codex). The desktop facade offers `workspace_browser.*` (open/observe/release plus retained unavailable legacy names), Codex v1 `goal_run.*` (start/status/report/control/turn_receipt) and v2 source-only `agent_run.*` (prepare/status/stop) via `status`, `search_capabilities`, `describe_capability`, and `invoke_capability`. Actual capability admission remains owned by the native host. MCP is the primary controller; optional UI controls use the same native core. The installed `status` reports `targetBackend: HELIUM` and `heliumLink` (native metadata-only status or UNKNOWN if unavailable), without launching the desktop. The backend and targetBackend fields now identify HELIUM; legacyDesktopWorkspaceViews is MIGRATION_PENDING. The regular workspace_browser MCP/CLI path never falls back to embedded views. `open` with workspaceId only returns the same native metadata-only binding result as helium_connection.ensure; inspect status, not merely RPC success. `release` releases the caller lease without closing the tab. Installed MCP compact `observe` returns only the existing caller-owned Helium binding revision and advisory. Delta, navigation, location, back/forward/reload and address-bearing open return HELIUM_LEGACY_BROWSER_UNAVAILABLE without legacy dispatch. The standalone browser CLI admits only address-free open and release; observe is unavailable there and separate one-shot CLI processes do not inherit leases. `workspace_chat.rollover_status` reports only the saved bookmark state, with sendBlocked true and no current browser proof. The installed native debug fixture capabilities and isolated debug-profile loader are retired; manual desktop views remain migration-pending. Offline synthetic fixtures remain test-only. Local metadata binding may be BOUND_METADATA_ONLY; execution binding (workspaceBindingAvailable) and automationEnabled remain false. No credential, URL or chat content is returned. Source integration, not runtime evidence.
@@ -285,26 +283,16 @@ The current `workspace_browser.open` requests binding of one saved existing Heli
 
 The desktop UI also supplies **Save chat link / Reopen saved / Forget link** controls. These operate on a validated URL of an ordinary chat host conversation **only after a user click**. They are not MCP operations, do not capture account sessions or replies, and never send prompts. [Desktop recovery guide](../apps/desktop/README.md#remember-or-reopen-an-existing-chat-conversation).
 
-## Host probe
+## Host probe — retired
 
-Run `npm ci` at the repo root, then `node src/mcp/host-probe.mjs`. The probe prints a loopback MCP URL and five one-time binding codes. Use a private Secure MCP Tunnel if available. For disposable arithmetic only, a temporary HTTPS development tunnel can forward to `127.0.0.1:38764`. Keep the randomly generated MCP path when replacing the URL origin with the tunnel origin.
-
-In the selected chat host, add the endpoint as a custom MCP plugin. Start a fresh Work conversation in Browser 01, select the probe plugin using `@`, and ask it to call `bind_probe` with Browser 01's code. The widget requests the first message, then requests the second after the model reports the correct first answer through MCP. Verify both turns in that conversation and compare with the numeric results written to server stderr. Repeat with the other codes after the first chat works. Classic Chat did not consistently retain the reporting tool on widget-originated turns.
-
-This experimental server accepts synthetic arithmetic only. It keeps probe state in memory for 30 minutes. After a claimed send, it waits for that turn's receipt and does not replay the message. Restart invalidates all codes and normally rotates the URL. For repeat tests with the same plugin registration, `LAZY_CHAT_PROBE_ENDPOINT_KEY` can reuse the private 48-character endpoint path segment. Stop the probe and its tunnel after testing.
-
-Run `node --test tests/host-probe.test.mjs` for the local MCP protocol check. Live chat host widget delivery and background tab behavior require a separate browser check.
-
-For a single Browser 01 test, set `LAZY_CHAT_PROBE_ADAPTIVE=1` before launching the probe. The host's first tool callback reports its choice of `2` or `3`. The server uses that choice to send a different second prompt via the widget and stops after the result. Live acceptance requires both callbacks in the same ordinary chat host chat after a single bind. The probe uses synthetic numbers only.
-
-For a Chat-mode retest, follow the same setup in a fresh Chat conversation and select the plugin only for the initial binding. A successful run records two `answer` events for the same workspace. The `claimed` and `host_send_response` events distinguish widget reservation from the host's response to the send request. An accepted send request alone is not evidence of an answer. If an answer is missing, keep the conversation as evidence instead of resending the probe prompt.
+The legacy standalone server and synthetic arithmetic probe are no longer active entrypoints. Historical setup and evidence remain at the [pre-retirement revision](https://github.com/OpenITStudios/LazyPrompting/blob/19302b15366dd5cfbf3772abbc5f02592264fb60/mcp/README.md#host-probe); they are not current operating instructions or production transport proof.
 
 ## chat host goal plugin — current source-only contract
 
 **Status:** Not deployed. No production OAuth endpoint, authenticated
 native `authorize/invoke`, supported consumer chat final-turn
-receipt or autonomous Codex handoff exists. The synthetic arithmetic
-probe above is separate. The installed desktop still uses its
+receipt or autonomous Codex handoff exists. The historical arithmetic
+probe is retired. The installed desktop still uses its
 unchanged four-tool MCP facade.
 
 | Owner | Purpose | Does not establish |

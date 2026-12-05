@@ -46,15 +46,18 @@ const standalone=spawnSync(process.execPath,[
  JSON.stringify({jsonrpc:"2.0",id:4,method:"initialize",params:{protocolVersion:"2025-03-26",capabilities:{},clientInfo:{name:"test",version:"1"}}}),
  JSON.stringify({jsonrpc:"2.0",id:5,method:"tools/list"}),
  JSON.stringify({jsonrpc:"2.0",id:6,method:"ping"}),
+ ...["supervisor_status","supervisor_evaluate","checkpoint_read","browser_open","bind_probe"].map((name,i)=>
+  JSON.stringify({jsonrpc:"2.0",id:7+i,method:"tools/call",params:{name,arguments:{}}})),
 ].join("\n")+"\n",
  encoding:"utf8",timeout:5000,env:{...process.env,LAZY_NATIVE_BOOTSTRAP:"",LAZY_BROWSER_ORIGINS:"https://example.com"}});
 assert.equal(standalone.status,0,standalone.stderr);
 const replies=standalone.stdout.trim().split("\n").map(line=>JSON.parse(line));
-assert.equal(replies.length,6);
+assert.equal(replies.length,11);
 for(const reply of replies.slice(0,3))assert.equal(reply.error.code,-32601);
 assert.equal(replies[3].result.protocolVersion,"2025-03-26");
 assert.deepEqual(replies[4].result.tools.map(tool=>tool.name),
  ["status","search_capabilities","describe_capability","invoke_capability"]);
 assert.deepEqual(replies[5].result,{});
+for(const reply of replies.slice(6))assert.equal(reply.error.code,-32602);
 
 console.log("Gateway contract passed, including standalone private RPC denial");

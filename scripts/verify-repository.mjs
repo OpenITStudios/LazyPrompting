@@ -31,7 +31,6 @@ const required = [
   'apps/desktop/src-tauri/src/workspace_goal_native.rs',
   'src/prompt/native-workspace-goal.mjs',
   'src/gateway/mcp-gateway.mjs', 'src/gateway/capability-registry.mjs',
-  'src/mcp/server.mjs', 'src/mcp/host-probe.mjs',
   'src/runtime/backend-lifecycle.mjs', 'src/gateway/backend-lifecycle.mjs',
   'mcp/AGENTS.md', 'mcp/README.md', 'mcp/ARCHITECTURE.md',
   'docs/README.md', 'docs/architecture/README.md',
@@ -74,10 +73,13 @@ check(scripts['start:mcp'] === 'node src/gateway/mcp-gateway.mjs',
   'Existing start:mcp compatibility entrypoint changed');
 check(scripts['start:mcp:gateway'] === scripts['start:mcp'],
   'Node gateway alias must resolve to canonical gateway');
-check(scripts['start:mcp:legacy'] === 'node src/mcp/server.mjs',
-  'Legacy MCP must remain separately named');
-check(scripts['start:mcp:probe'] === 'node src/mcp/host-probe.mjs',
-  'Opt-in host probe entrypoint changed');
+for (const name of ['start:mcp:legacy', 'start:mcp:probe', 'test:mcp']) {
+  check(!Object.hasOwn(scripts, name), 'Retired MCP entrypoint restored: ' + name);
+}
+for (const path of ['src/mcp/server.mjs', 'src/mcp/host-probe.mjs',
+  'src/mcp/host-probe-widget.mjs', 'tests/run-mcp-smoke.mjs', 'tests/host-probe.test.mjs']) {
+  check(!existsSync(resolve(root, path)), 'Retired MCP source restored: ' + path);
+}
 check(scripts['test:repository'] === 'node scripts/verify-repository.mjs',
   'Repository check command mismatch');
 for (const [name, command] of Object.entries(scripts)) {

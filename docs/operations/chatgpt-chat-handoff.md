@@ -1,6 +1,6 @@
 # Serah terima LazyPrompting untuk ChatGPT biasa
 
-**Checkpoint 11 November 2026 WIB.** Branch pengembangan adalah `Local`. Basis saat uji awal adalah `40299513c4a7259bd84e1296f3bd73c13ace1e3a` dengan perubahan working tree Windows. Snapshot handoff mencakup kode, dependensi terkunci, tes, dan hasil angka yang dapat dibagikan. Lihat [checkpoint kanonis](current-state.md) untuk status terbaru. Catatan ini adalah bukti historis; nama path probe source dan tes disesuaikan dengan rename internal 5 Desember 2026. Perintah historis bukan instruksi untuk menjalankan pengujian atau membuka transport yang masih ditahan.
+**Checkpoint 11 November 2026 WIB.** Branch pengembangan adalah `Local`. Basis saat uji awal adalah `40299513c4a7259bd84e1296f3bd73c13ace1e3a` dengan perubahan working tree Windows. Snapshot handoff mencakup kode, dependensi terkunci, tes, dan hasil angka yang dapat dibagikan. Lihat [checkpoint kanonis](current-state.md) untuk status terbaru. Catatan ini adalah bukti historis; nama path probe source dan tes disesuaikan dengan rename internal 5 Desember 2026. Probe dan tesnya telah dipensiunkan dari source aktif. Perintah historis di bawah hanya berlaku sebagai rekaman pada [revisi sebelum pensiun](https://github.com/OpenITStudios/LazyPrompting/blob/19302b15366dd5cfbf3772abbc5f02592264fb60/docs/operations/chatgpt-chat-handoff.md), bukan instruksi untuk menjalankan pengujian atau membuka transport yang masih ditahan.
 
 ## Serah terima historis — 19 November 2026 WIB
 
@@ -29,9 +29,9 @@ Pengguna memberi satu goal dari percakapan pengarah ini, misalnya URL repo, peke
 |---|---|
 | Browser desktop | Tauri/WebView2 menampilkan halaman sungguhan di panel workspace. [Panduan desktop Windows](../../apps/desktop/README.md) |
 | MCP lokal untuk Codex | `lazyprompting-desktop.exe mcp` memakai stdio dan pipe Windows. Kontrol saat ini meliputi `open`, `navigate`, `location`, `back`, `forward`, dan `reload` dengan ID workspace. Akses pipe dibatasi ke sesi logon dan identitas executable. [Kontrak MCP](../../mcp/README.md) |
-| Server probe ChatGPT | [host-probe.mjs](../../src/mcp/host-probe.mjs) melayani MCP Streamable HTTP pada loopback, mencetak lima kode pengikatan, memvalidasi klaim dan receipt sekali pakai, serta mencatat peristiwa dan jawaban angka. Ini proses uji terpisah dari gateway desktop. |
-| Widget ChatGPT | [host-probe-widget.mjs](../../src/mcp/host-probe-widget.mjs) menerima token klaim dari metadata widget, memesan satu prompt, lalu memakai `ui/message` di percakapan yang menampung widget. |
-| Tes protokol | [host-probe.test.mjs](../../tests/host-probe.test.mjs) menguji lima sesi serentak, jawaban yang sesuai workspace, serta penolakan pengikatan, klaim, laporan pengiriman, dan receipt berulang. |
+| Server probe ChatGPT | [host-probe.mjs](https://github.com/OpenITStudios/LazyPrompting/blob/19302b15366dd5cfbf3772abbc5f02592264fb60/src/mcp/host-probe.mjs) melayani MCP Streamable HTTP pada loopback, mencetak lima kode pengikatan, memvalidasi klaim dan receipt sekali pakai, serta mencatat peristiwa dan jawaban angka. Ini proses uji terpisah dari gateway desktop. |
+| Widget ChatGPT | [host-probe-widget.mjs](https://github.com/OpenITStudios/LazyPrompting/blob/19302b15366dd5cfbf3772abbc5f02592264fb60/src/mcp/host-probe-widget.mjs) menerima token klaim dari metadata widget, memesan satu prompt, lalu memakai `ui/message` di percakapan yang menampung widget. |
+| Tes protokol | [host-probe.test.mjs](https://github.com/OpenITStudios/LazyPrompting/blob/19302b15366dd5cfbf3772abbc5f02592264fb60/tests/host-probe.test.mjs) menguji lima sesi serentak, jawaban yang sesuai workspace, serta penolakan pengikatan, klaim, laporan pengiriman, dan receipt berulang. |
 | Codex | CLI sebelumnya melaporkan login melalui ChatGPT. Jalur penalaran untuk goal nyata dan pengembalian hasil ke percakapan pengarah masih perlu disambungkan. |
 
 Lightpanda adalah backend otomasi/preview yang terpisah. Browser yang tampil dan menyimpan login adalah WebView2. Jangan mengasumsikan keduanya berbagi tab, cookie, atau sesi. Jalur Goal Run Codex lokal dan bukti lima thread Codex tercatat di repo sebagai pekerjaan lain.
