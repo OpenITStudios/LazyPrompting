@@ -19,7 +19,7 @@ Start with the smallest boundary that owns the question. Proposed designs and pr
 | Continuation decisions and stop logic | [Supervisor state machine](supervisor-state-machine.md) |
 | Prompt and checkpoint composition | [Continuation protocol](continuation-protocol.md) and [durable response runtime](durable-response-runtime.md) — separate generic/goal-specific settlement boundaries |
 | Ten desktop workspaces | [Desktop product](desktop-multi-browser-product.md) and [multi-workspace isolation](multi-workspace-isolation.md) |
-| WebView2 versus browser automation | [Browser provider selection](browser-provider-selection.md) and [shared native profile](shared-profile-native-contract.md) |
+| Helium-only browser target / remaining migration | [Current browser/MCP implementation](browser-and-mcp-implementation.md); [historical provider comparison](browser-provider-selection.md) and [shared native profile](shared-profile-native-contract.md) |
 | UX source/design contracts | [Desktop UI design system](desktop-ui-design-system.md) |
 
 ## Supporting implementation topics

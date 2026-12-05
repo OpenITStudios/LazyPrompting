@@ -31,7 +31,7 @@ const required = [
   'apps/desktop/src-tauri/src/workspace_goal_native.rs',
   'src/prompt/native-workspace-goal.mjs',
   'src/gateway/mcp-gateway.mjs', 'src/gateway/capability-registry.mjs',
-  'src/runtime/backend-lifecycle.mjs', 'src/gateway/backend-lifecycle.mjs',
+  'src/runtime/backend-lifecycle.mjs',
   'mcp/AGENTS.md', 'mcp/README.md', 'mcp/ARCHITECTURE.md',
   'docs/README.md', 'docs/architecture/README.md',
   'docs/governance/README.md', 'docs/operations/README.md',
@@ -80,6 +80,11 @@ for (const path of ['src/mcp/server.mjs', 'src/mcp/host-probe.mjs',
   'src/mcp/host-probe-widget.mjs', 'tests/run-mcp-smoke.mjs', 'tests/host-probe.test.mjs']) {
   check(!existsSync(resolve(root, path)), 'Retired MCP source restored: ' + path);
 }
+for (const path of ['src/gateway/backend-lifecycle.mjs',
+  'apps/desktop/src/browser-provider-admission.mjs', 'tests/run-browser-provider-admission.mjs']) {
+  check(!existsSync(resolve(root, path)), 'Retired compatibility source restored: ' + path);
+}
+check(!Object.hasOwn(scripts, 'test:browser-provider-admission'), 'Retired provider selection test restored');
 check(scripts['test:repository'] === 'node scripts/verify-repository.mjs',
   'Repository check command mismatch');
 for (const [name, command] of Object.entries(scripts)) {

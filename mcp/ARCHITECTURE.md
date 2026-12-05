@@ -308,7 +308,7 @@ object-result calls share one native-authenticated request path, and the
 Code Mode structured result is moved from its owned JSON envelope after
 status validation. No new host authority or public MCP tool is introduced.
 
-Shared demand-driven backend lifecycle belongs to `src/runtime/backend-lifecycle.mjs`; `src/gateway/backend-lifecycle.mjs` is only a compatibility re-export. The Codex transport imports the runtime owner directly, avoiding a transport → gateway back-edge.
+Shared demand-driven backend lifecycle belongs to `src/runtime/backend-lifecycle.mjs`. The former gateway re-export is retired; the managed agent backend imports the runtime owner directly, avoiding a transport → gateway back-edge.
 
 ## Native stdio timeout boundary
 

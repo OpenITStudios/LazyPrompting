@@ -2,7 +2,7 @@
 
 ## Source
 - `src/runtime/backend-lifecycle.mjs`: canonical reusable backend lifecycle with generation signature, reused handle, invalidation and bounded exponential backoff. It does not poll, run a daemon, or retry uncertain mutations.
-- `src/gateway/backend-lifecycle.mjs`: compatibility re-export retaining existing imports and class identity; not a second lifecycle implementation.
+- The former [gateway compatibility re-export](https://github.com/OpenITStudios/LazyPrompting/blob/bd84f812135fdbcd95d2ab68d4258bb3fbef99d5/src/gateway/backend-lifecycle.mjs) is retired. Internal consumers import the canonical runtime owner directly.
 - `src/transport/managed-agent-backend.mjs`: consumes the runtime owner directly, not the gateway protocol directory.
 - `src/gateway/result-projection.mjs`: bounded structured result projection with fail-closed overflow; full payload is not duplicated into text.
 - `src/gateway/mcp-gateway.mjs`: now uses the canonical result projector.
