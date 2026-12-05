@@ -2,7 +2,7 @@
 
 **Historical starting HEAD (11 November):** `c8d9e7e57191bc005d5db1274187886f5dcea636`.
 **Historical 19 November source candidate (NOT the current Localtest target):** `Local@80c4df338f7e9559622224164ba88842e4e4f534`.
-**Active executable Localtest checklist:** [Windows test scenarios, A01–D32](windows-localtest-scenarios-2026-11-19.md). Use the **actual** full SHA recorded on the operator's PC; do not reuse older evidence or assume a documentation/source commit was tested. The paragraphs below preserve historical steps and receipts; when a duplicated instruction conflicts with the current checklist, follow the current checklist.
+**Active Localtest checklist (5 December 2026):** [Windows / Helium gates A–E](windows-localtest-scenarios-2026-11-19.md#checklist-aktif--5-desember-2026). Use the **actual** full SHA recorded on the separately authorized operator PC. The older A01–D32 matrix, below procedures and receipts are historical; do not execute superseded Lightpanda/Playwright, native fixture or legacy MCP navigation instructions. The active checklist is the single execution plan; no PC-local or cloud validation is authorized by this document.
 **Decision:** `CANDIDATE_FOR_CONTROLLED_LOCALTEST`, **not**
 `WINDOWS_BUILD_VERIFIED`, `INSTALLER_TESTED`, or `PRODUCT_ACCEPTED`.
 
@@ -10,6 +10,10 @@ Localtest is now split into four separate checkpoints. A successful
 source simulation or a SHA-pinned gateway manifest cannot prove another
 checkpoint. Do **not** give one overall completion percentage as though
 all product capabilities were equally tested.
+
+## Historical reference — earlier readiness and execution records
+
+The remaining sections preserve previous procedures and evidence at their original revisions. They do not supersede the active Helium checklist above. In particular, legacy provider/fixture references and historical gate numbers are not current acceptance requirements.
 
 ## 1. Recorded evidence before Windows localtest
 | Gate | Evidence as of this review | Readiness |

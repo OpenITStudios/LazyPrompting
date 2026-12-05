@@ -1,11 +1,59 @@
 # Skenario Localtest Windows — LazyPrompting
 
-**Status dokumen:** SOURCE_REVIEWED / TEST_PLAN_AUTHORED_NOT_RUN (19 November 2026).
+**Status dokumen:** checklist aktif diperbarui 5 Desember 2026 — SOURCE_REVIEWED / TEST_PLAN_AUTHORED_NOT_RUN. Matriks November dipertahankan sebagai arsip.
 **Repository:** `OpenITStudios/LazyPrompting`, branch `Local`.
 **Baseline source saat disusun:** `80c4df338f7e9559622224164ba88842e4e4f534`.
 **Revision yang diuji:** WAJIB isi dari `git rev-parse HEAD` di PC; jangan menganggap baseline atau tanggal dokumen sebagai hasil tes.
 **Otoritas:** [Gate Windows](localtest-readiness.md), [desktop acceptance](desktop-acceptance-gates.md), [checkpoint aktif](../operations/current-state.md), [panduan build](../../apps/desktop/README.md).
 **Tujuan:** membuktikan source, installer, MCP, batas izin, STOP/recovery dan performa di Windows **sebelum** mempertimbangkan release. Bukan uji produksi atau izin otomatisasi ChatGPT Web.
+
+## Checklist aktif — 5 Desember 2026
+
+**Status:** `CANDIDATE_FOR_CONTROLLED_LOCALTEST`; `TEST_PLAN_AUTHORED_NOT_RUN`. Belum ada hasil Windows, build, installer, Helium harian, atau pengukuran performa untuk source optimization terkini.
+
+**Batas otoritas:** checklist ini bukan perintah menjalankan tes sekarang. Hanya agen PC lokal yang secara terpisah dipilih dan diizinkan operator boleh menjalankannya, pada checkout `Local` dengan SHA aktual. Jangan gunakan GitHub Actions atau runner cloud sebagai pengganti. Tidak ada izin release, perubahan akun/profile produksi, atau pengiriman/ekstraksi respons ChatGPT otomatis. Gunakan project dan profile disposable; simpan bukti di luar Git tanpa credential, private chat, installation key atau raw URL/digest sensitif.
+
+### A. Identitas target dan persiapan
+
+- Catat PC/OS Windows x64, full SHA `git rev-parse HEAD`, status working tree, Node development 22.16.0, Rust/MSVC, SDK, WebView2 dan versi Helium resmi. Cocokkan source dan file yang akan diuji. Checkout kotor/berbeda atau host tidak terverifikasi: STOP, jangan reset/pull paksa.
+- Setelah izin PC-local dan checkout cocok: instal root dan desktop dari lockfile dengan `npm ci --no-audit --no-fund` dan `npm ci --prefix apps/desktop --no-audit --no-fund`. Tidak ada update dependency otomatis.
+
+### B. Source dan compile
+
+- Jalankan `npm run preflight:localtest`: 85 npm suite terkurasi, termasuk 88 permission cases, Companion, workspace registry, prompt, adaptive scheduler/evaluation, outbox, Code Mode dan gateway staging. Lanjutkan Svelte/TypeScript/Vite dan Cargo fmt/check/test melalui runner yang sama. Runner berhenti pada kegagalan pertama.
+- `npm run preflight:targeted` (14 suite) hanya feedback terbatas; bukan pengganti B. Cargo ignored tests tidak otomatis dijalankan. Jangan mengaktifkan kembali fixture native atau provider yang sudah dipensiunkan. Catat jumlah dan exit aktual; perbaiki first blocker lalu re-pin dan ulangi consumer terdampak.
+
+### C. Distribusi dan startup
+
+- Ikuti [panduan build desktop](../../apps/desktop/README.md) untuk official Node 24.14.1 Windows x64 dan license dengan SHA-256 yang dipin. Jalankan staging ke output baru; tidak menimpa staging yang ada tanpa keputusan operator. `npm run preflight:gateway-stage` harus memverifikasi wrapper, complete static/literal-dynamic closure, Acorn assets, source parity, file hash, dan tidak ada extra/unlisted resource.
+- Build installer dengan `npm --prefix apps/desktop run build:installer`. Simpan hash NSIS, manifest, SHA source dan log. Stage PASS bukan installer PASS. Instal hanya pada lingkungan disposable yang disetujui; cek cold start, warm correlated ping/reuse, shutdown, proses/pipe cleanup, dan kegagalan integritas. Jangan mengganti instalasi harian tanpa persetujuan.
+
+### D. Runtime Helium dan batas native
+
+Gunakan [panduan provisioning Helium Companion](../../apps/desktop/browser-extension/helium/README.md) dan [kontrak arsitektur](../architecture/automatic-chat-handoff.md). Semua kriteria berikut perlu bukti pada build yang sama.
+
+| ID | Skenario | Kriteria |
+| --- | --- | --- |
+| D01 | Discovery dan status native | Empat public MCP tools: status, search_capabilities, describe_capability, invoke_capability; catalog/readiness tidak mengklaim transport aktif. Discovery tidak meluncurkan browser. |
+| D02 | Provisioning | Satu Companion dari output baru `npm run package:helium-companion`; persistent regular profile, exact extension ID, verified native executable dan optional Native Messaging permission. Installation key tetap privat; tidak ada salin cookie/profile. |
+| D03 | Cold/warm link | `helium_connection.ensure` tanpa workspace pada konfigurasi resmi yang diizinkan; cold activation/wake page, authenticated metadata link, warm reuse, bounded timeout. Bukan sukses hanya karena browser diluncurkan. |
+| D04 | Exact binding | Dengan workspace ID yang dimiliki caller dan canonical saved chat yang cocok, ensure atau address-free `workspace_browser.open` menghasilkan BOUND_METADATA_ONLY dengan revisi positif. Missing/duplicate/loading target, foreign lease, stale document dan salah identity ditolak. Tidak ada navigasi atau pembuatan chat. |
+| D05 | Advisory dan Code Mode | `workspace_browser.observe` compact pada lease/binding yang sama memberi advisory, bukan teks jawaban atau izin dispatch. Code Mode hanya menerima detached scoped binding receipt. Reject foreign/expired scope, forged metadata, legacy navigation/location/back/forward/reload dan browser action yang retired. |
+| D06 | 1/2/5/10 workspace | Isolasi tab/document/revision, kapasitas, release satu workspace tanpa mengganggu lainnya, same-process release/reclaim tidak menghidupkan request lama. Last detach/disconnect meretire route; restart butuh lease/binding baru. |
+| D07 | STOP dan recovery | Pending manual draft, unresolved outbox, pending task, STOPPED dan unavailable status menahan binding sesuai kontrak. Reconcile sebelum retry; manual recovery hanya pada dead owner dengan token cocok. Tidak ada replay atau auto-clear. |
+| D08 | Manual handoff dan Companion | Draft scoped dibaca/copy eksplisit melalui popup; review operator tetap wajib. Uji six-turn history, manual New Chat/Retry, status/error, meter fresh/unknown, limit advisory dan reconnect pada fixture/disposable scope. Tidak mengirim prompt otomatis, mengambil transcript atau mengklaim ChatGPT delivery. |
+| D09 | Desktop legacy compatibility | Tauri shell, support tabs, bookmark, manual controls, observation/download panel, watch timer dan resize tetap berfungsi sesuai consumer yang masih dipertahankan. WebView2 workspace hanya compatibility, bukan target/fallback otomatis. Tidak ada Lightpanda, Playwright atau native debug fixture yang diaktifkan kembali. |
+| D10 | Codex dan transport | V1 terbatas sesuai izin read-only/disposable yang terpisah; V2 tetap read-only. Synthetic loopback/recovery boleh membuktikan kontrak fixture, bukan consumer live. Ordinary ChatGPT unattended send/full-response extraction dan atomic execution admission tetap BLOCKED hingga transport permitted/verified. |
+
+### E. Efisiensi dan keputusan
+
+Bandingkan baseline dan candidate pada PC, profile fixture, runtime/dependency versions, jumlah workspace dan beban yang sama. Rekam startup/handshake dan warm ping latency, idle/active CPU/RAM, IPC/event count, timer cadence, disk publication/denial path, peak staging memory, ukuran installer, serta 1/2/5/10 workspace. Pisahkan cold/warm dan browser-owned resource dari native/gateway/frontend. Tidak perlu menambah polling, log sensitif, model calls atau benchmark produksi. Ukur beberapa pengulangan yang cukup untuk membedakan variasi; jangan mengarang persentase atau menetapkan batas tanpa baseline. Simpan evidence per gate dengan SHA, command/skenario, expected/actual, exit/result dan PASS/FAIL/BLOCKED/NOT_EXECUTED. Hanya klaim penghematan yang diukur.
+
+STOP pada salah SHA, auth/scope mismatch, leakage, duplicate effect, STOP tidak efektif, uncertain delivery yang diulang, unexpected writes, atau kegagalan integritas. Perbaiki hanya temuan material; jangan menghapus history/recovery hold demi hasil hijau. Tidak ada promosi branch, tag, release atau pembukaan Gate 0 dari checklist ini.
+
+## Arsip historis — matriks dan instruksi 19–21 November 2026
+
+**Seluruh bagian berikut adalah catatan historis, bukan prosedur aktif.** Angka, nama provider, native fixture, langkah navigasi MCP, dan instruksi agen lama harus dibaca pada revision asal. Checklist 5 Desember di atas mengungguli perintah lama, termasuk A01–D32 dan addendum. Pertahankan bukti sebelumnya tanpa menganggapnya valid untuk HEAD baru.
 
 ## Hasil matriks langsung di Windows — 21 November 2026
 
