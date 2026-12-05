@@ -460,5 +460,105 @@
       }
     },
     "expected": "deny"
+  },
+  {
+    "name": "standard read",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "PLAN",
+      "mode": "read",
+      "action": "source-read",
+      "path": ".agent-standard/core/INDEX.md"
+    },
+    "expected": "allow"
+  },
+  {
+    "name": "standard write requires trusted approval",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": ".agent-standard/core/INDEX.md",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          ".agent-standard/core/INDEX.md"
+        ]
+      }
+    },
+    "expected": "ask"
+  },
+  {
+    "name": "standard write without approval",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": ".agent-standard/core/INDEX.md"
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "standard write other branch",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "main",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": ".agent-standard/core/INDEX.md",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          ".agent-standard/core/INDEX.md"
+        ]
+      }
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "standard write other repository",
+    "request": {
+      "repository": "OpenITStudios/M-AgentSkill",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": ".agent-standard/core/INDEX.md",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          ".agent-standard/core/INDEX.md"
+        ]
+      }
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "standard historical file remains unowned",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": ".agent-standard/history/pre-adoption-AGENTS.md",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          ".agent-standard/history/pre-adoption-AGENTS.md"
+        ]
+      }
+    },
+    "expected": "deny"
   }
 ]

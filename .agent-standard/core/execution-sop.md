@@ -1,75 +1,92 @@
 # SOP — Universal Agent Workflow
 
-**Owner:** AgentSkill. **Status:** normative v0.1.0-draft. A task need not execute every stage; stages are logical checks, not demands for extra artifacts.
+**Owner:** AgentSkill. **Status:** normative v0.1.0-draft. This is the single owner of work sequence, scope completion and reporting decisions.
 
 ## Adaptive workflow — proportionate checks
 
-Use one workflow: **Understand → Solve → Verify → Close**. These are logical checks, not additional stages, turns or artifacts. Work directly on a clear bounded task; expand source inspection, alternatives and review only when actual uncertainty, dependencies or risk require it.
+Use one workflow: **Understand → Solve → Verify → Close**. These are logical checks, not additional stages, turns or artifacts. For a simple task, complete them together; expand only when uncertainty, dependencies or risk require it. Skills, methods, research and recovery are conditional capabilities within this workflow, not separate workflows.
+
+- **Understand:** establish the requested result, authority, acceptance and responsible owner.
+- **Solve:** perform authorized work using the smallest complete approach.
+- **Verify:** check Specification and Standards using matching evidence; inspect as work proceeds.
+- **Close:** report actual result, proof and limits; stop or identify the concrete remaining dependency.
+
+**Reuse settled decisions; recheck affected facts only.** Carry one acceptance contract through all four checks. A changed requirement, owner, dependency, revision or permission invalidates the affected decisions/evidence, not all prior work. Reconcile current HEAD and authorization before each material mutation; never treat reused context as a current write lease. Reopen only the affected check, and return to the original acceptance. No mandatory second review, restart, task classifier or new checkpoint.
 
 **Never waive branch, permission, security, compatibility or proof checks for speed.** A short security or contract change can require deeper review. Retain the existing `TRIVIAL/NORMAL/CRITICAL` commit-message tiers by change risk. Prefer one coherent acceptance unit per commit; separate independent milestones only when justified.
 
 
+## Universal scope
+
+Apply this workflow to research, review, development, production and validation. Direct answers need no repository boot, brief, Skill or Harness when none adds value. Developing and Design share one acceptance contract covering feasibility and approved experience. Domain owners retain their procedures, tools, data and acceptance; this standard grants no authority.
+
 ## Understand
 
-### Identify the actual work surface
+### Check available execution
 
-- `CHATGPT_GITHUB`: ChatGPT conversation using GitHub for complete source architecture/integration. **No localtest request, no GitHub Actions/cloud CI workaround.** Never stop early to demand localtest while available source work remains.
-- `LOCAL_PC_AGENT`: actual user-PC workspace controlled by a verified Claude Code, Codex CLI/IDE or OpenCode session, with separately chosen `LOCAL_VALIDATION` phase. Only this surface can provide actual user-PC execution proof.
-- `UNKNOWN_SURFACE`: fail closed for local execution; finish safe read/source work.
-
-See `work-surfaces-and-phase-gates.md` and `host-identification.md`. A model name, repo URL or branch `Local` does not define the work surface.
+Match actual tool access, target and repository policy to the requested action; use `work-surfaces-and-phase-gates.md` for execution-dependent proof.
 
 ### Continuity boot for returning GitHub tasks
 
-When the user says "lanjutkan" or starts a new conversation, use `commit-continuity-and-recovery.md`: derive the **same topic** from the user, pin the selected ref/HEAD and read current source/holds first. Read historical commit continuity fields only when current source, status or accepted decisions leave a material gap. Resume the smallest permitted work; the newest Git commit may belong to a different topic and is never a task instruction.
+Recover the **same topic** and first unfinished authorized unit using `commit-continuity-and-recovery.md`. Pin current ref/HEAD and source first; consult history only for material gaps. The newest commit is not a task instruction.
 
 ### Current authority
-Capture `repo`, `selectedRef`, `currentHead`, `userGoal`, `userScope`, `authorizedEffects`, `profileVersion`, available tools and active holds. A read-only request needs no mutation pipeline. Resolve the present owner from actual source, not recency of commits.
+
+Apply root startup: actual repo/ref/HEAD, applicable rules, profile, local/nested policy, scope and holds. Reuse verified current facts; no extra form.
 
 ### Determine authorized effects
 
-Inspection, audit, research and design are read-only unless separately authorized. Validation does not authorize repair. Source changes and domain production require current intent and applicable permissions. Promotion, packaging, deployment and release remain separately controlled. No task-mode or complexity classification is required.
-
-### Route once
-Resolve first wrong semantic owner. Read root/profile, relevant canonical documentation and one primary `SKILL.md`. Use helper skills only for independently needed capability; avoid preloading every skill and avoid duplicate router roles. Verify every skill's positive/negative trigger and host capability.
+Apply `permission-and-security.md` to the actual action. Inspection, audit, research and design are read-only unless separately authorized; validation does not authorize repair. Production requires current intent and actual permissions; packaging, promotion, deployment and release remain separately controlled. No mutation pipeline for read-only work.
 
 ### Define acceptance
-`Goal → observable acceptance → forbidden shortcuts → selected owner → inputs/evidence → allowed actions → verification → STOP`. Record assumptions that affect implementation; do not manufacture requirements. For material work, derive acceptance from the intended use and authoritative contract, including relevant failure behavior and preservation constraints. Apply goal lock throughout the workflow, not only at Close. For complex work add non-goals, architecture boundaries, affected consumers and rollback conditions.
+
+Keep one compact internal contract: `USER_GOAL | REQUIRED_RESULT | ACCEPTANCE | SCOPE/NON-GOALS | AUTHORIZED_ACTIONS | PROOF_CEILING | STOP`. Derive it from actual intent and authoritative source, including affected consumers, required preservation, failure behavior and forbidden shortcuts. Keep only material assumptions; do not invent requirements. For complex work add architecture boundaries and rollback conditions. The proof ceiling records what can be established, not permission to lower acceptance. Preserve this contract across compaction and reuse it for Verify and Close.
+
+### UI/UX preservation — default for existing applications
+
+Treat the established UI/UX as a preservation requirement unless the user explicitly authorizes a visual or interaction change. Use the applicable approved product/design contract and current implemented interface as the baseline; reconcile material conflicts instead of choosing a new design. This applies to every implementation owner, including bounded work without a Skill.
+
+- **Backend, engine, API, data or infrastructure work:** keep user-visible structure, layout, navigation, controls, labels, icons, styling/tokens, component states and interaction patterns intact. Do not add a panel, tab, button, dialog, dashboard, setting, status badge, notification, or other visible feature merely because a new capability exists. Do not redesign for taste, inferred usefulness or opportunistic cleanup.
+- **Required integration:** prefer existing UI entry points, components and feedback patterns. Technical changes to UI files are allowed when necessary for the authorized behavior and consistent with the established presentation contract. Data/results and existing control states may change as required by the feature. If a new or materially changed visible control, placement, layout or interaction is indispensable but not already approved, explain the minimum proposed change and obtain UI scope approval before implementing that part. Continue independent permitted backend work; do not omit necessary security, accessibility, error recovery or compatibility requirements to preserve appearance.
+- **Authorized UI work:** change only the specified surface and affected consumers. A request to correct a UI defect permits restoring the intended behavior/appearance within that scope, not a redesign. An idea, preview, visual critique or approval of backend functionality is not UI implementation authorization.
+
+Before committing or publishing, review the actual affected paths and diff for unintended user-visible changes, including indirect effects through shared components, CSS/tokens, generated views, defaults, data and feature flags. Confirm the approved visual/interaction contract is preserved outside authorized changes. Remove only unintended changes introduced by this work; do not revert unrelated user changes. Use existing preview or matched visual evidence when material and permitted, not a mandatory render for backend-only work. If impact cannot be established, report the uncertainty rather than claiming unchanged UI. Follow the original acceptance contract and STOP.
+
+### Route once
+
+Use `decision-routing-and-ownership.md`: select the first responsible owner and at most one primary Skill per acceptance unit; honor required local procedures. Check positive/negative triggers, host capability and effective loading; load only required source/direct references. If loading is unavailable, use accessible source guidance without claiming activation. Abstain when no Skill adds value. Revisit routing only when material evidence changes ownership.
+
+For a decision with a non-obvious domain constraint, prior failure or material knowledge gap, follow the selected owner's existing reference pointers and applicability conditions before choosing the action. Use the relevant guidance to resolve the actual decision or retain the specific unknown; do not load the entire knowledge collection, create a separate retrieval phase or require a knowledge-use log. In Verify, apply the evidence owner's material-conservation check when transforming a material set of requirements, findings or artifacts.
 
 ### Clarification and broad research — before material implementation
 
-Use the `decision-routing-and-ownership.md` readiness decision after examining **already available** user context and current source; do not start with a generic questionnaire.
+Use the `decision-routing-and-ownership.md` readiness decision after inspecting **already available** user context, current source and relevant callers. Do not ask for known facts or introduce a generic questionnaire.
 
-1. **Interpret:** identify the intended result, existing problem, limits/non-goals, affected owner, acceptance and permission. Distinguish user instruction, current repo source, external evidence and agent inference.
-2. **Inspect before asking:** read the selected source/ref and relevant callers when warranted; reuse previously approved decisions and do not ask the user to repeat available information.
-3. **Research when material or explicitly requested:** search relevant original maintainer repositories and exact files, official vendor/standards documents, and genuinely independent alternatives. On an explicit broad/deep research request, **expand beyond the first credible answer** to other implementations, maintainer discussions, empirical or community evidence where they may affect the design. Look for contradictions, known limits and counterevidence. Search results and mirrors are discovery, not original-source proof.
-4. **Synthesize:** compare serious approaches on applicability, tradeoffs, actual source evidence, safety/compatibility and remaining gaps. Prefer a decision-oriented comparison over a large undifferentiated link list; do not claim an exhaustive or up-to-date survey without supporting coverage.
-5. **Discuss material unknowns only:** offer a concrete interpretation and meaningful alternatives. Ask **one decision-changing question per turn** only when the answer changes the deliverable and context cannot settle it. If the user requested design discussion first, remain read-only until the design decision is clear.
-6. **Gate and stop:** continue searching while a plausible relevant source family, alternative or conflict could change the decision. **Do not stop after the first convenient result.** Stop when the significant original and alternative sources have been considered, their key contradictions addressed or disclosed, and further targeted searching has little decision value. If critical access remains missing, state `RESEARCH_INCOMPLETE`, not `FULLY_RESEARCHED`; choose `DISCUSS_FIRST` or `BLOCKED` as appropriate.
-
-**Do not implement a materially ambiguous design merely because sources were found.** A mature research summary is not an implementation authorization. Conversely, do not delay an already clear small fix with broad research, unnecessary interviews or new plan files. Preserve ChatGPT/GitHub source-only and test-on-hold restrictions.
-
+- Research when material or explicitly requested. Use `evidence-and-recovery.md` for original-source depth, independent alternatives, counterevidence and coverage. **Do not stop after the first convenient result.** Compare applicability, safety/compatibility, cost and gaps; continue while relevant evidence could change the decision. If critical access remains missing, state `RESEARCH_INCOMPLETE`, not `FULLY_RESEARCHED`; use `DISCUSS_FIRST` or `BLOCKED` as appropriate.
+- Discuss only material uncertainty. Present concrete alternatives and ask **one decision-changing question per turn** only if available evidence cannot settle a consequential choice. Stay read-only when discussion/design was requested first.
+- **Do not implement a materially ambiguous design merely because sources were found.** Research or design readiness is not write authority. A clear bounded fix does not need broad research, interviews or new plan files.
 
 ## Solve
 
 ### Bounded reasoning with the selected model
 
-Use the user's selected model and effort; do not require escalation to a higher reasoning mode.
+Use the selected model and effort; neither changes scope, permission or proof. Spend reasoning on unresolved decisions, competing explanations and material risks. Identify the deciding evidence and smallest useful check in the existing acceptance contract. Avoid routine narration, repeated checks and separate reasoning artifacts.
 
 For a clear known-owner task, use one compact pass. If context, dependencies or tool capacity require decomposition, establish shared contracts and order coherent acceptance units by dependency. Keep mutually dependent changes (including cycles) together; combine adjacent units when separation adds no verification value. Retain evidence and unresolved assumptions; integrate against original acceptance and affected consumers. Never publish a broken intermediate state or lower a gate to fit model capacity. Resolve material uncertainty with the smallest discriminating evidence or one decision-changing question; otherwise block the affected action.
 
 ### Progress after readiness
 
-Once goal, acceptance, authorization and prerequisites are clear, execute the first unfinished authorized unit in the same turn when feasible. Verify it before advancing; commit coherent units when authorized. Reopen settled decisions only for changed intent or new material evidence. Before ending the turn, check the requested outcome against actual actions and receipts. If a safe authorized action remains feasible, perform it now instead of reporting CONTINUE. If execution is genuinely interrupted, identify the observed limit and retain the next action; never invent tool unavailability. A status-only reply without an attempted feasible action is an omission, not progress or a blocker. If interrupted, retain completed evidence and the next unfinished action in the existing checkpoint. Use `tool-contracts-and-reliability.md` for bounded reads and recovery; continue independent safe work and report any exact unfinished item. Do not predict hidden model or tool budgets.
+When ready, execute the first unfinished authorized unit. Inspect its effects before advancing; commit coherent units locally when authorized and push only authorized milestones. Before replying, reconcile requested result and actual receipts; complete remaining feasible authorized work in the same turn. Do not report progress without attempting feasible action or split settled work into approval turns. Block affected actions for consequential unresolved choices or required separate approval; continue independent permitted work. On actual interruption, retain evidence and the next unfinished action in the existing checkpoint, report the observed limit, and use `tool-contracts-and-reliability.md` for recovery. Never invent unavailable tools or hidden budget predictions.
 
-### ChatGPT-GitHub source efficiency
+### Source efficiency
 
-Use the read/write/receipt selection in `tool-contracts-and-reliability.md` and source-reuse rules in `context-and-session-continuity.md`. If exact source remains present and its blob is confirmed unchanged, reuse it; do not repeatedly fetch identical files, all Skills or long history. When HEAD changes, inspect affected paths and refresh only stale owners. A hash or summary without source content is not sufficient.
+Use the read/write/receipt procedure in `tool-contracts-and-reliability.md` and context reuse in `context-and-session-continuity.md`. Reuse available exact source with confirmed unchanged blob; refresh only affected facts when HEAD changes. A hash or summary alone is insufficient.
 
-Prepare related changes and necessary regression source together. Do not create extra reports, validators or cleanup rounds without material acceptance value. Refresh HEAD and permissions before mutation; inspect the actual branch, parent, changed files and relevant source after writing. **Reducing tool calls never justifies unsafe writes, missing dependencies, skipped permissions or false proof.**
+Prepare related changes and regression source together. Avoid reports, validators or cleanup rounds without acceptance value. Guard current HEAD and permission before mutation; verify branch, commit, parent, changed paths and affected source afterward. **Reducing tool calls never justifies unsafe writes, missing dependencies, skipped permissions or false proof.**
 
 ### Execute only authorized effects
-Before each mutation perform the action-level preflight in `permission-and-security.md`. Check selected ref, current HEAD, file owner and hold. Prefer one coherent change, no duplicate state or framework stacking. Changes with irreversible effects need the actual platform's approval capability and user authorization.
+
+Apply the action preflight in `permission-and-security.md` before each mutation: selected ref, current HEAD, owner, hold, actual effects and any required platform/user approval. Prefer one coherent change without duplicate state or framework stacking.
 
 ### Failure and recovery
 Diagnose source failures using `engineering-and-review-methods.md`; recover tool failures using `tool-contracts-and-reliability.md`. For interruptions use the checkpoint in `context-and-session-continuity.md`. Reconcile current source before retrying; revalidate at the matching proof ceiling.
@@ -77,8 +94,16 @@ Diagnose source failures using `engineering-and-review-methods.md`; recover tool
 
 ## Verify
 
+Inspect changes as you work. Run tests when a coherent group of changes is ready to integrate and execution adds evidence needed for acceptance. Prefer one targeted run for the combined changes. Run an earlier focused test only to reproduce a concrete failure, resolve a material risk or satisfy an explicit requirement. Rerun only when a fix or new evidence warrants it. Follow the repository profile.
+
+### Test scenario quality and maintenance
+
+For authorized development, derive tests from the current accepted contract, affected consumers and material failure risks. Before adding a scenario, identify the distinct defect or regression it can detect, a representative input/state, and an independently specified observable expected result. Use the smallest reliable test boundary that proves the claim: favor coherent behavior and integration scenarios when interactions matter; retain focused unit tests for distinct algorithms, edge conditions or security invariants that broader checks cannot reliably distinguish. Reuse or extend existing scenarios and group equivalent variants when useful. Do not create microtests for each private helper, incidental implementation detail, line-count/coverage target or speculative feature. Include meaningful negative cases and known-good controls where needed; test quantity is not quality.
+
+Review affected existing tests during the same change. Update stale expectations only against the accepted current contract; merge genuinely redundant tests, and remove tests for retired behavior or unsupported contracts once their lack of unique required coverage and affected consumers/references are established. Preserve supported compatibility, regressions, failure isolation, security and data-integrity checks. Never delete, skip or weaken a failing test merely to obtain PASS, nor remove tests because execution is unavailable. If obsolescence or replacement coverage is uncertain, keep the test and disclose the gap. Reconcile test entrypoints, fixtures and references after removal; keep historical evidence in Git or the existing explicitly historical owner, not in the active suite solely for nostalgia. No routine full-suite cleanup, mandatory test-per-change, new framework or fixed test-count quota; follow scope, permissions, holds and the verification timing above.
+
 ### Proof ceiling
-Use `evidence-and-recovery.md`. Source-level inspection can prove source properties only; an authored test cannot prove executable behavior. If tests are held, do not run them. Verify negative cases, preservation of critical invariants and affected consumers at the available level; never dilute a gate.
+Use `evidence-and-recovery.md` to assess both Specification and Standards against the same acceptance contract. Reuse still-valid observations; check changed contracts, affected consumers, negative cases and preservation where material. If a check fails, correct only the responsible in-scope owner when authorized, then recheck affected evidence. Do not restart the full workflow. Source inspection and authored tests do not establish executed behavior. Held checks remain NOT_EXECUTED; never dilute a gate.
 
 ### Commit/object evidence reconciliation
 
@@ -89,7 +114,7 @@ When reporting a material GitHub commit, confirm the selected branch and exact c
 
 ### Goal lock, scope guard and terminal STOP
 
-**Canonical owner of goal completion.** At task start, retain a small internal decision contract: `USER_GOAL | REQUIRED_RESULT | ACCEPTANCE | SCOPE/NON-GOALS | AUTHORIZED_ACTIONS | PROOF_CEILING | STOP`. Derive it from actual user intent and current project source; do not make every small task a new spec, checklist, issue or user questionnaire. In long conversations, preserve this contract through compaction rather than replacing the original goal with the newest interesting detail.
+**Canonical owner of goal completion.** Use the same contract established in Understand; do not redefine the goal or lower acceptance at Close. Do not create an additional spec, checklist, issue or questionnaire. Preserve scope through context compaction.
 
 Before any **newly discovered subtask** or another round of changes, classify its necessity:
 
@@ -97,21 +122,20 @@ Before any **newly discovered subtask** or another round of changes, classify it
 - **BLOCKER_OR_CONFLICT:** directly prevents safe completion, requires different authorization, or exposes a material unresolved risk. Diagnose and resolve only within current permission; otherwise report the concrete blocker and stop the forbidden action.
 - **OPTIONAL_OR_UNRELATED:** minor style tweaks, speculative abstractions, extra logging, new framework/agent/router, exploratory “while here” fixes, broad cleanup or further analysis with no decision value. **Do not implement or automatically queue them.** Mention at most one material separate suggestion if it affects the user's next decision; otherwise omit.
 
-**Terminal STOP decision:** after the user-visible result exists, scoped acceptance and preservation checks are satisfied **at the currently available proof ceiling**, authorized GitHub source changes are committed and reconciled if applicable, and no material in-scope blocker remains, set the scoped work `DONE`, report actual proof, and **STOP**. Do not reopen it for small aesthetic preferences, one more audit, version churn, new agents, extra test infrastructure or open-ended polish. Do not turn a historical `Next` into authorization for a fresh task.
+**Terminal STOP decision:** when the requested scoped result exists, required acceptance and preservation checks are satisfied with sufficient matching evidence, any requested publication is verified, and no material in-scope blocker remains, set the scoped work `DONE`, report actual proof, and **STOP**. A source phase may be DONE with deferred runtime evidence only when source-level delivery is the actual scoped result. If the user requires runtime/native acceptance and the necessary proof is held or inaccessible, report the completed source portion and BLOCKED for the unmet required result; do not silently narrow the goal. Do not reopen completed work for optional polish or historical `Next`.
 
 **Reporting decision:** STOP = completed scope with no actionable follow-up presented; CONTINUE = authorized in-scope work interrupted by an actual turn boundary or user-requested pause; name the remaining action and known limit, without inventing a cause; BLOCKED = currently requested work cannot proceed because a concrete permission/evidence/dependency gate is missing; PROPOSED = a separate future task recommended after a completed read-only audit or discussion, **not authorized for implementation**. A scoped audit may be `DONE` while the final user-facing label is PROPOSED. Never write "Next step — STOP" and then instruct the user to start another task. Keep the final label accurate without changing task authorization.
 
 
-If local/native checks are held in `CHATGPT_GITHUB`, do not keep coding or request localtest merely to obtain runtime PASS; state `SOURCE_COMMITTED / LOCAL_TEST_DEFERRED` where accurate and stop at the source boundary. Conversely, do **not** stop early while an essential source defect or affected consumer still blocks the authorized specification. If the user explicitly gives a **new goal**, begin a fresh scoped decision instead of silently extending the completed one.
+Finish all permitted source work before reporting an unavailable required check. Do not stop while an essential in-scope source defect remains feasible to resolve.
 
-### Material Git commit and future ChatGPT recovery
+### Material Git commit and future session recovery
 
-For material changes, select **NORMAL** (five continuity fields) or **CRITICAL** (seven fields) according to real scope; reserve **TRIVIAL** for proven one-word non-policy documentation edits. Apply `commit-continuity-and-recovery.md` and the existing proof ceiling. A commit history note is not localtest, deployment authorization, or a new user instruction. Recovery is branch- and work-topic-scoped, with current status/source winning over old Next.
+Use `commit-continuity-and-recovery.md` for **NORMAL** (five continuity fields), **CRITICAL** (seven fields), and proven one-word non-policy **TRIVIAL** edits. Recover by branch and work topic; current status/source and authority outrank historical Next. A commit note proves neither localtest nor permission.
 
 ### Source-to-local phase transition (not automatic)
 
-Do not impose a localtest step between source features. In ChatGPT/GitHub, finish agreed architecture and integration, document source-only evidence, author relevant tests, and produce one source-ready handoff when genuinely complete. Do not demand immediate user action. Local validation starts only when the user explicitly chooses an actual local PC agent and the prepared source revision is reconciled.
+When required verification needs another environment, consolidate the handoff around the exact revision, applicable checks and remaining evidence. Follow the repository policy and current authorization.
 
 ### Report and STOP
-**User-facing presentation must follow `user-facing-communication.md`:** answer first; write for the reader, not for the tool log; use a compact start-to-end diagram for complex flows when it is clearer; make technical details optional and never obscure uncertainty or source-only proof.
-Return concise: goal/result, repository/ref+SHA, changed owner/files, checks actually run and outcomes, pending proof, known risk, next authorized dependency. Use the reporting decision above. Stop the affected action when denied or retries add no evidence.
+Follow `user-facing-communication.md`. Report the result first, then repository/ref+SHA, changed owner/files, actual checks, material risk and pending proof. Use the reporting decision above; keep optional details out of the main answer. Stop denied actions and retries that add no evidence.

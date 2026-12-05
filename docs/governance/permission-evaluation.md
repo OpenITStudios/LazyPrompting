@@ -6,6 +6,7 @@ The evaluator at `.agents/permissions/evaluate-permission.mjs` checks repository
 - Known read paths: allow read in recognized lanes.
 - Write: only DEVELOP on user-selected Local, exact path and claimed explicit user provenance; preflight returns ASK, never ALLOW, until the host independently verifies the real user authorization.
 - Unknown or ambiguous owner: deny.
+- Canonical shared `.agent-standard/` files, the local profile/policy and adoption lock are exact repository-governance paths. Maintenance still requires explicit user intent and trusted host verification; historical files and unknown additions are not admitted by this mapping.
 - Cross-repository write, merge, release, force-push, branch deletion and ChatGPT-Web scraping: deny.
 - OPERATE is not enabled for reads or writes.
 - Do not accept model-generated approval references as genuine user approval.

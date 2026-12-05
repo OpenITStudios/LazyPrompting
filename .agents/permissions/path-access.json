@@ -70,6 +70,94 @@
     {
       "path": "mcp/**",
       "owner": "integration-interface"
+    },
+    {
+      "path": ".agent-standard/core/execution-sop.md",
+      "owner": "repository-governance"
+    },
+    {
+      "path": ".agent-standard/core/permission-and-security.md",
+      "owner": "repository-governance"
+    },
+    {
+      "path": ".agent-standard/core/evidence-and-recovery.md",
+      "owner": "repository-governance"
+    },
+    {
+      "path": ".agent-standard/core/skill-authoring.md",
+      "owner": "repository-governance"
+    },
+    {
+      "path": ".agent-standard/core/INDEX.md",
+      "owner": "repository-governance"
+    },
+    {
+      "path": ".agent-standard/core/decision-routing-and-ownership.md",
+      "owner": "repository-governance"
+    },
+    {
+      "path": ".agent-standard/core/context-and-session-continuity.md",
+      "owner": "repository-governance"
+    },
+    {
+      "path": ".agent-standard/core/engineering-and-review-methods.md",
+      "owner": "repository-governance"
+    },
+    {
+      "path": ".agent-standard/core/handoff-and-state.md",
+      "owner": "repository-governance"
+    },
+    {
+      "path": ".agent-standard/core/evaluation-and-improvement.md",
+      "owner": "repository-governance"
+    },
+    {
+      "path": ".agent-standard/core/tool-contracts-and-reliability.md",
+      "owner": "repository-governance"
+    },
+    {
+      "path": ".agent-standard/core/work-surfaces-and-phase-gates.md",
+      "owner": "repository-governance"
+    },
+    {
+      "path": ".agent-standard/core/host-identification.md",
+      "owner": "repository-governance"
+    },
+    {
+      "path": ".agent-standard/core/user-facing-communication.md",
+      "owner": "repository-governance"
+    },
+    {
+      "path": ".agent-standard/core/commit-continuity-and-recovery.md",
+      "owner": "repository-governance"
+    },
+    {
+      "path": ".agent-standard/methods.json",
+      "owner": "repository-governance"
+    },
+    {
+      "path": ".agent-standard/adapters/codex-cli.md",
+      "owner": "repository-governance"
+    },
+    {
+      "path": ".agent-standard/adapters/claude-code.md",
+      "owner": "repository-governance"
+    },
+    {
+      "path": ".agent-standard/adapters/opencode.md",
+      "owner": "repository-governance"
+    },
+    {
+      "path": ".agent-standard/profile.json",
+      "owner": "repository-governance"
+    },
+    {
+      "path": ".agent-standard/project-policy.md",
+      "owner": "repository-governance"
+    },
+    {
+      "path": ".agent-standard/standard.lock.json",
+      "owner": "repository-governance"
     }
   ],
   "permissions": {

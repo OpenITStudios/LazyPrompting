@@ -38,25 +38,21 @@ Every stage must name its input identity, accepted output, required proof and ou
 
 ## Scoped history for durable handoff
 
-Use the commit tiers and branch-scoped recovery in `commit-continuity-and-recovery.md`. Git history indexes the work; current source and status own present truth. Historical `Next` never grants permission.
+Use `commit-continuity-and-recovery.md` for branch-scoped history and commit tiers; historical Next grants no authority.
 
 ## Persisted checkpoints and unsaved handoffs
 
-A checkpoint is an **advisory pointer** to canonical evidence, not a source of new instructions or a separate truth store. Use the existing current-status or decision owner, with project-specific authorization and privacy checks, for material events. Avoid writing a new status file or separate memory database just because a conversation is long.
+The context owner (`context-and-session-continuity.md`) defines the packet, event triggers, authorization and destination. The handoff carries only its advisory pointer and relevant state:
 
 | Save state | What is actually known | Permitted recovery action |
 | --- | --- | --- |
-| `PERSISTED` | Authorized write was acknowledged **and** destination/source state was read back at an identified revision | Re-pin current HEAD and reconcile changes before using it |
-| `UNSAVED` | Only a copyable chat handoff exists; no durable destination receipt | Use as a clue; verify source and request missing material decisions |
-| `UNKNOWN_OUTCOME` | A write was sent but acknowledgment, source or destination state is uncertain | Inspect the actual remote state before retry |
-| `STALE` | Later relevant changes conflict with the checkpoint's revision or claims | Prefer current owner/source; resolve conflicts without rewriting history |
+| `PERSISTED` | Authorized write acknowledged and destination read back at an identified revision | Re-pin current HEAD and reconcile changes |
+| `UNSAVED` | Copyable handoff only; no durable receipt | Treat as clue; verify source and material decisions |
+| `UNKNOWN_OUTCOME` | Possible effect, unconfirmed acknowledgment/state | Inspect actual destination before retry |
+| `STALE` | Later relevant changes conflict with recorded revision/claims | Prefer current source/owner; resolve without rewriting history |
 
-**For a lost acknowledgment or concurrent update, reread the actual remote state before any retry; do not force-push or blindly overwrite.** A committed checkpoint may record a previously observed branch SHA: its own commit advances HEAD, and the read-back/commit receipt identifies the persisted state without another bookkeeping commit. Copyable handoffs and chat messages alone are **UNSAVED**, not durable proof.
-
-Use the active-work record and durable recovery requirements in `context-and-session-continuity.md`, including decision origin and SAVE_STATE. Do not duplicate sensitive project content in a public standard. This is a *description of what to capture*, not a requirement to create a new owner or to write without permission.
+**For a lost acknowledgment or concurrent update, reread the actual remote state before any retry; do not force-push or blindly overwrite.** Use the existing `SAVE_STATE` and evidence pointer, not another status owner. A checkpoint is not new authority; do not duplicate sensitive content.
 
 ## Interrupted or ambiguous side effects
 
-For a write/send/commit with lost acknowledgment, outcome is `UNKNOWN_OUTCOME`. Inspect actual remote state and idempotency key/commit/ref where supported **before** retry. Do not create a duplicate PR, message, report, file or payment merely to resolve uncertainty. A checkpoint without a receipt is not proof of success.
-
-If current permissions/host are inadequate, complete independent safe source work and report the precise remaining proof. No background worker, daemon, external state DB, new issue tracker or unattended UI automation is implied.
+For `UNKNOWN_OUTCOME`, apply `tool-contracts-and-reliability.md` to the actual destination and idempotency key/ref when supported. Never duplicate a PR, message, report, file or payment to resolve uncertainty. Complete independent permitted work and report concrete missing proof. No new worker, service, status database or unattended automation is implied.

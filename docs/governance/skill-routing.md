@@ -13,8 +13,8 @@ Follow root `AGENTS.md` and `GITHUB_RULES.md`. Other OpenITStudios projects have
 
 A task may select one primary lane; do not create redundant specialist lanes merely for browser, prompts, costs or logs. Cross-lane handoff is explicit and retains the original goal, proof and permissions.
 
-## Eight-method selection
-Karpathy + Ponytail are one default coding/review discipline. Pstack for targeted diagnosis; Harness² only for isolated, frozen, measurable comparisons; DeepSeek Harness for session/tool lifecycle; REA only with lawful authorized targets; UI UX Pro Max for real UI; Matt Pocock for module/domain precision. None grants a runtime, external tool or user approval.
+## Shared method selection
+Use the [canonical engineering policy](../../.agent-standard/core/engineering-and-review-methods.md) and [method registry](../../.agent-standard/methods.json). Minimal Complete Solution is the material baseline; Evidence-led Analysis and Adaptive Optimization apply only when their triggers match. Preserve local permission, frozen comparison, session lifecycle, lawful target and proof boundaries. No method grants a runtime, external tool or user approval.
 
 ## Required preflight
 Identify exact repo/ref/HEAD, semantic owner, task lane, read/write scope, external effects, capability, proof, STOP boundary. Unknown write paths are denied. All other repos are read-only unless the user separately authorizes writes.
