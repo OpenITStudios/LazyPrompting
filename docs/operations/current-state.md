@@ -2,10 +2,12 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** system-integration — INT-02 handoff ledger consistency; INT-01 scoped source closure retained.
+**Work:** system-integration — INT-02 scoped source recovery closure; INT-01 scoped source closure retained.
 **State:** source integration active; previous terminology and optimization source phases remain closed at their recorded proof levels.
 
 ## System integration — current increment
+
+- **INT-02 native recovery status / scoped source closure:** Native gateway verifies the exact private four-field canonical outbox receipt, including workspace identity, boolean unresolved and deletionAuthorized false. Helium preflight retains all existing holds and rechecks the native manual draft inbox after the goal phase check without another gateway RPC. Rust and source regression cases authored; NOT_EXECUTED. Existing goal/rollover/Helium status paths remain diagnostic only; there is no recovery-only binding or permitted production delivery lookup. Do not interpret a metadata binding or a clear snapshot as session verification, reconciliation completion or execution authority. Sequential checks are not atomic. INT-02 closes only the reviewed source fixes; live session recovery, non-prompt/atomic execution admission and local validation remain held. Next INT-03: inventory existing WebView2 consumers and identify metadata/manual paths that can migrate to Helium without removing supported behavior or changing transport authorization.
 
 - **INT-02 handoff recovery:** The existing pure handoff classifier and canonical ledger share one record validator; malformed/duplicate/pending-conflict records fail closed, activation requires valid session identity, writes preserve the existing 1000-entry bound. HandoffReconciler rechecks pending prompts and the current PAUSED registry binding after host proof and before activating either recovery path. No new chat creation, retry, permission, store or schema version. Added disk and synthetic recovery fixtures; NOT_EXECUTED. Native status review confirms existing Helium preflight checks canonical all-effect outbox, manual drafts and goal phase; it is not a session receipt or recovery authority. Do not relax it. Next finish native recovery-only status review and reconcile the held transport boundary; cross-file atomicity and live recovery remain held.
 

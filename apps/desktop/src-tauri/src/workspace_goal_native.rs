@@ -335,7 +335,16 @@ pub(crate) async fn helium_binding_preflight(app: &tauri::AppHandle, workspace: 
                 .map_err(|_| "HELIUM_GOAL_STATUS_UNAVAILABLE")?;
             let status = verify_status(&workspace, status)
                 .map_err(|_| "HELIUM_GOAL_STATUS_UNAVAILABLE")?;
-            helium_binding_phase(&status)
+            helium_binding_phase(&status)?;
+            // A manual draft may have appeared while the gateway read the
+            // outbox and goal. Recheck the existing native inbox without
+            // another gateway call; busy/unavailable remains a hold.
+            let drafts=app.state::<crate::chat_manual_handoff::PendingManualHandoffs>();
+            if drafts.cleanup_has_pending(&workspace)
+                .map_err(|_| "HELIUM_RECOVERY_UNAVAILABLE")? {
+                return Err("HELIUM_MANUAL_DRAFT_PENDING");
+            }
+            Ok(())
         })).await.map_err(|_| "HELIUM_RECOVERY_TIMEOUT")?
         .map_err(|_| "HELIUM_RECOVERY_UNAVAILABLE")?
 }

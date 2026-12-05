@@ -51,6 +51,20 @@ fn with_write_watchdog<T>(
     })
 }
 
+// The private cleanup RPC returns one fixed, read-only outbox projection.
+// Additional fields must not silently introduce authority or a new schema.
+#[cfg(windows)]
+fn validate_cleanup_pending_status(workspace: &str, result: &Value) -> Result<(), &'static str> {
+    if !result.as_object().is_some_and(|fields| fields.len()==4)
+        || result["source"]!="CANONICAL_PROMPT_OUTBOX"
+        || result["workspaceId"]!=workspace
+        || result["unresolved"].as_bool().is_none()
+        || result["deletionAuthorized"]!=false {
+        return Err("CLEANUP_OUTBOX_STATUS_INVALID");
+    }
+    Ok(())
+}
+
 // The request tracker already verifies response identity and envelope.
 fn validate_gateway_ping(reply: &Value) -> Result<(), &'static str> {
     if reply.get("error").is_none()
@@ -670,12 +684,7 @@ impl GatewaySession {
             json!({"dataDir":data_dir.to_string_lossy(),"workspaceId":workspace}),
             Duration::from_secs(10),"CLEANUP_OUTBOX_READ_UNAVAILABLE",
         )?;
-        if result["source"]!="CANONICAL_PROMPT_OUTBOX"
-            || result["workspaceId"]!=workspace
-            || result["unresolved"].as_bool().is_none()
-            || result["deletionAuthorized"]!=false {
-            return Err("CLEANUP_OUTBOX_STATUS_INVALID".into());
-        }
+        validate_cleanup_pending_status(workspace,&result)?;
         Ok(result)
     }
 
@@ -890,6 +899,7 @@ mod tests {
             "lazyprompting/operatorChatPending",
             "lazyprompting/operatorChatLock",
             "lazyprompting/chatPluginIntent",
+            "lazyprompting/workspaceCleanupPending",
         ] {
             let outcome = gateway.request_private_object(
                 method,
@@ -899,6 +909,29 @@ mod tests {
             );
             assert_eq!(outcome.unwrap_err(), "IPC_AUTHENTICATION_REQUIRED");
         }
+    }
+
+    #[test]
+    fn cleanup_pending_status_is_exact_and_never_grants_authority() {
+        let workspace="workspace-01";
+        let clear=json!({"source":"CANONICAL_PROMPT_OUTBOX",
+            "workspaceId":workspace,"unresolved":false,"deletionAuthorized":false});
+        assert!(validate_cleanup_pending_status(workspace,&clear).is_ok());
+        let mut pending=clear.clone();
+        pending["unresolved"]=json!(true);
+        assert!(validate_cleanup_pending_status(workspace,&pending).is_ok());
+        let mut extra=clear.clone();
+        extra["nextPromptAllowed"]=json!(true);
+        let mut missing=clear.clone();
+        missing.as_object_mut().unwrap().remove("unresolved");
+        for invalid in [extra,missing,json!({"source":"CANONICAL_PROMPT_OUTBOX",
+            "workspaceId":workspace,"unresolved":"false","deletionAuthorized":false}),
+            json!({"source":"CANONICAL_PROMPT_OUTBOX","workspaceId":workspace,
+                "unresolved":false,"deletionAuthorized":true})] {
+            assert_eq!(validate_cleanup_pending_status(workspace,&invalid),
+                Err("CLEANUP_OUTBOX_STATUS_INVALID"));
+        }
+        assert!(validate_cleanup_pending_status("workspace-02",&clear).is_err());
     }
 
     #[test]

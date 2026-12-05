@@ -273,3 +273,21 @@ test("native goal approval checks the original lease before dialog and commit",a
   dialog<approval&&approval<checks[2]&&checks[2]<commit);
  assert.match(native,/spawn_blocking\(move \|\| do_request\(&app, &action, input, require_owner\)\)/);
 });
+
+test("Helium recovery preflight preserves canonical holds and rechecks the draft",async()=>{
+ const native=await readFile(new URL("../apps/desktop/src-tauri/src/workspace_goal_native.rs",
+  import.meta.url),"utf8");
+ const start=native.indexOf("pub(crate) async fn helium_binding_preflight(");
+ const end=native.indexOf("pub(crate) async fn request(",start);
+ assert.ok(start>=0&&end>start);
+ const section=native.slice(start,end);
+ const effects=section.indexOf("cleanup_effects_clear(&app, &workspace)");
+ const goal=section.indexOf('gateway.workspace_goal(&app, "status"');
+ const validate=section.indexOf("verify_status(&workspace, status)");
+ const phase=section.indexOf("helium_binding_phase(&status)?;");
+ const draft=section.indexOf("drafts.cleanup_has_pending(&workspace)");
+ assert.ok(effects>=0&&effects<goal&&goal<validate&&validate<phase&&phase<draft);
+ assert.match(section,/cleanup_has_pending\(&workspace\)[\s\S]*?map_err\(\|_\| "HELIUM_RECOVERY_UNAVAILABLE"\)\?[\s\S]*?return Err\("HELIUM_MANUAL_DRAFT_PENDING"\)/);
+ assert.equal((section.match(/gateway\.workspace_goal\(/g)??[]).length,1);
+ assert.doesNotMatch(section,/\.commit\(|\.send\(|\.reserve\(/);
+});
