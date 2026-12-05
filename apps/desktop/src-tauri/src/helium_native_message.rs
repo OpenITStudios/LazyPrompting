@@ -965,7 +965,7 @@ impl BrowserActivation {
         user_data.push(&self.user_data);
         let url = wake_url(extension_id)?;
         // Only a fixed extension-owned page. No arbitrary MCP URL/flags,
-        // profile creation, credentials, debugging port or ChatGPT navigation.
+        // profile creation, credentials, debugging port or chat website navigation.
         Command::new(&self.executable)
             .arg(user_data)
             .arg(format!("--profile-directory={}", self.profile))
@@ -1322,7 +1322,7 @@ impl HeliumLink {
 }
 
 // Only the authenticated popup selects a workspace for human review.
-// This reads the existing inbox, not the browser or a ChatGPT session.
+// This reads the existing inbox, not the browser or a chat session.
 #[cfg(windows)]
 fn draft_review_reply(inbox: &crate::chat_manual_handoff::PendingManualHandoffs, workspace: &str) -> serde_json::Value {
     let (status, prompt) = match inbox.review_prompt(workspace) {

@@ -16,7 +16,7 @@ pub(crate) fn run() -> Result<(), Box<dyn std::error::Error>> {
 // of assuming the Codex request order.
 const PROTOCOL_VERSION: &str = "2025-03-26";
 
-const INSTRUCTIONS: &str = "LazyPrompting desktop control. Use status for passive discovery. For a saved workspace, call workspace_browser.open with only workspaceId; it starts the native host and requests provisioned Helium metadata binding in one operation. Do not pre-start a separate pairing request. Use desktop.ensure for host-only startup or helium_connection.ensure without workspaceId for link-only activation. If pairing or closing is in progress, inspect status instead of blindly retrying. Prefer code_mode.catalog and code_mode.execute for bounded composition. Discovery and invocation remain available through four public MCP tools. Native receipts do not grant browser navigation, page contents, writes, ChatGPT send, or worker dispatch. All existing native permissions and STOP gates remain authoritative.";
+const INSTRUCTIONS: &str = "LazyPrompting desktop control. Use status for passive discovery. For a saved workspace, call workspace_browser.open with only workspaceId; it starts the native host and requests provisioned Helium metadata binding in one operation. Do not pre-start a separate pairing request. Use desktop.ensure for host-only startup or helium_connection.ensure without workspaceId for link-only activation. If pairing or closing is in progress, inspect status instead of blindly retrying. Prefer code_mode.catalog and code_mode.execute for bounded composition. Discovery and invocation remain available through four public MCP tools. Native receipts do not grant browser navigation, page contents, writes, chat send, or worker dispatch. All existing native permissions and STOP gates remain authoritative.";
 
 fn run_with(input: &mut impl BufRead, output: &mut impl Write) -> io::Result<()> {
     let mut line = Vec::new();
@@ -252,7 +252,7 @@ fn call(params: &Value) -> Result<Value, String> {
                                 "description":"Explicit native metadata binding before interpretation; existing lease required; optional same goalWorkspaceId only; no send"},
                             "goalWorkspaceId":{"type":"string",
                                 "pattern":"^workspace-(0[1-9]|10)$",
-                                "description":"Existing owned workspace for read-only approved ChatGPT goal status; no send"}},
+                                "description":"Existing owned workspace for read-only approved chat goal status; no send"}},
                             "required":["code"],"additionalProperties":false})
                     };
                     return Ok(json!({"name":name,"description":description,
@@ -418,7 +418,7 @@ fn call(params: &Value) -> Result<Value, String> {
             }
             // A client-neutral, read-only handoff; every invocation goes via
             // the installed native host's process identity and workspace lease.
-            // No prompt is sent to ChatGPT or recorded as an authenticated turn.
+            // No prompt is sent to the chat host or recorded as an authenticated turn.
             if name == "workspace_chat.prepare_handoff" {
                 if params["name"] == "describe_capability" {
                     return Ok(json!({"name":name,"description":description,
@@ -696,7 +696,7 @@ mod tests {
         assert_eq!(replies[2]["result"]["content"][0]["type"], "text");
     }
 
-    // Both priority MCP clients discover the exact same read-only ChatGPT
+    // Both priority MCP clients discover the exact same read-only chat
     // handoff capability. The discovery path has no host/browser side effect.
     #[test]
     fn codex_and_opencode_have_identical_manual_chat_contract() {

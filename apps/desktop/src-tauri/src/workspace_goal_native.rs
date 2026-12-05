@@ -1,5 +1,5 @@
-// Host-owned approval for ordinary ChatGPT goal contracts. This is NOT
-// Codex V1 goal_run or agent_run V2, and cannot send or read ChatGPT.
+// Host-owned approval for persistent chat goal contracts. This is NOT
+// Codex V1 goal_run or agent_run V2, and cannot send to or read the chat host.
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::Manager;
@@ -218,8 +218,8 @@ fn do_request(app: &tauri::AppHandle, action: &str, input: Value) -> Result<Valu
     }
     let owner = crate::goal_runs::approval_owner(app)?;
     let message = format!(
-        "Approve this exact ChatGPT goal contract for {workspace_id}?\n\
-         No ChatGPT prompt, worker, browser automation, write or release \
+        "Approve this exact chat goal contract for {workspace_id}?\n\
+         No chat prompt, worker, browser automation, write or release \
          is authorized.\n\
          The source SHA is USER/CLIENT SUPPLIED and NOT verified.\n\
          The goal will remain PAUSED / UNBOUND.\n\n{rendered}"

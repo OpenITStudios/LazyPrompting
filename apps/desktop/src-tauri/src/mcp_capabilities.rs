@@ -5,7 +5,7 @@ pub(crate) const CAPABILITIES: [(&str, &str); 25] = [
     ("desktop.ensure", "Start LazyPrompting desktop host if needed and verify a native status reply; no browser launch, UI visibility proof or execution grant"),
     ("helium_connection.ensure", "Ensure the provisioned Helium link; optionally bind one saved workspace's unique existing tab as metadata after recovery checks, no navigation or execution grant"),
     ("code_mode.catalog", "Discover the bounded read-only Code Mode SDK and available tools"),
-    ("code_mode.execute", "Compose bounded reads, an explicit local Helium binding preflight, or one native manual draft; no ChatGPT send"),
+    ("code_mode.execute", "Compose bounded reads, an explicit local Helium binding preflight, or one native manual draft; no chat send"),
     ("goal_run.start", "Review and persist a goal run scope in the Windows host"),
     ("goal_run.turn_receipt", "Read an approved Codex goal turn's correlated durable receipt (no QA or dispatch authority)"),
     ("goal_run.status", "Read the current status of a goal run"),
@@ -15,8 +15,8 @@ pub(crate) const CAPABILITIES: [(&str, &str); 25] = [
     ("agent_run.status", "Read the native v2 scope and approval state, not worker execution results"),
     ("agent_run.review_execution", "Record separate operator intent for future read-only execution; does not launch a worker"),
     ("agent_run.stop", "Permanently STOP a prepared v2 goal before provider dispatch"),
-    ("workspace_goal.prepare", "Ask the native operator to approve a bounded ChatGPT goal contract; persist PAUSED / UNBOUND only, no dispatch"),
-    ("workspace_goal.status", "Read the native-owned approved ChatGPT goal checkpoint for one leased workspace; never verify ChatGPT delivery"),
+    ("workspace_goal.prepare", "Ask the native operator to approve a bounded chat goal contract; persist PAUSED / UNBOUND only, no dispatch"),
+    ("workspace_goal.status", "Read the native-owned approved chat goal checkpoint for one leased workspace; never verify chat delivery"),
     (
         "workspace_browser.open",
         "Bind the saved workspace's unique existing Helium tab as metadata in one call (starts host if needed); workspaceId only, no address or navigation",
@@ -37,7 +37,7 @@ pub(crate) const CAPABILITIES: [(&str, &str); 25] = [
     ("workspace_browser.reload", "Unavailable during Helium migration; embedded reload retired from installed MCP"),
     ("workspace_browser.release", "Release this MCP client's ownership of one workspace without closing its tab"),
     ("workspace_browser.observe", "Read the latest advisory for an owned, bound Helium workspace in compact mode"),
-    ("workspace_chat.prepare_handoff", "Prepare an operator-reviewed ordinary ChatGPT prompt; manual copy only, no send or reply access"),
+    ("workspace_chat.prepare_handoff", "Prepare an operator-reviewed persistent chat prompt; manual copy only, no send or reply access"),
     ("workspace_chat.rollover_status", "Read saved bookmark rollover state only; no live browser proof, transcript or send grant"),
 ];
 

@@ -9,15 +9,15 @@
     ],
     "resources": {
       "resources/gateway/": "gateway/",
-      "../browser-extension/chatgpt-composer/manifest.json": "companion/manifest.json",
-      "../browser-extension/chatgpt-composer/companion/core.js": "companion/companion/core.js",
-      "../browser-extension/chatgpt-composer/companion/history-visibility.js": "companion/companion/history-visibility.js",
-      "../browser-extension/chatgpt-composer/companion/usage-meter-signal.js": "companion/companion/usage-meter-signal.js",
-      "../browser-extension/chatgpt-composer/companion/limit-notice.js": "companion/companion/limit-notice.js",
-      "../browser-extension/chatgpt-composer/companion/new-chat.js": "companion/companion/new-chat.js",
-      "../browser-extension/chatgpt-composer/companion/status-resolver.js": "companion/companion/status-resolver.js",
-      "../browser-extension/chatgpt-composer/companion/toolbar.js": "companion/companion/toolbar.js",
-      "../browser-extension/chatgpt-composer/companion/toolbar.css": "companion/companion/toolbar.css"
+      "../browser-extension/extension/manifest.json": "companion/manifest.json",
+      "../browser-extension/extension/companion/core.js": "companion/companion/core.js",
+      "../browser-extension/extension/companion/history-visibility.js": "companion/companion/history-visibility.js",
+      "../browser-extension/extension/companion/usage-meter-signal.js": "companion/companion/usage-meter-signal.js",
+      "../browser-extension/extension/companion/limit-notice.js": "companion/companion/limit-notice.js",
+      "../browser-extension/extension/companion/new-chat.js": "companion/companion/new-chat.js",
+      "../browser-extension/extension/companion/status-resolver.js": "companion/companion/status-resolver.js",
+      "../browser-extension/extension/companion/toolbar.js": "companion/companion/toolbar.js",
+      "../browser-extension/extension/companion/toolbar.css": "companion/companion/toolbar.css"
     }
   }
 }
