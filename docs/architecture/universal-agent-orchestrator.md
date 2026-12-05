@@ -1,6 +1,6 @@
 # Universal Agent Orchestrator — Optional Execution Worker Design v1
 
-> **Role boundary (12 November 2026):** [Universal AI → ordinary ChatGPT product contract](universal-chatgpt-workflow.md) is the selected product owner. This file owns **optional agent execution backends**, not the ChatGPT conversational destination. An MCP-compatible client is not necessarily a task worker; a Codex/OpenCode/Claude/Gemini worker does not acquire ChatGPT consumer session authority.
+> **Role boundary (12 November 2026):** [Universal AI → ordinary selected chat service product contract](extension-workflow.md) is the selected product owner. This file owns **optional agent execution backends**, not the chat conversational destination. An MCP-compatible client is not necessarily a task worker; a Codex/OpenCode/Claude/Gemini worker does not acquire consumer chat session authority.
 
 **Status:** Architecture remains proposed; the provider-neutral v2 controller and Codex/OpenCode read-only adapters are now implemented **as host-injected source only**, not as an accepted installed worker. See [source runtime evidence](../validation/universal-agent-source-runtime-2026-11-12.md).  
 **Source authority:** OpenITStudios/LazyPrompting, branch `Local`, pinned baseline `f6b4df15a5e6c4f5fb1a2f33e2cfcaeac6470e8e` (12 November 2026).  
@@ -16,9 +16,9 @@ Evidence and limits: [Universal Agent contract source gate](../validation/univer
 
 Build one LazyPrompting control plane whose **MCP clients**, **agent workers**, **browser providers** and **OS-native hosts** can vary independently. Preserve existing official Codex App Server functionality and four public MCP tools. A Codex client must be able to supervise an OpenCode worker, an OpenCode client must be able to supervise a Codex worker, and later adapters may support Gemini CLI / Claude Agent SDK / ACP-compatible agents with verified feature parity.
 
-"Universal" means a common orchestration contract and explicit capability negotiation; it **does not** mean all providers have the same features, one model login authenticates another provider, an arbitrary desktop IDE exposes a supported worker API, that a source-only implementation works on all operating systems, or that consumer ChatGPT Web can be automated.
+"Universal" means a common orchestration contract and explicit capability negotiation; it **does not** mean all providers have the same features, one model login authenticates another provider, an arbitrary desktop IDE exposes a supported worker API, that a source-only implementation works on all operating systems, or that consumer chat Web can be automated.
 
-Existing prohibitions stand: no unattended consumer ChatGPT Web scraping/send, no implicit cross-repository write, no automatic merge/push/release/CI dispatch, no unapproved third-party extension installation, and no model-generated authorization.
+Existing prohibitions stand: no unattended consumer chat Web scraping/send, no implicit cross-repository write, no automatic merge/push/release/CI dispatch, no unapproved third-party extension installation, and no model-generated authorization.
 
 Three independent axes:
 

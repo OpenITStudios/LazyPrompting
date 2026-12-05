@@ -4,7 +4,7 @@
 
 ## Approved direction change (12 November 2026) — design, not runtime
 
-The operator selected **universal compatible AI/MCP clients and optional future worker providers**, while **ordinary, persistent ChatGPT Chat remains the fixed conversational goal**. The selected [Universal ChatGPT workflow](universal-chatgpt-workflow.md) owns product roles, session/transport gates and end-to-end path. The [Universal Agent Orchestrator](universal-agent-orchestrator.md) owns optional worker profiles/OS execution only. Codex V1 remains the current proven coding task path; source-only V2 is not execution-ready. STOP, native consent, branch scope, independent QA and the consumer-Web compliance boundary remain mandatory.
+The operator selected **universal compatible AI/MCP clients and optional future worker providers**, while **ordinary, persistent chat remains the fixed conversational goal**. The selected [Universal selected chat service workflow](extension-workflow.md) owns product roles, session/transport gates and end-to-end path. The [Universal Agent Orchestrator](universal-agent-orchestrator.md) owns optional worker profiles/OS execution only. Codex V1 remains the current proven coding task path; source-only V2 is not execution-ready. STOP, native consent, branch scope, independent QA and the consumer-Web compliance boundary remain mandatory.
 
 ## Outcome
 An autonomous **continuation supervisor**, not a replacement coding agent or a blind auto-send bot. It consumes trusted structured status and verified development evidence, decides whether further authorized work is needed, and supplies a minimal context-specific instruction.
@@ -15,22 +15,22 @@ An autonomous **continuation supervisor**, not a replacement coding agent or a b
 3. **Evidence Reconciler** — validates claims against GitHub SHA, status and actual test receipts; does not trust model self-report alone.
 4. **Context Compiler** — composes bounded objective + locked decisions + unresolved evidence + incremental change, not full transcript.
 5. **Rule Engine** — deterministic first pass: CONTINUE, FIX_FAILURE, VERIFY, BLOCKED, DONE, NO_PROGRESS, WAIT.
-6. **Approved Agent Handoff** — optional selected, host-verified worker adapter (Codex V1 today; V2 providers only after native acceptance). Client compatibility never implies worker execution or changes the ChatGPT destination.
+6. **Approved Agent Handoff** — optional selected, host-verified worker adapter (Codex V1 today; V2 providers only after native acceptance). Client compatibility never implies worker execution or changes the selected chat service destination.
 7. **Prompt Composer** — targeted instruction naming exact owner, observed result and required proof.
-8. **Transport** — standard MCP for clients; official provider-specific interfaces only for optional workers; **separately** gated ordinary ChatGPT in-thread/manual transport (no consumer web scraping).
+8. **Transport** — standard MCP for clients; official provider-specific interfaces only for optional workers; **separately** gated ordinary selected chat service in-thread/manual transport (no consumer web scraping).
 9. **Evaluator** — checks scope preservation, measurable progress, failure and repetition; manages stop conditions.
 10. **Audit/Checkpoint** — records concise decisions and exact evidentiary references; no duplicate live state authority.
 
 ## Data flow
-Operator goal → any admitted MCP client → native scope/lease → ordinary ChatGPT workspace (manual/in-thread now) → authenticated evidence/QA → deterministic next-prompt proposal → operator continuation. Optional approved agent worktrees are separate; automatic ChatGPT submit/observe must remain disabled until a supported host transport is verified.
+Operator goal → any admitted MCP client → native scope/lease → ordinary selected chat service workspace (manual/in-thread now) → authenticated evidence/QA → deterministic next-prompt proposal → operator continuation. Optional approved agent worktrees are separate; automatic selected chat service submit/observe must remain disabled until a supported host transport is verified.
 
-Product requirements and acceptance are in [Universal ChatGPT workflow](universal-chatgpt-workflow.md) and [Universal ChatGPT gates](../validation/universal-chatgpt-acceptance.md); legacy Codex goal execution remains documented separately in [Goal Run MCP](goal-run-mcp.md).
+Product requirements and acceptance are in [Universal selected chat service workflow](extension-workflow.md) and [Universal selected chat service gates](../validation/extension-acceptance.md); legacy Codex goal execution remains documented separately in [Goal Run MCP](goal-run-mcp.md).
 
 ## Important boundaries
-- ChatGPT remains the operator conversation surface. A detached external agent can use official supported interfaces but does **not** magically type into or retain the exact same browser conversation.
+- selected chat service remains the operator conversation surface. A detached external agent can use official supported interfaces but does **not** magically type into or retain the exact same browser conversation.
 - GitHub remains canonical for code; the supervisor stores only a minimal cursor and observations, not a competing replica of repository truth.
 - WebView2 remains the embedded web renderer in the Tauri desktop UI. Lightpanda is the user-selected **automation browser backend**, not a replacement for the WebView. They do not implicitly share sessions, cookies, tabs, or identity. Lightpanda is not the reasoning engine or source of truth. Its installation, platform compatibility, permitted destinations and actual control remain gated by evidence.
-- Do not use browser UI scraping to collect ChatGPT Web responses or bypass the platform's supported access mechanisms.
+- Do not use browser UI scraping to collect chat website responses or bypass the platform's supported access mechanisms.
 - Support one bounded task at a time initially. No autonomous branch selection, multi-agent mutation or auto-merging.
 
 ## Runtime stack decision
@@ -56,7 +56,7 @@ Idempotent task IDs; exact-result checks; exponential backoff for retriable tran
 4. A host-owned approval event issues a short-lived **single-use** grant bound to `capability`, `workspaceId`, exact preview URL (for open), host session, authenticated child identity, monotonic expiry and a request nonce. Never accept boolean authorization flags from gateway/renderer. The gateway sends the intended operation to the host for verification, not a self-declared `source:"NATIVE_HOST"`.
 5. Host consumes grant **atomically** before the operation is admitted. Enforce a 10-workspace budget and deny on mismatched scope, duplicate nonce, expired grant, shutdown, child exit or host restart. A grant is not reusable across reconnects. Revoke on workspace close, user stop, process exit and host shutdown. In-flight operations must observe revocation before side effects.
 6. Request framing: versioned length-prefixed binary frame (max 16 KiB) carrying strictly validated JSON payload; no newline parsing, unbounded reads or arbitrary commands. Allow only `authorize_open`, `authorize_snapshot`, `authorize_close`, `revoke_workspace`, `health` initially. Bound connect/read/write deadlines and pending requests. Do not put secrets or full page content in audit logs.
-7. Fail closed: any authentication, transport, policy, timeout or browser-identity failure keeps `lightpanda.*` **DISABLED**. A successful TCP/CDP handshake is diagnostic only, never authorization. Browser navigation stays limited to the fixed local preview; never use this path for ChatGPT Web prompt/response scraping.
+7. Fail closed: any authentication, transport, policy, timeout or browser-identity failure keeps `lightpanda.*` **DISABLED**. A successful TCP/CDP handshake is diagnostic only, never authorization. Browser navigation stays limited to the fixed local preview; never use this path for chat website prompt/response scraping.
 
 ### Implementation order and acceptance tests
 - **Gate A — native process ownership:** Tauri launches exactly one gateway child, tracks PID/handle, stops and reaps it; spoofed or orphaned client rejected. Windows integration test required.

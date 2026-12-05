@@ -2,11 +2,11 @@
 
 ## Mission
 
-LazyPrompting is a Windows app with **ten browser workspaces for ordinary persistent chats on the selected provider**. Its goal is to submit a prompt, interpret the completed chat reply, and submit a relevant follow-up in the same chat until the goal is reached or the operator's stop condition is met. Project context comes from the project's existing GitHub records. See the [canonical product goal](docs/architecture/universal-chatgpt-workflow.md).
+LazyPrompting is a Windows app with **ten browser workspaces for ordinary persistent chats on the selected provider**. Its goal is to submit a prompt, interpret the completed chat reply, and submit a relevant follow-up in the same chat until the goal is reached or the operator's stop condition is met. Project context comes from the project's existing GitHub records. See the [canonical product goal](docs/architecture/extension-workflow.md).
 
 ## Selected product boundaries
 
-- Any authenticated MCP-capable AI may request an approved, scoped goal; deterministic coordination remains native-host owned. The currently selected provider's ordinary persistent chat is the only conversational destination (no Temporary Chat or Work). The original persistent conversation is preferred after crashes; unverifiable session identity requires manual recovery, not silent replacement. consumer chat automated transport is **NOT AVAILABLE**. GitHub/source and native checkpoints, not chat history, provide engineering evidence. See [universal chat-first product contract](docs/architecture/universal-chatgpt-workflow.md).
+- Any authenticated MCP-capable AI may request an approved, scoped goal; deterministic coordination remains native-host owned. The currently selected provider's ordinary persistent chat is the only conversational destination (no Temporary Chat or Work). The original persistent conversation is preferred after crashes; unverifiable session identity requires manual recovery, not silent replacement. consumer chat automated transport is **NOT AVAILABLE**. GitHub/source and native checkpoints, not chat history, provide engineering evidence. See [universal chat-first product contract](docs/architecture/extension-workflow.md).
 - The installed four-tool MCP facade is client-neutral. Existing `goal_run.*` is a separate coding feature that runs Codex V1 tasks/worktrees using Codex App Server with provider account sign-in. Dormant `agent_run.*` V2 permits prepared scope/status with **no worker dispatch**. Proposed `chat_goal.*` is separate and NOT REGISTERED. The host arithmetic probe is diagnostic only.
 - Tauri/Rust hosts the Windows desktop; Svelte renders the UI. The operator has ten logical workspace slots. Official Helium is the sole target workspace browser, using its own shared browser-managed profile; WebView2 renders the Tauri application shell only. The older embedded workspace implementation is pending removal.
 - The installed Windows MCP facade and desktop-owned Node gateway are distinct trust/process paths; see [MCP ownership](mcp/ARCHITECTURE.md). Lightpanda and standalone Playwright launch paths have been removed from active source; embedded WebView2 consumers remain pending migration.
@@ -26,7 +26,7 @@ Use [current state](docs/operations/current-state.md) for the single live contin
 - `README.md`: product-facing overview and development entry.
 - `mcp/ARCHITECTURE.md`: MCP surface and source ownership.
 - `docs/architecture/system-contract.md`: intended trust and transport gates.
-- `docs/architecture/universal-chatgpt-workflow.md`: selected chat-first product and exact role/transport requirements.
+- `docs/architecture/extension-workflow.md`: selected chat-first product and exact role/transport requirements.
 - `docs/architecture/codex-chat-workspace-plan.md`: historical Codex-specific design, not the current product authority.
 - `docs/operations/current-state.md`: only active status and next action.
 - `docs/validation/README.md`: verification and acceptance selection.

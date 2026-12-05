@@ -8,7 +8,7 @@
 
 ## Product goal
 
-The operator sets a goal and a stop condition. The intended browser loop sends a prompt to the selected chat, waits for the complete reply, and uses that reply and the project context recorded in GitHub to send the next relevant prompt in the same chat. It stops at the goal or the operator's stop condition. The automated loop is currently unavailable. See the [product contract and current transport limits](docs/architecture/universal-chatgpt-workflow.md).
+The operator sets a goal and a stop condition. The intended browser loop sends a prompt to the selected chat, waits for the complete reply, and uses that reply and the project context recorded in GitHub to send the next relevant prompt in the same chat. It stops at the goal or the operator's stop condition. The automated loop is currently unavailable. See the [product contract and current transport limits](docs/architecture/extension-workflow.md).
 
 A source-only approved-goal foundation now validates a bounded Goal Contract,
 persists it inside the existing native-host-injected checkpoint, and binds its
@@ -17,7 +17,7 @@ It starts **PAUSED / chat UNBOUND**, with read-only Codex/worker review candidat
 and no automatic chat service send, reply extraction or permission to dispatch.
 The new `test:goal-contract-guardian` cases are authored for the later manual
 Windows source preflight, not executed on this revision. See the
-[goal product contract](docs/architecture/universal-chatgpt-workflow.md).
+[goal product contract](docs/architecture/extension-workflow.md).
 
 ## One lightweight LazyPrompting Extension (source-only)
 
@@ -254,7 +254,7 @@ No command above is evidence of a successful run until it has actually been exec
 - [Stable project context](CONTEXT.md) — product decisions, not a rolling progress log.
 - [Shared agent policy](AGENTS.md) and [GitHub rules](GITHUB_RULES.md) — canonical [AgentSkill](https://github.com/OpenITStudios/AgentSkill) governance; [local profile](.agent-standard/profile.json) and [project policy](.agent-standard/project-policy.md) preserve LazyPrompting-specific branch, transport, security and evidence restrictions.
 - [Current checkpoint](docs/operations/current-state.md) — sole active continuation owner.
-- [MCP architecture](mcp/ARCHITECTURE.md), [universal chat-first product contract](docs/architecture/universal-chatgpt-workflow.md) and [system contract](docs/architecture/system-contract.md) — roles, trust and implementation boundaries.
+- [MCP architecture](mcp/ARCHITECTURE.md), [universal chat-first product contract](docs/architecture/extension-workflow.md) and [system contract](docs/architecture/system-contract.md) — roles, trust and implementation boundaries.
 
 Source work and runtime readiness must be reported separately.
 

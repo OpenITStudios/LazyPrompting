@@ -7,15 +7,15 @@ Start with the smallest boundary that owns the question. Proposed designs and pr
 | Entire product / platform / selected transport | [System contract](system-contract.md) |
 | Code Mode–first runtime and packaging | [Code Mode runtime](code-mode-runtime.md) — source design, read-only limits and validation gates |
 | **Universal MCP clients, worker adapters, and OS portability (PROPOSED)** | [Universal Agent Orchestrator](universal-agent-orchestrator.md) — source inventory, v2 contracts, security, migration; not installed acceptance |
-| **Selected product: any compatible AI client → ordinary ChatGPT Chat** | [Universal ChatGPT workflow](universal-chatgpt-workflow.md) — selected role/goal/transport contract; live automatic ChatGPT transport remains blocked |
-| Former Codex-specific ChatGPT workspace proposal | [Historical Codex chat control design](codex-chat-workspace-plan.md) — supporting historical feasibility/fixture source; superseded as product owner |
+| **Selected product: any compatible AI client → ordinary persistent chat** | [Universal selected chat service workflow](extension-workflow.md) — selected role/goal/transport contract; live automatic selected chat service transport remains blocked |
+| Former Codex-specific selected chat service workspace proposal | [Historical Codex chat control design](codex-chat-workspace-plan.md) — supporting historical feasibility/fixture source; superseded as product owner |
 | Browser extension / alternative engine provenance | [Research and source matrix, 2026-11-11](research-browser-control-2026-11-11.md) (reference only) |
 | MCP surfaces, protocol owners, legacy and probe separation | [MCP architecture](../../mcp/ARCHITECTURE.md) |
 | Native v2 provider scope, operator approval and STOP (source-only) | [Native Agent v2 authority](agent-v2-native-authority.md) — distinct from Codex v1 and not an execution grant |
 | Windows worker AppContainer / Job Object source | [Native worker isolation](agent-v2-native-worker-isolation.md) — suspended-process source only; no live worker or filesystem/network sandbox acceptance |
 | Native IPC, gateway and UI grants | [MCP UI control](mcp-ui-control-contract.md) and [gateway lifecycle](gateway-lifecycle.md) |
 | Multi-session Codex runs and worktrees | [Goal-run MCP](goal-run-mcp.md) |
-| **Worker feedback: source, attestation, result and QA separation** | [Trusted worker feedback boundary](worker-feedback-trust-boundary.md) — source-only gate; never ChatGPT Web extraction |
+| **Worker feedback: source, attestation, result and QA separation** | [Trusted worker feedback boundary](worker-feedback-trust-boundary.md) — source-only gate; never chat website extraction |
 | Continuation decisions and stop logic | [Supervisor state machine](supervisor-state-machine.md) |
 | Prompt and checkpoint composition | [Continuation protocol](continuation-protocol.md) |
 | Ten desktop workspaces | [Desktop product](desktop-multi-browser-product.md) and [multi-workspace isolation](multi-workspace-isolation.md) |
