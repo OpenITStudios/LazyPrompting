@@ -7,7 +7,7 @@ import {join} from "node:path";
 import {fileURLToPath} from "node:url";
 import {heliumManifest,nativeHostManifest,packageHelium} from "../scripts/package-helium-companion.mjs";
 const read=async path=>readFile(new URL("../"+path,import.meta.url),"utf8");
-const canonical="apps/desktop/browser-extension/chatgpt-composer/";
+const canonical="apps/desktop/browser-extension/extension/";
 const source=JSON.parse(await read(canonical+"manifest.json"));
 const helium=heliumManifest(source);
 // A draft manifest is separate from packaging and registration.
@@ -44,7 +44,7 @@ for(const mutate of [
  const candidate=structuredClone(source);mutate(candidate);
  assert.throws(()=>heliumManifest(candidate),/HELIUM_CANONICAL_MANIFEST_REQUIRED/);
 }
-assert.equal(helium.name,"LazyPrompting Companion");
+assert.equal(helium.name,"LazyPrompting Extension");
 assert.deepEqual(helium.permissions,[]);
 assert.deepEqual(helium.host_permissions,["https://chatgpt.com/*"]);
 assert.deepEqual(helium.action,{default_popup:"companion/pairing.html"});

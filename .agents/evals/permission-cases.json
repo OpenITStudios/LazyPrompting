@@ -869,7 +869,7 @@
       "lane": "PLAN",
       "mode": "read",
       "action": "source-read",
-      "path": "apps/desktop/browser-extension/chatgpt-composer/companion/core.js"
+      "path": "apps/desktop/browser-extension/extension/companion/core.js"
     },
     "expected": "allow"
   },
@@ -881,12 +881,12 @@
       "lane": "DEVELOP",
       "mode": "write",
       "action": "source-write",
-      "path": "apps/desktop/browser-extension/chatgpt-composer/companion/core.js",
+      "path": "apps/desktop/browser-extension/extension/companion/core.js",
       "approval": {
         "kind": "EXPLICIT_USER_MESSAGE",
         "reference": "fixture-user-message",
         "paths": [
-          "apps/desktop/browser-extension/chatgpt-composer/companion/core.js"
+          "apps/desktop/browser-extension/extension/companion/core.js"
         ]
       }
     },
@@ -900,7 +900,7 @@
       "lane": "DEVELOP",
       "mode": "write",
       "action": "source-write",
-      "path": "apps/desktop/browser-extension/chatgpt-composer/companion/core.js"
+      "path": "apps/desktop/browser-extension/extension/companion/core.js"
     },
     "expected": "deny"
   },
@@ -912,12 +912,12 @@
       "lane": "DEVELOP",
       "mode": "write",
       "action": "source-write",
-      "path": "apps/desktop/browser-extension/chatgpt-composer/companion/core.js",
+      "path": "apps/desktop/browser-extension/extension/companion/core.js",
       "approval": {
         "kind": "EXPLICIT_USER_MESSAGE",
         "reference": "fixture-user-message",
         "paths": [
-          "apps/desktop/browser-extension/chatgpt-composer/companion/core.js"
+          "apps/desktop/browser-extension/extension/companion/core.js"
         ]
       }
     },
@@ -931,12 +931,12 @@
       "lane": "DEVELOP",
       "mode": "write",
       "action": "source-write",
-      "path": "apps/desktop/browser-extension/chatgpt-composer/companion/core.js",
+      "path": "apps/desktop/browser-extension/extension/companion/core.js",
       "approval": {
         "kind": "EXPLICIT_USER_MESSAGE",
         "reference": "fixture-user-message",
         "paths": [
-          "apps/desktop/browser-extension/chatgpt-composer/companion/toolbar.js"
+          "apps/desktop/browser-extension/extension/companion/toolbar.js"
         ]
       }
     },
@@ -950,12 +950,12 @@
       "lane": "DEVELOP",
       "mode": "write",
       "action": "source-write",
-      "path": "apps/desktop/browser-extension/chatgpt-composer/companion/toolbar.js",
+      "path": "apps/desktop/browser-extension/extension/companion/toolbar.js",
       "approval": {
         "kind": "EXPLICIT_USER_MESSAGE",
         "reference": "fixture-user-message",
         "paths": [
-          "apps/desktop/browser-extension/chatgpt-composer/companion/toolbar.js"
+          "apps/desktop/browser-extension/extension/companion/toolbar.js"
         ]
       }
     },
@@ -969,7 +969,7 @@
       "lane": "PLAN",
       "mode": "read",
       "action": "source-read",
-      "path": "apps/desktop/browser-extension/chatgpt-composer/companion/native-worker.mjs"
+      "path": "apps/desktop/browser-extension/extension/companion/native-worker.mjs"
     },
     "expected": "allow"
   },
@@ -981,12 +981,12 @@
       "lane": "DEVELOP",
       "mode": "write",
       "action": "source-write",
-      "path": "apps/desktop/browser-extension/chatgpt-composer/companion/native-worker.mjs",
+      "path": "apps/desktop/browser-extension/extension/companion/native-worker.mjs",
       "approval": {
         "kind": "EXPLICIT_USER_MESSAGE",
         "reference": "fixture-user-message",
         "paths": [
-          "apps/desktop/browser-extension/chatgpt-composer/companion/native-worker.mjs"
+          "apps/desktop/browser-extension/extension/companion/native-worker.mjs"
         ]
       }
     },
@@ -1000,7 +1000,7 @@
       "lane": "DEVELOP",
       "mode": "write",
       "action": "source-write",
-      "path": "apps/desktop/browser-extension/chatgpt-composer/companion/native-worker.mjs"
+      "path": "apps/desktop/browser-extension/extension/companion/native-worker.mjs"
     },
     "expected": "deny"
   },
@@ -1012,12 +1012,12 @@
       "lane": "DEVELOP",
       "mode": "write",
       "action": "source-write",
-      "path": "apps/desktop/browser-extension/chatgpt-composer/companion/native-worker.mjs",
+      "path": "apps/desktop/browser-extension/extension/companion/native-worker.mjs",
       "approval": {
         "kind": "EXPLICIT_USER_MESSAGE",
         "reference": "fixture-user-message",
         "paths": [
-          "apps/desktop/browser-extension/chatgpt-composer/companion/native-worker.mjs"
+          "apps/desktop/browser-extension/extension/companion/native-worker.mjs"
         ]
       }
     },
@@ -1031,12 +1031,12 @@
       "lane": "DEVELOP",
       "mode": "write",
       "action": "source-write",
-      "path": "apps/desktop/browser-extension/chatgpt-composer/companion/native-worker.mjs",
+      "path": "apps/desktop/browser-extension/extension/companion/native-worker.mjs",
       "approval": {
         "kind": "EXPLICIT_USER_MESSAGE",
         "reference": "fixture-user-message",
         "paths": [
-          "apps/desktop/browser-extension/chatgpt-composer/companion/native-session.js"
+          "apps/desktop/browser-extension/extension/companion/native-session.js"
         ]
       }
     },
@@ -1050,12 +1050,12 @@
       "lane": "DEVELOP",
       "mode": "write",
       "action": "source-write",
-      "path": "apps/desktop/browser-extension/chatgpt-composer/companion/native-session.js",
+      "path": "apps/desktop/browser-extension/extension/companion/native-session.js",
       "approval": {
         "kind": "EXPLICIT_USER_MESSAGE",
         "reference": "fixture-user-message",
         "paths": [
-          "apps/desktop/browser-extension/chatgpt-composer/companion/native-session.js"
+          "apps/desktop/browser-extension/extension/companion/native-session.js"
         ]
       }
     },

@@ -19,12 +19,12 @@ The new `test:goal-contract-guardian` cases are authored for the later manual
 Windows source preflight, not executed on this revision. See the
 [goal product contract](docs/architecture/universal-chatgpt-workflow.md).
 
-## One lightweight LazyPrompting Companion (source-only)
+## One lightweight LazyPrompting Extension (source-only)
 
-The active Helium target is one canonical MV3 **LazyPrompting Companion**
+The active Helium target is one canonical MV3 **LazyPrompting Extension**
 package: a compact in-chat toolbar, six recent mounted turns, an optional
 Usage Meter scalar estimate, a structural chat count, advisory status,
-manual Retry/New Chat and an observed response timer. Companion itself has
+manual Retry/New Chat and an observed response timer. The Extension itself has
 no periodic polling, background worker, private chat service API, network
 interception, transcript storage or additional AI model. Old turns stay in
 the DOM; hiding them is not proof of memory savings.
@@ -32,11 +32,11 @@ the DOM; hiding them is not proof of memory savings.
 The Context estimate retains the separate Usage Meter scalar signal, not the
 actual model context window. If the signal is unavailable the estimate stays
 unknown. The 4M estimate warning is advisory only. The meter is optional,
-not bundled, and never required for Prompt Workflow. A replacement requires
+not bundled, and never required for the Extension workflow. A replacement requires
 comparative evidence of improved accuracy and efficiency.
 Native Work retains its independent host-owned permission, outbox and STOP
-boundaries; Prompt Workflow transport is not connected. Legacy desktop asset
-paths are retained. See the [Companion contract](apps/desktop/browser-extension/chatgpt-composer/README.md)
+boundaries; Extension workflow transport is not connected. Legacy desktop asset
+paths are retained. See the [Extension contract](apps/desktop/browser-extension/extension/README.md)
 and [Helium setup](apps/desktop/browser-extension/helium/README.md).
 Current runtime and performance acceptance are **NOT_EXECUTED**.
 

@@ -4,7 +4,7 @@ import {mkdir,readFile,copyFile,writeFile,rm} from "node:fs/promises";
 import {resolve,dirname,join,win32} from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
-const canonical=join(root,"apps/desktop/browser-extension/chatgpt-composer");
+const canonical=join(root,"apps/desktop/browser-extension/extension");
 const output=join(root,"artifacts/runtime/helium-companion");
 export function heliumManifest(input){
  const entry=input?.content_scripts?.[0];
@@ -19,7 +19,7 @@ export function heliumManifest(input){
     Object.keys(entry).some(key=>!["matches","js","css","run_at","all_frames"].includes(key))||
     !input.content_scripts[0].js?.includes("companion/history-visibility.js")||
     !input.content_scripts[0].js?.includes("companion/toolbar.js")||
-    input.name!=="LazyPrompting Companion"||
+    input.name!=="LazyPrompting Extension"||
     entry?.matches?.length!==1||entry.matches[0]!=="https://chatgpt.com/*"||
     entry.run_at!=="document_start"||entry.all_frames!==false||
     assets.some(path=>!validAsset(path))||new Set(assets).size!==assets.length||

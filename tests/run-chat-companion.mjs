@@ -2,10 +2,10 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {runInNewContext} from "node:vm";
-const base=new URL("../apps/desktop/browser-extension/chatgpt-composer/",import.meta.url);
+const base=new URL("../apps/desktop/browser-extension/extension/",import.meta.url);
 const read=async name=>readFile(new URL(name,base),"utf8");
 const manifest=JSON.parse(await read("manifest.json"));
-assert.equal(manifest.name,"LazyPrompting Companion");
+assert.equal(manifest.name,"LazyPrompting Extension");
 assert.deepEqual(manifest.permissions,[]);
 assert.deepEqual(manifest.host_permissions,["https://chatgpt.com/*"]);
 assert.equal(manifest.content_scripts.length,1);
@@ -363,11 +363,11 @@ assert.ok(workApp.includes('companionEpoch[payload.workspaceId]=(companionEpoch[
 assert.ok(workApp.includes('if(mountedSlots.includes(id)&&(companionEpoch[id]??0)===epoch)'));
 const rust=await readFile(new URL("../apps/desktop/src-tauri/src/embedded_webview.rs",import.meta.url),"utf8");
 for(const file of manifest.content_scripts[0].js.concat(manifest.content_scripts[0].css))
- assert.ok(rust.includes('chatgpt-composer/'+file+'").as_slice()'),"native byte pin for "+file);
+ assert.ok(rust.includes('extension/'+file+'").as_slice()'),"native byte pin for "+file);
 const bundled=JSON.parse(await readFile(
  new URL("../apps/desktop/src-tauri/tauri.gateway.conf.json",import.meta.url),"utf8"));
 for(const f of ["manifest.json",...manifest.content_scripts[0].js,...manifest.content_scripts[0].css])
- assert.equal(bundled.bundle.resources["../browser-extension/chatgpt-composer/"+f],
+ assert.equal(bundled.bundle.resources["../browser-extension/extension/"+f],
   "companion/"+f,"NSIS asset mismatch "+f);
 assert.ok(rust.includes('directory.join("companion")'));
 assert.ok(rust.includes('LAZY_OPERATOR_COMPOSER_ENABLE'));

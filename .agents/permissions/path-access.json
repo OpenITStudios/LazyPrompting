@@ -172,11 +172,11 @@
       "owner": "native-workspace-admission"
     },
     {
-      "path": "apps/desktop/browser-extension/chatgpt-composer/companion/core.js",
+      "path": "apps/desktop/browser-extension/extension/companion/core.js",
       "owner": "browser-companion"
     },
     {
-      "path": "apps/desktop/browser-extension/chatgpt-composer/companion/native-worker.mjs",
+      "path": "apps/desktop/browser-extension/extension/companion/native-worker.mjs",
       "owner": "browser-companion"
     },
     {

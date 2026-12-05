@@ -1,6 +1,6 @@
-# LazyPrompting Companion — Helium
+# LazyPrompting Extension — Helium
 
-One active extension package. The Helium packager adds the worker and optional permission to the existing shared Companion manifest without changing the legacy WebView2 consumer. All features are internal modules. See the [canonical extension README](../chatgpt-composer/README.md) for behavior, current limitations and development scope.
+One active extension package. The Helium packager adds the worker and optional permission to the existing shared Extension manifest without changing the legacy WebView2 consumer. All features are internal modules. See the [canonical extension README](../extension/README.md) for behavior, current limitations and development scope.
 
 ## Installation
 
@@ -8,7 +8,7 @@ One active extension package. The Helium packager adds the worker and optional p
 2. In Helium open `chrome://extensions`, enable Developer mode and Load unpacked from `artifacts/runtime/helium-companion/`.
 3. Open an ordinary persistent ChatGPT conversation.
 
-The package contains the projected Helium manifest and its declared Companion assets, including the metadata peer, worker, connection popup and private installation key. It excludes the loopback development fixture. Existing output is not silently overwritten. The packager reserves a new output directory, copies all assets before writing the manifest, and removes its own incomplete output on a handled failure. An interrupted process or failed cleanup may leave an incomplete directory; inspect and remove that specific incomplete output before retrying. Manifest projection rejects unexpected fields or duplicate injected assets rather than broadening permissions or execution context. No additional extension is required for the core controls. The optional context estimate continues to use the existing separate Usage Meter; a replacement requires evidence of improvement. AutoPrompt is not connected yet.
+The package contains the projected Helium manifest and its declared Extension assets, including the metadata peer, worker, connection popup and private installation key. It excludes the loopback development fixture. Existing output is not silently overwritten. The packager reserves a new output directory, copies all assets before writing the manifest, and removes its own incomplete output on a handled failure. An interrupted process or failed cleanup may leave an incomplete directory; inspect and remove that specific incomplete output before retrying. Manifest projection rejects unexpected fields or duplicate injected assets rather than broadening permissions or execution context. No additional extension is required for the core controls. The optional context estimate continues to use the existing separate Usage Meter; a replacement requires evidence of improvement. AutoPrompt is not connected yet.
 
 ## Review AI-generated prompts (source-only)
 

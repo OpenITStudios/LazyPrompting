@@ -37,7 +37,7 @@ A Start-menu launch does not inherit a temporary shell variable.
 The native loader resolves its bundled `companion/` resource automatically.
 In source/development mode you may instead set
 `LAZY_OPERATOR_COMPOSER_DIR` to the absolute unpacked
-`apps/desktop/browser-extension/chatgpt-composer` folder.
+`apps/desktop/browser-extension/extension` folder.
 Enabling it never sends prompts or verifies ChatGPT login.
 
 The Companion displays possible chat-length or model usage-cap notices

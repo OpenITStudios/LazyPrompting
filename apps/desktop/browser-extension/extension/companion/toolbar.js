@@ -1,4 +1,4 @@
-/* One ChatGPT Companion UI shared byte-for-byte by Helium and WebView2.
+/* One Extension UI shared byte-for-byte by Helium and WebView2.
  * The existing original Usage Meter may supply a visible token estimate;
  * without it, Context is unknown. No transcript/endpoint interception. */
 (() => {
@@ -164,7 +164,7 @@
     bar=el("div","lp-companion");
     bar.id="lp-companion";
     bar.setAttribute("role","group");
-    bar.setAttribute("aria-label","ChatGPT context monitor");
+    bar.setAttribute("aria-label","Extension context monitor");
     const strip=el("div","lp-strip");
     strip.setAttribute("role","group");
     strip.setAttribute("aria-label","LazyPrompting context monitoring");
@@ -172,7 +172,7 @@
     const dot=el("span","lp-context-dot");
     dot.setAttribute("aria-hidden","true");
     context=el("strong","lp-context","—");
-    context.title="Automatic estimate unavailable. No private ChatGPT API is called.";
+    context.title="Automatic estimate unavailable. No private provider API is called.";
     contextMetric.append(dot,el("span","lp-metric-label","Context"),context);
     const chatMetric=el("span","lp-metric lp-chat-metric");
     chats=el("strong","lp-chat-count","—");
@@ -190,7 +190,7 @@
     statusSpacer.setAttribute("aria-hidden","true");
     const newButton=button("",newChat,"New Chat");
     newButton.className="lp-new-chat";
-    newButton.title="Open a new ChatGPT chat. Previous chat stays; use Work for reviewed rollover and cleanup.";
+    newButton.title="Open a new chat. Previous chat stays; use Work for reviewed rollover and cleanup.";
     newButton.append(plusIcon(),el("span","lp-new-chat-label","New Chat"));
     strip.append(appIcon(),el("span","lp-sep"),contextMetric,
       el("span","lp-sep"),chatMetric,statusSpacer,status,newButton);
@@ -295,7 +295,7 @@
     document.documentElement?.classList.remove("lp-companion-has-meter");
     if(bar){
       bar.dataset.statusKind="none";bar.remove();
-      context.textContent="—";context.title="Automatic estimate unavailable. No private ChatGPT API is called.";
+      context.textContent="—";context.title="Automatic estimate unavailable. No private provider API is called.";
       chats.textContent="—";chats.title="Full chat message count cannot be confirmed.";
     }
     return true;

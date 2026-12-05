@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "LazyPrompting Companion",
+  "name": "LazyPrompting Extension",
   "version": "0.1.0",
   "description": "Inline context monitoring, recent history and manual New Chat navigation.",
   "permissions": [],

@@ -1,5 +1,5 @@
 // The workspaces are tabs in one browser profile, separate from the app shell.
-// Ordinary ChatGPT Chat is the default; Temporary Chat is not a supported workspace mode.
+// Ordinary persistent chat is the default; Temporary Chat is not a supported workspace mode.
 const ORDINARY_CHAT_HOME: &str = "https://chatgpt.com/";
 use serde::Serialize;
 use tauri::webview::WebviewBuilder;
@@ -164,39 +164,39 @@ fn verify_operator_composer_assets(extension: &std::path::Path) -> Result<(), &'
     for (filename, expected) in [
         (
             "manifest.json",
-            include_bytes!("../../browser-extension/chatgpt-composer/manifest.json").as_slice(),
+            include_bytes!("../../browser-extension/extension/manifest.json").as_slice(),
         ),
         (
             "companion/core.js",
-            include_bytes!("../../browser-extension/chatgpt-composer/companion/core.js").as_slice(),
+            include_bytes!("../../browser-extension/extension/companion/core.js").as_slice(),
         ),
         (
             "companion/history-visibility.js",
-            include_bytes!("../../browser-extension/chatgpt-composer/companion/history-visibility.js").as_slice(),
+            include_bytes!("../../browser-extension/extension/companion/history-visibility.js").as_slice(),
         ),
         (
             "companion/usage-meter-signal.js",
-            include_bytes!("../../browser-extension/chatgpt-composer/companion/usage-meter-signal.js").as_slice(),
+            include_bytes!("../../browser-extension/extension/companion/usage-meter-signal.js").as_slice(),
         ),
         (
             "companion/limit-notice.js",
-            include_bytes!("../../browser-extension/chatgpt-composer/companion/limit-notice.js").as_slice(),
+            include_bytes!("../../browser-extension/extension/companion/limit-notice.js").as_slice(),
         ),
         (
             "companion/new-chat.js",
-            include_bytes!("../../browser-extension/chatgpt-composer/companion/new-chat.js").as_slice(),
+            include_bytes!("../../browser-extension/extension/companion/new-chat.js").as_slice(),
         ),
         (
             "companion/status-resolver.js",
-            include_bytes!("../../browser-extension/chatgpt-composer/companion/status-resolver.js").as_slice(),
+            include_bytes!("../../browser-extension/extension/companion/status-resolver.js").as_slice(),
         ),
         (
             "companion/toolbar.js",
-            include_bytes!("../../browser-extension/chatgpt-composer/companion/toolbar.js").as_slice(),
+            include_bytes!("../../browser-extension/extension/companion/toolbar.js").as_slice(),
         ),
         (
             "companion/toolbar.css",
-            include_bytes!("../../browser-extension/chatgpt-composer/companion/toolbar.css").as_slice(),
+            include_bytes!("../../browser-extension/extension/companion/toolbar.css").as_slice(),
         ),
     ] {
         let actual = std::fs::read(extension.join(filename))
