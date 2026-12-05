@@ -1,6 +1,6 @@
 # Native Desktop Shell — Current Source
 
-**Active Helium-only migration:** Lightpanda is retired; regular installed MCP/CLI workspace open now uses Helium metadata binding, with legacy browser navigation/location/observation unavailable; embedded WebView2 manual desktop controls and explicit debug fixtures remain legacy source pending removal. The Windows Tauri shell remains. The existing executable has a narrow metadata-only browser relay mode and one explicit main-window setup or provisioned-demand pairing task, separate from the privileged MCP/Node gateway. Windows Credential Manager holds one local metadata trust record; the shared HeliumLink owner handles UI Connect/Forget and native MCP `helium_connection.ensure` without exposing the key. A configured official Helium executable/existing regular profile can be requested to open the fixed Companion wake page; actual activation and registry resolution remain unverified. The optional `workspaceId` argument to native MCP ensure starts one bounded host-selected attachment through the same link, canonical bookmark and existing lease. The worker matches a unique existing tab and the host rechecks the current bookmark and route. The native host reuses the existing draft/outbox/goal recovery checks before selection and issues a disposable metadata-only binding revision. This is not an atomic reconciled transaction or execution grant; STOP and task state remain untouched. No host registry registration or AutoPrompt execution is provided. See [current state](../../../docs/operations/current-state.md). The following legacy fixture notes are historical, not current commands.
+**Active Helium-only migration:** Lightpanda is retired; regular installed MCP/CLI workspace open now uses Helium metadata binding, with legacy browser navigation/location/observation unavailable; embedded WebView2 manual desktop controls and explicit debug fixtures remain legacy source pending removal. The Windows Tauri shell remains. The existing executable has a narrow metadata-only browser relay mode and one explicit main-window setup or provisioned-demand pairing task, separate from the privileged MCP/Node gateway. Windows Credential Manager holds one local metadata trust record; the shared HeliumLink owner handles UI Connect/Forget and native MCP `helium_connection.ensure` without exposing the key. A configured official Helium executable/existing regular profile can be requested to open the fixed Extension wake page; actual activation and registry resolution remain unverified. The optional `workspaceId` argument to native MCP ensure starts one bounded host-selected attachment through the same link, canonical bookmark and existing lease. The worker matches a unique existing tab and the host rechecks the current bookmark and route. The native host reuses the existing draft/outbox/goal recovery checks before selection and issues a disposable metadata-only binding revision. This is not an atomic reconciled transaction or execution grant; STOP and task state remain untouched. No host registry registration or live Extension workflow execution is provided. See [current state](../../../docs/operations/current-state.md). The following legacy fixture notes are historical, not current commands.
 
 The Windows desktop is a Tauri/Rust host with a Svelte UI, scoped
 WebView2 browser workspaces, the installed four-tool stdio MCP facade,
@@ -25,7 +25,7 @@ persisted `VERIFIED` receipt. Any uncertain result is held and never
 replayed. The Browser Activity panel is only an operator test surface.
 
 No public-site action, arbitrary selector, model/Code Mode browser
-mutation, authentication capture or unattended ChatGPT Web operation
+mutation, authentication capture or unattended chat website operation
 is exposed by this feature. Source review is **not** installed
 Lightpanda/CDP, Windows compilation, or browser QA proof.
 Historical Windows evidence applies only to its tested revision.
@@ -39,7 +39,7 @@ command uses the already authenticated native gateway
 and canonical app-local PromptOutbox lock owner metadata.
 It requires a native Windows confirmation and verifies
 a known dead owner before removing one stale, matching
-lock. It neither clears a pending ChatGPT attempt nor
+lock. It neither clears a pending chat attempt nor
 sends another prompt. Unknown or legacy ownerless
 locks fail closed and require separate native inspection.
 Current source is not matched installed Windows QA.
@@ -57,19 +57,20 @@ Manual review and interrupted-lock recovery keep their
 separate user-facing permissions. Native fixtures are
 authored but not executed in this source-only phase.
 
-## Optional bounded OpenAI Platform API goal
+## Historical bounded provider API goal (not a current entrypoint)
 
-The current Tauri desktop now registers
+The earlier source design documented
 `api_goal_start`, `api_goal_status` and
 `api_goal_stop` in `api_goal_controls.rs`.
-Only the main window can start a separate API goal.
+The module and registration are absent from the current native source inventory, and the current gateway entrypoint has no `lazyprompting/apiGoal` handler. The following is a historical contract, not a current capability or setup instruction.
+In that design, only the main window could start a separate API goal.
 The operator sees a native Windows cost/turn/model
 approval dialog. The original authenticated
 `GatewaySession` owns the private
 `lazyprompting/apiGoal` request; the gateway
 never exposes the API key to renderer/public MCP.
 
-No OpenAI client or paid request is made unless
+The historical design required that no provider client or paid request be made unless
 the native operator has approved the exact scope and
 the host reads an operator-configured `OPENAI_API_KEY`
 after that consent. The gateway does not inherit it
@@ -78,10 +79,9 @@ Run status and STOP operate on the same native
 app-local PromptOutbox owner. After uncertain
 completion the run is held for reconciliation;
 no automatic restart or duplicate API request.
-This is SOURCE_COMMITTED, not a Windows binary
-test or authorization to incur API charges.
+The historical description is not evidence of current implementation, a Windows binary test or authorization to incur API charges.
 
-### API secret passage in the native host
+### Historical API secret passage contract
 
 `GatewayChild` clears inherited environment. The
 main-window `api_goal_start` command reads
