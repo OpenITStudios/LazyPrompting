@@ -19,7 +19,7 @@ browser, model execution or permission path was introduced.
 
 Codex remains the intended operator through the installed four-tool MCP
 facade, but the available source does **not** grant Codex unattended consumer
-ChatGPT send/readback or effectful Code Mode browser access. The native
+chat send/readback or effectful Code Mode browser access. The native
 login, operator confirmation, permission, STOP and outbox gates remain in
 force. Existing manual fallback and tools are retained for current supported
 host capabilities. UI simplification does not prove native/runtime performance
@@ -27,9 +27,9 @@ improvements; source regressions are authored and exact-HEAD Windows/Svelte
 acceptance is `NOT_EXECUTED`.
 
 
-## Bundled ChatGPT Companion (Windows)
+## Bundled Extension (Windows)
 
-The NSIS configuration includes one byte-verified Manifest V3 Companion.
+The NSIS configuration includes one byte-verified Manifest V3 Extension.
 To enable it for an installed Windows session, set
 `$env:LAZY_OPERATOR_COMPOSER_ENABLE="1"` in PowerShell **and start
 the installed executable from that same PowerShell session**.
@@ -38,10 +38,10 @@ The native loader resolves its bundled `companion/` resource automatically.
 In source/development mode you may instead set
 `LAZY_OPERATOR_COMPOSER_DIR` to the absolute unpacked
 `apps/desktop/browser-extension/extension` folder.
-Enabling it never sends prompts or verifies ChatGPT login.
+Enabling it never sends prompts or verifies chat login.
 
-The Companion displays possible chat-length or model usage-cap notices
-only from visible non-message UI alerts. Check any such warning in ChatGPT.
+The Extension displays possible chat-length or model usage-cap notices
+only from visible non-message UI alerts. Check any such warning in the chat host.
 For a real conversation-length failure, choose `Work > Mark chat full`;
 native sending remains controlled by the existing bookmark/outbox guard.
 No automatic per-chat token counter or confirmed reset time is claimed.
@@ -76,7 +76,7 @@ native status projection with `qa:NOT_VERIFIED`. Standalone Node MCP cannot supp
 A matching existing workspace lease also allows optional `workspaceId`
 on `code_mode.execute` so the confined program may read
 `tools.workspace.location()`. This projects the active HTTPS supporting
-tab's origin and tab label only; protected ChatGPT main, URL paths, query
+tab's origin and tab label only; protected chat main, URL paths, query
 tokens, fragments, cookies and page content are excluded. Host ownership and
 the selected tab origin are rechecked before returning the result. It does
 not grant navigation or other browser controls.
@@ -118,7 +118,7 @@ existing owner lease. An eligible program may finish with exactly one
 Rust uses the authenticated named-pipe callback to call the existing
 `chat_manual_handoff` formatter and `PendingManualHandoffs` inbox.
 The operator sees the normal manual-copy review; no prompt is sent
-to ChatGPT. Code Mode receives only a draft fingerprint and safety
+to the chat host. Code Mode receives only a draft fingerprint and safety
 flags, not the original draft. Uncertain effects require inbox
 reconciliation. `tools.handoff.reconcile()` reuses the same native
 pending inbox under the existing owner lease, with a fingerprint-only
@@ -158,15 +158,15 @@ Every browser request must be answered by the running application. `LAZYPROMPTIN
 
 ## Open a workspace browser
 
-Choose **Browser 01–10** and click **Open ChatGPT**. A newly created normal workspace opens `https://chatgpt.com/` in **ordinary Chat (non-temporary)**, not `about:blank` or a Temporary Chat link. The native WebView2 navigation boundary and the UI address parser refuse known ChatGPT `temporary-chat` query parameters (including case/encoding variants), whether navigation originates from UI, MCP or a popup. This is a URL-level restriction, not proof of the active account-side ChatGPT mode. You can still type other site addresses or search terms; searches go to Bing, and Back/Forward/Reload work normally.
+Choose **Browser 01–10** and click **Open Chat**. A newly created normal workspace opens `https://chatgpt.com/` in **ordinary Chat (non-temporary)**, not `about:blank` or a Temporary Chat link. The native WebView2 navigation boundary and the UI address parser refuse known provider-specific `temporary-chat` query parameters (including case/encoding variants), whether navigation originates from UI, MCP or a popup. This is a URL-level restriction, not proof of the active account-side chat mode. You can still type other site addresses or search terms; searches go to Bing, and Back/Forward/Reload work normally.
 
 All 10 tabs share Browser 01's WebView2 profile and keep separate pages and navigation histories. A successful site login can be reused by the other tabs, and signing out affects all tabs. Existing data in Browser 02–10's former profiles is left on disk. The application shell uses a separate profile.
 
-Switching workspace tabs retains each live WebView's current conversation. After an app crash/restart, a newly opened workspace navigates to the ordinary ChatGPT home page; the user can recover their saved conversation from ChatGPT history if account settings support it. **Automatic reattachment of the exact old conversation after a process restart is not implemented or verified**; no new Temporary Chat is created. The native host does not read ChatGPT transcripts or send unattended prompts.
+Switching workspace tabs retains each live WebView's current conversation. After an app crash/restart, a newly opened workspace navigates to the ordinary chat home page; the user can recover their saved conversation from chat history if account settings support it. **Automatic reattachment of the exact old conversation after a process restart is not implemented or verified**; no new Temporary Chat is created. The native host does not read chat transcripts or send unattended prompts.
 
 LazyPrompting asks WebView2 to lower memory usage for open workspaces in the background. Background pages can keep their scripts and connections running. Selecting a workspace restores its normal memory target. Main and supporting tab transitions also consistently request LOW for hidden tabs and NORMAL for the selected tab. The Rust host now compares the **live WebView2 memory target** before issuing a change; unknown getter results still use the original best-effort write. These are browser-native hints, not forced suspension, a measured RAM saving, or permission to interrupt active AI/chat work. For deeper Rust-specific options and rejected shortcuts, see [the original browser efficiency review](../../docs/architecture/browser-ui-efficiency-review-2026-11-19.md#rust-memory-management-deep-research--19-november-2026).
 
-The desktop shell uses a flat, low-overhead visual style by default: no decorative shadows, blur or hover transitions. The approved brand mark, navigation controls, active-tab indicator and accessible keyboard focus remain. Websites loaded by WebView2 retain their own images, CSS, videos, JavaScript, GPU acceleration and functionality. There is no automatic content stripping or image blocking on ChatGPT or supporting sites.
+The desktop shell uses a flat, low-overhead visual style by default: no decorative shadows, blur or hover transitions. The approved brand mark, navigation controls, active-tab indicator and accessible keyboard focus remain. Websites loaded by WebView2 retain their own images, CSS, videos, JavaScript, GPU acceleration and functionality. There is no automatic content stripping or image blocking on the chat host or supporting sites.
 
 ### Task-first work panel and native bounds optimization — source only
 
@@ -187,20 +187,20 @@ Closed-panel saved-tab and accessibility reads are deferred. The prior
 `nativeDesktop` event listener scope bug was corrected in the preceding
 commit. Shared WebView2 login, site permissions, native STOP and `LOW`
 background memory hints are unchanged. No Windows runtime, RAM/CPU savings
-or autonomous ChatGPT output transport is claimed. See
+or autonomous chat output transport is claimed. See
 [the source performance review](../../docs/architecture/browser-ui-efficiency-review-2026-11-19.md).
 
-## Remember or reopen an existing ChatGPT conversation
+## Remember or reopen an existing chat conversation
 
-In an ordinary ChatGPT Chat with a canonical `https://chatgpt.com/c/<uuid>` address, click **Save chat link**. The main application window stores only that URL as an app-local `chat-bookmarks/workspace-NN.json` bookmark; no message text, cookies or transcript is read or stored. One saved link cannot be bound to two workspace bookmarks.
+In an ordinary persistent chat with a canonical `https://chatgpt.com/c/<uuid>` address, click **Save chat link**. The main application window stores only that URL as an app-local `chat-bookmarks/workspace-NN.json` bookmark; no message text, cookies or transcript is read or stored. One saved link cannot be bound to two workspace bookmarks.
 
-After reopening LazyPrompting, click **Reopen saved conversation** in a closed workspace, or **Reopen saved** while on the ChatGPT home page. This requests navigation to the stored URL; it does **not** create a chat, verify the ChatGPT account, verify the conversation's current contents, or read a response. The command refuses to replace another active page, and does not reopen anything automatically after a crash. If ChatGPT uses an unsupported URL pattern, recover from ChatGPT history manually. **Forget link** removes the local bookmark without deleting the ChatGPT conversation.
+After reopening LazyPrompting, click **Reopen saved conversation** in a closed workspace, or **Reopen saved** while on the chat home page. This requests navigation to the stored URL; it does **not** create a chat, verify the chat account, verify the conversation's current contents, or read a response. The command refuses to replace another active page, and does not reopen anything automatically after a crash. If the chat host uses an unsupported URL pattern, recover from chat history manually. **Forget link** removes the local bookmark without deleting the chat conversation.
 
 These actions are **main-window user controls only**, intentionally not exposed to Codex, OpenCode or the MCP capability catalog. An app-local URL bookmark is not a trusted session receipt or replacement for the durable goal outbox. Local Windows/WebView2 build and real account acceptance are still pending.
 
-## Review a prepared ChatGPT handoff in the desktop
+## Review a prepared chat handoff in the desktop
 
-After an admitted Codex or OpenCode MCP client calls `workspace_chat.prepare_handoff`, the Windows host returns the unsent prompt to that client and also emits a **best-effort, main-window-only** preview for the matching workspace. The desktop panel lets the operator review, copy (or select and Ctrl+C), and dismiss the draft before manually pasting it into an ordinary ChatGPT conversation. It never writes into the browser, sends a ChatGPT message, reads ChatGPT responses, or establishes session/QA proof.
+After an admitted Codex or OpenCode MCP client calls `workspace_chat.prepare_handoff`, the Windows host returns the unsent prompt to that client and also emits a **best-effort, main-window-only** preview for the matching workspace. The desktop panel lets the operator review, copy (or select and Ctrl+C), and dismiss the draft before manually pasting it into an ordinary persistent chat conversation. It never writes into the browser, sends a chat message, reads chat responses, or establishes session/QA proof.
 
 The preview is ephemeral and may be missed if the desktop shell is still loading. The MCP result remains the fallback; **a successful MCP reply does not prove the desktop rendered the preview**. Native Windows/UI acceptance of this new path is pending.
 
@@ -275,25 +275,25 @@ neither manual resume nor unattended startup may launch another worker
 from that held checkpoint. Native STOP remains authoritative.
 The recorded check is not an independently attested QA receipt.
 Codex V1 goals are **app-wide** and are
-not assumed to belong to the selected ChatGPT workspace. A reported
-`REVIEW_COMPLETE` or `CODING_COMPLETE` is not independent QA, ChatGPT
+not assumed to belong to the selected chat workspace. A reported
+`REVIEW_COMPLETE` or `CODING_COMPLETE` is not independent QA, chat
 completion or product acceptance. Corrupt run records fail closed. More than
 256 stored v1 records requires operator reconciliation; no records are
 deleted automatically. Latest Windows/Rust/Svelte acceptance is deferred.
 
 ### Operator-pasted response continuation
 
-In the existing reviewed handoff panel, paste the ChatGPT reply and optionally specify
+In the existing reviewed handoff panel, paste the chat reply and optionally specify
 one next step, then select **Prepare next draft**. A bounded source-only
 formatter produces a new reviewable prompt for that same workspace. Pasted
 text is advisory and is NOT an authenticated response receipt, QA evidence or
 an automatic model evaluation. It does not clear the native send ledger or
-PromptOutbox, grant permissions, read the ChatGPT page, or dispatch anything.
+PromptOutbox, grant permissions, read the chat page, or dispatch anything.
 The UI input is ephemeral and is lost after restart. The existing trusted
 ResponseObserver/ResponseLifecycle remains the receipt authority. Source
 assertions are authored in `tests/run-operator-continuation.mjs` but not run.
 
-When **Next requested step** is empty, the formatter asks the same ChatGPT
+When **Next requested step** is empty, the formatter asks the same chat host
 conversation to identify the next unfinished step from its original scoped
 goal and verifiable repository evidence. The app itself does not claim to
 understand or authenticate the answer, execute an AI evaluator, or automatically
@@ -308,7 +308,7 @@ exponential prompt growth, it retains an explicitly labeled short opening
 excerpt of the prior instruction and a recent tail excerpt of the pasted
 reply, rather than nesting entire previous drafts across turns. The UI warns
 when text was shortened. Omitted text is not treated as reviewed evidence.
-The full response still belongs to the operator's ChatGPT conversation, not
+The full response still belongs to the operator's chat conversation, not
 a new LazyPrompting transcript store. The focused source assertions include
 Unicode, maximum inputs and second-round continuation; they are authored but
 not run in the GitHub source workflow.
@@ -360,14 +360,14 @@ to another workspace through this panel. No public token, private repository
 credential, GitHub write, background poll or checkpoint mutation is added.
 
 This is **renderer-side, display-only public GitHub data** and is not trusted
-native review evidence. It does not grant the next ChatGPT prompt or mark QA
+native review evidence. It does not grant the next chat prompt or mark QA
 or DONE. Baselines are not persistent and reset after app restart. Browsers and
 the GitHub panel do not share credentials. Actual CORS/network behavior and
 Tauri/Svelte integration remain NOT_EXECUTED in this GitHub source workflow.
 
 ### Protected main tab and supporting WebView2 tabs (source-only)
 
-Each workspace retains its protected main ChatGPT WebView2 label and can open
+Each workspace retains its protected main chat WebView2 label and can open
 three supporting tabs with the shared normal browser profile. The desktop tab
 strip offers open, select and close. A new-window request is offered to the
 operator for opening in a supporting tab; it never replaces the main chat.
@@ -376,7 +376,7 @@ and chat-status operations continue targeting the protected main. Supporting
 tabs do not persist across app restarts. Windows build, shared login,
 WebView2 popup behavior and tab switching are NOT_EXECUTED for this source.
 
-Entering an external address while the protected ChatGPT main tab is selected
+Entering an external address while the protected chat main tab is selected
 opens a supporting tab instead of navigating the main conversation. This
 prevents accidental toolbar replacement; same-tab navigation initiated by a
 website and authentication redirects still require Windows acceptance. The
@@ -386,7 +386,7 @@ native main view is not an unbreakable URL lock.
 
 All desktop and installed MCP/CLI browser actions now resolve the active tab
 from `BrowserSupportTabs`. An installed MCP/CLI client can navigate, reload
-and use history only on a supporting tab; main ChatGPT is protected.
+and use history only on a supporting tab; main chat is protected.
 An external address supplied to `workspace_browser.open` queues one
 **operator-approved supporting-tab offer**, not a main-tab navigation.
 WebView2 popups use that same native offer registry. One pending offer per
@@ -414,7 +414,7 @@ implemented or verified, so keyboard coverage is limited to the app shell.
 ### Explicit local support-tab URL recovery
 
 The Windows native host saves at most three supporting HTTPS tab URLs per
-workspace in application-local storage. Save refuses ChatGPT, HTTP, URL query
+workspace in application-local storage. Save refuses selected chat hosts, HTTP, URL query
 strings, and fragments. No cookies or transcript content are stored. A URL
 path can nevertheless contain an access token or other sensitive detail;
 operators should review supporting pages before choosing Save tabs. The
@@ -422,7 +422,7 @@ snapshot is an application-local file, not an encrypted credential vault.
 The user selects Save tabs and Restore tabs explicitly; restoration requires
 the main WebView to be open and no supporting tabs already present. Restore
 may be partial on error and is never retried automatically. A saved URL is
-not proof of page login or ChatGPT session recovery. Native Windows/Svelte/
+not proof of page login or chat session recovery. Native Windows/Svelte/
 WebView2 acceptance remains NOT_EXECUTED.
 
 ### Per-tab page zoom (source-only)
@@ -440,17 +440,17 @@ Svelte acceptance remain NOT_EXECUTED.
 The **Bookmarks & history** panel lists at most 20 explicitly saved
 HTTPS supporting-page bookmarks per workspace, stored through the existing
 native browser-tab-session owner. **Bookmark this tab** reads the selected
-supporting WebView URL from native state. ChatGPT main tabs, HTTP pages and
+supporting WebView URL from native state. chat main tabs, HTTP pages and
 URLs with query/fragment cannot be bookmarked. URL paths may contain
 sensitive identifiers, so the local bookmark file is not a credential vault.
 Bookmarks can be opened on a supporting tab or removed by exact URL; they do
-not grant browser or task permissions. The separate ChatGPT conversation
+not grant browser or task permissions. The separate chat conversation
 bookmark owner is unchanged.
 
 Recent support-page history is **session-memory only**, bounded to 20 distinct
-HTTPS entries per workspace, with ChatGPT and query/fragment URLs excluded.
+HTTPS entries per workspace, with selected chat hosts and query/fragment URLs excluded.
 No automatic persistent browsing history collection, cookie extraction or
-ChatGPT content reading is implemented. The UI is a source-only integration;
+chat content reading is implemented. The UI is a source-only integration;
 native and Svelte behavior remain NOT_EXECUTED.
 
 ### Native Find in page (source-only)
@@ -459,7 +459,7 @@ The **Find** button and Ctrl/Cmd+F (when the app shell has focus) issue
 operator-initiated Start, Next, Previous and Stop requests against the exact
 native active WebView2 tab. Rust uses the official WebView2 Find API with a
 bounded term and suppresses the default find dialog. The app never extracts
-matching page content or ChatGPT transcripts. The first native reply reports
+matching page content or chat transcripts. The first native reply reports
 only an unverified request; a generic event reports immediate API failure.
 The current UI does not report a verified match count. Windows build and
 Find API availability on the installed runtime remain NOT_EXECUTED; focused
@@ -480,20 +480,20 @@ requires another explicit **Allow next download** action. The operator may
 Approved files use unpredictable `.bin` names in the app-local
 `browser-downloads` directory, not a website-controlled filename or the
 normal user Downloads directory. The app does not auto-open, execute,
-inspect, classify as safe, or share downloaded data with ChatGPT or agents.
+inspect, classify as safe, or share downloaded data with the chat host or agents.
 The callback reports request/finish/failure indications, not malware safety
 or content integrity proof. There is no file size quota or full transfer
 progress UI in this increment; both are open acceptance and safety gates.
 A reported download request URL does not attest the final redirect target,
 resolved network address or DNS containment.
 One-shot approval is process-memory only; closing the application clears
-it. Downloads from the protected ChatGPT main view remain denied.
+it. Downloads from the protected chat main view remain denied.
 Windows native download behavior and path security are NOT_EXECUTED.
 
-### Pending manual ChatGPT handoff (source-only)
+### Pending manual chat handoff (source-only)
 
 The authenticated MCP `workspace_chat.prepare_handoff` result is a bounded,
-**unverified client draft**, not an approved goal or a ChatGPT turn. The
+**unverified client draft**, not an approved goal or a chat turn. The
 native host now holds at most one pending draft per workspace in process
 memory before notifying the desktop. The main-window UI snapshots those
 drafts after mounting or selecting a workspace, so a late event listener
@@ -502,7 +502,7 @@ workspace is denied until the operator dismisses the pending one.
 Dismissal requires the exact native draft fingerprint; local continuation
 drafts do not overwrite pending native drafts silently. The registry is
 **volatile**: closing the application clears drafts, and the MCP client
-must prepare a new draft after restart. No raw goal or ChatGPT reply is
+must prepare a new draft after restart. No raw goal or chat reply is
 written to disk, and no permission, send receipt or QA result is created.
 
 The desktop now also projects a **display-only goal lifecycle** from
@@ -517,7 +517,7 @@ Tauri 2.12.5's `WebviewBuilder::on_permission_request` callback now returns
 `Deny` for every **new** requested permission kind on the embedded browser
 views. The main desktop UI displays a bounded, per-workspace list of permission
 types denied during this application process. No site URL, browser cookie,
-ChatGPT text, or permission request content is retained in this list. There
+chat text, or permission request content is retained in this list. There
 is no operator `Allow` control until host-owned per-origin consent can be
 scoped and verified independently.
 
@@ -527,7 +527,7 @@ before this handler may remain effective; they are neither inspected nor
 deleted in this increment. This policy also cannot replace the operating
 system's hardware permission controls. Verify camera/microphone/location
 denial with a disposable WebView2 profile during actual LOCAL_PC_AGENT
-validation. Shared sign-in cookies and existing ChatGPT bookmarks are
+validation. Shared sign-in cookies and existing chat bookmarks are
 not intentionally modified.
 
 ### Native page loading and blocked navigation (source-only)
@@ -537,7 +537,7 @@ LOAD_FINISHED_UNVERIFIED evidence. Navigation rejected by host policy emits
 BLOCKED_BY_POLICY. Lifecycle events contain only a workspace, tab identifier
 and state, not full URLs, browser content or credentials. The visible indicator
 belongs to the currently selected tab and closes with that tab. Finished
-does **not** prove HTTP success, network availability or a completed ChatGPT
+does **not** prove HTTP success, network availability or a completed chat
 reply. Actual HTTP failures, inaccessible content and WebView2 network error
 classification require separate native work and are NOT_EXECUTED.
 
@@ -547,10 +547,10 @@ A rejected `browser_active_action` request is now distinguished from
 WebView2's page-load lifecycle and shown as a **navigation request failure**.
 The optional **Retry navigation** button is available only after a failed
 explicit `navigate` command in a supporting tab, for the same HTTPS URL
-without a query, fragment, credentials or ChatGPT host. Changing tabs or the
+without a query, fragment, credentials or chat host. Changing tabs or the
 address invalidates Retry. Only one request can be pending in a workspace,
 and Retry runs **only on a new operator click**, never automatically. The
-protected ChatGPT main tab never offers Retry, avoiding an accidental
+protected chat main tab never offers Retry, avoiding an accidental
 replay of a chat action. A successful native command still does NOT prove
 network success, HTTP status or usable content. DNS, TLS, HTTP status and
 offline diagnostics remain unimplemented until verified native error
@@ -565,11 +565,11 @@ False `IsSuccess` can mean cancellation, DNS/TLS failures, or an HTTP error;
 it is not proof of a network outage. The legacy internal event name
 `browser-network-state` is retained for desktop compatibility. These are
 top-level navigation observations only, not HTTP response codes. No URL,
-request headers, response body, credentials or ChatGPT message content is
+request headers, response body, credentials or chat message content is
 included in the event. A confirmed failure is not overwritten by the
 generic Tauri Finished event; a tab close clears prior evidence. The UI
 displays failures but does not schedule a Retry or authorize another
-ChatGPT turn. Specific DNS/TLS error categories and HTTP 4xx/5xx are still
+chat turn. Specific DNS/TLS error categories and HTTP 4xx/5xx are still
 not implemented. COM callback installation and cross-tab ordering remain
 NOT_EXECUTED on Windows.
 
@@ -593,7 +593,7 @@ workspace, tab label, exact URL and document generation; approval also
 requires an exact-page fingerprint computed before the click. Loading,
 navigation, cancellation and tab closure invalidate in-flight grants.
 No caller can grant itself access.
-The main ChatGPT view, ChatGPT/OpenAI hosts, non-HTTPS, IP/local hosts and
+The main chat view, the selected chat and provider hosts, non-HTTPS, IP/local hosts and
 URLs with query strings, fragments or credentials are refused. A page that
 otherwise qualifies can still contain personal information in its accessible
 names: users must not approve sensitive account pages.
@@ -606,7 +606,7 @@ IDs, URLs and cookies are not returned. `#N` values are **display indices
 only**, not clickable or stable Agent Browser `@eN` references. In-memory `delta` sends
 changes versus a prior compact snapshot of the same workspace/tab/URL,
 otherwise it falls back to compact. Snapshot text is untrusted data,
-not a verified task result or a ChatGPT completion signal.
+not a verified task result or a chat completion signal.
 
 The existing installed executable also supports direct Windows CLI
 access, routed through the **same native pipe** as MCP. After selecting
@@ -630,9 +630,9 @@ Every command uses the same authenticated native pipe and workspace
 lease as its existing MCP capability. Observation requires a separate
 operator-issued one-shot read grant; external `open` requests need
 operator approval to open a support tab. The CLI cannot grant permissions,
-automate ChatGPT consumer Web or bypass native STOP.
+automate consumer chat website or bypass native STOP.
 The GUI-subsystem executable's Windows console output is NOT_EXECUTED. No third-party CLI package was installed, and no
-user login, ChatGPT message or new browser action was initiated.
+user login, chat message or new browser action was initiated.
 Actual WebView2 CDP, Rust/Svelte compilation, installed MCP consent behavior
 and measured token savings remain **NOT_EXECUTED**.
 
@@ -689,14 +689,14 @@ Opening the observation panel refreshes eligibility without reading page
 content; failed consent clears stale local grant status. Token savings and
 installed WebView2 behavior remain unverified.
 
-### Existing ChatGPT conversation protection
+### Existing chat conversation protection
 
 An installed CLI/MCP `workspace_browser.open` call may create a new
-ordinary ChatGPT main view or request a matching already-displayed main
+ordinary persistent chat main view or request a matching already-displayed main
 URL. It cannot replace an already-open main WebView with a different
-ChatGPT conversation address. Host commands `navigate/back/forward/reload`
+chat conversation address. Host commands `navigate/back/forward/reload`
 remain denied for installed clients when the selected native tab is
-ChatGPT main. A different ChatGPT conversation can still be opened by
+chat main. A different chat conversation can still be opened by
 the operator via the existing bookmark/manual UI. This restriction
 does not change site-initiated redirects/auth behavior; those remain
 a separate Windows acceptance concern.
