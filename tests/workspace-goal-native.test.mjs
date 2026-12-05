@@ -50,9 +50,11 @@ test("Code Mode avoids extra restart/probe after a verified goal read",async()=>
  assert.match(call,/gateway\.request_code_mode/);
  assert.match(recheck,/gateway\.workspace_goal/);
  assert.equal((recheck.match(/leases\.require_current\(ws,lease\)/g)??[]).length,2);
- assert.match(call,/goal_lease_for_callback\.as_ref\(\)/);
- assert.match(call,/require_goal_lease\(\)\?;\s*inbox\.retain\(draft\)/);
- assert.match(call,/require_goal_lease\(\)\?;\s*inbox\.advance\(/);
+ assert.match(pre,/helium_key\.as_ref\(\)\.or\(handoff_lease\.as_ref\(\)\)/);
+ assert.match(call,/composition_lease\.as_ref\(\)/);
+ assert.match(call,/handoff_lease_for_callback\.as_ref\(\)/);
+ assert.match(call,/require_handoff_lease\(\)\?;\s*inbox\.retain\(draft\)/);
+ assert.match(call,/require_handoff_lease\(\)\?;\s*inbox\.advance\(/);
  const tail=rust.slice(end,rust.indexOf("match verified",end));
  assert.match(tail,/workspace_goal_key\.as_ref\(\)[\s\S]*?leases\.require_current\(ws,lease\)[\s\S]*?Ok\(output\)/);
  assert.doesNotMatch(recheck,/gateway\.probe_packaged\(/);
@@ -219,4 +221,29 @@ test("native goal status never projects a malformed pending task as clear",async
  }
  await checkpoint.writeAtomically(initial);
  assert.equal((await status()).pendingTask,false);
+});
+
+test("native workspace routes and standalone handoff preserve the original lease lifetime",async()=>{
+ const rust=await readFile(new URL("../apps/desktop/src-tauri/src/browser_mcp_pipe.rs",
+  import.meta.url),"utf8");
+ const section=(from,to)=>{
+  const a=rust.indexOf(from),b=rust.indexOf(to,a+from.length);
+  assert.ok(a>=0&&b>a);
+  return rust.slice(a,b);
+ };
+ const goal=section('value["workspaceGoalAction"].as_str()', 'value["chatRolloverAction"].as_str()');
+ assert.match(goal,/leases\.claim_owned\(&ws,client\.unwrap\(\)\)/);
+ assert.match(goal,/\.await;[\s\S]*?leases\.require_current\(&ws,&lease\)/);
+ assert.match(goal,/Err\(_\) if action=="prepare"=>Err\("GOAL_COMMIT_RECONCILE_REQUIRED"/);
+ const rollover=section('value["chatRolloverAction"].as_str() {\n                        let args', 'value["codeModeAction"].as_str()');
+ assert.match(rollover,/leases\.claim_owned\(ws,client\.unwrap\(\)\)/);
+ assert.match(rollover,/Ok\(Ok\(report\)\) => match leases\.require_current\(ws,&lease\)/);
+ const handoff=section("let (handoff_workspace,handoff_status,handoff_lease)=", "let (helium_binding,helium_key)=");
+ assert.match(handoff,/leases\.capture_owned\(ws,client\.unwrap\(\)\)/);
+ assert.match(handoff,/leases\.require_current\(ws,&lease\)/);
+ assert.match(handoff,/Some\(\(ws\.to_owned\(\),lease\)\)/);
+ const direct=section('value["manualChatAction"].as_str()', "let request=serde_json::from_value::<BrowserRequest>");
+ assert.match(direct,/leases\.claim_owned\(workspace, client\.unwrap\(\)\)/);
+ assert.equal((direct.match(/leases\.require_current\(workspace,&lease\)/g)??[]).length,2);
+ assert.match(direct,/BROWSER_MCP_EFFECT_RECONCILE_REQUIRED/);
 });

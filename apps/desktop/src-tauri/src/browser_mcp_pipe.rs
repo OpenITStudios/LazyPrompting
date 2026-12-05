@@ -268,10 +268,20 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                         } else {
                             match args["workspaceId"].as_str() {
                                 Some(ws) if crate::workspace_id::is_valid(ws) => {
-                                    match leases.authorize(ws,client.unwrap(),false) {
-                                        Ok(()) => crate::workspace_goal_native::request(
-                                            &app,action,args
-                                        ).await,
+                                    let ws=ws.to_owned();
+                                    match leases.claim_owned(&ws,client.unwrap()) {
+                                        Ok(lease) => {
+                                            let result=crate::workspace_goal_native::request(
+                                                &app,action,args
+                                            ).await;
+                                            match leases.require_current(&ws,&lease) {
+                                                Ok(())=>result,
+                                                // Approval may already have persisted a goal.
+                                                // Do not describe a lost lease as a safe retry.
+                                                Err(_) if action=="prepare"=>Err("GOAL_COMMIT_RECONCILE_REQUIRED".into()),
+                                                Err(error)=>Err(error.into()),
+                                            }
+                                        },
                                         Err(e) => Err(e.into()),
                                     }
                                 },
@@ -290,8 +300,8 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                         } else {
                             match args["workspaceId"].as_str() {
                                 Some(ws) if crate::workspace_id::is_valid(ws) => {
-                                    match leases.authorize(ws,client.unwrap(),false) {
-                                        Ok(()) => {
+                                    match leases.claim_owned(ws,client.unwrap()) {
+                                        Ok(lease) => {
                                             let owner=app.clone();
                                             let id=ws.to_owned();
                                             let observed=tauri::async_runtime::spawn_blocking(move||
@@ -300,7 +310,7 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                             // Preserve String errors inside the Result<Value,String>
                                             // route, not the outer pipe-framing error domain.
                                             match observed {
-                                                Ok(Ok(report)) => match leases.require_owned(ws,client.unwrap()) {
+                                                Ok(Ok(report)) => match leases.require_current(ws,&lease) {
                                                     Ok(())=>Ok(report),
                                                     Err(error)=>Err(error.to_owned()),
                                                 },
@@ -461,17 +471,15 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                         .map_err(str::to_owned)?;
                                     Some(status)
                                 }else{None};
-                                let (handoff_workspace,handoff_status)=
+                                let (handoff_workspace,handoff_status,handoff_lease)=
                                     if let Some(ws)=args["handoffWorkspaceId"].as_str(){
-                                        leases.require_owned(ws,client.unwrap())
-                                            .map_err(str::to_owned)?;
+                                        let lease=leases.capture_owned(ws,client.unwrap()).map_err(str::to_owned)?;
                                         let status=app.state::<
                                             crate::chat_manual_handoff::PendingManualHandoffs>()
                                             .code_mode_status(ws)?;
-                                        leases.require_owned(ws,client.unwrap())
-                                            .map_err(str::to_owned)?;
-                                        (Some(ws.to_owned()),Some(status))
-                                    }else{(None,None)};
+                                        leases.require_current(ws,&lease).map_err(str::to_owned)?;
+                                        (Some(ws.to_owned()),Some(status),Some((ws.to_owned(),lease)))
+                                    }else{(None,None,None)};
                                 // An explicit outer native request, not a JS callback:
                                 // recovery reads use this same gateway, so complete
                                 // binding before request_code_mode holds its lock.
@@ -494,9 +502,9 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                     }else{(None,None)};
                                 let (workspace_goal_status,workspace_goal_key)=
                                     if let Some(ws)=args["goalWorkspaceId"].as_str(){
-                                        // Reuse the exact Helium lease when composed with its receipt.
+                                        // Reuse the exact Helium or handoff lease for composed reads.
                                         // Otherwise capture the current goal-workspace lifetime once.
-                                        let lease=match helium_key.as_ref(){
+                                        let lease=match helium_key.as_ref().or(handoff_lease.as_ref()){
                                             Some((key,lease)) if key==ws=>lease.clone(),
                                             Some(_)=>return Err("CODE_MODE_WORKSPACE_GOAL_SCOPE_MISMATCH".into()),
                                             None=>leases.capture_owned(ws,client.unwrap()).map_err(str::to_owned)?,
@@ -523,12 +531,12 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                 let workspace_goal_before=workspace_goal_status.clone();
                                 let native_catalog=value["nativeCatalog"].clone();
                                 let host=app.clone();
-                                let caller=client.unwrap();
                                 let effect_leases=leases.clone();
                                 let workspace_for_host=handoff_workspace.clone();
                                 let handoff_before=handoff_status.clone();
                                 let workspace_for_callback=handoff_workspace.clone();
-                                let goal_lease_for_callback=workspace_goal_key.clone();
+                                let composition_lease=workspace_goal_key.clone().or_else(||handoff_lease.clone());
+                                let handoff_lease_for_callback=handoff_lease.clone();
                                 let action=action.to_owned();
                                 let effect_possible=handoff_workspace.is_some();
                                 let output=tauri::async_runtime::spawn_blocking(move||{
@@ -543,7 +551,7 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                     if workspace_goal_status.is_none() {
                                         gateway.probe_packaged(&root).map_err(str::to_owned)?;
                                     }
-                                    if let Some((ws,lease))=goal_lease_for_callback.as_ref(){
+                                    if let Some((ws,lease))=composition_lease.as_ref(){
                                         effect_leases.require_current(ws,lease).map_err(str::to_owned)?;
                                     }
                                     let app_for_effect=host.clone();
@@ -562,26 +570,20 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                             if effect_args["workspaceId"]!=ws {
                                                 return Err("CODE_EFFECT_SCOPE_MISMATCH".into());
                                             }
-                                            effect_leases.require_owned(ws,caller)
-                                                .map_err(str::to_owned)?;
-                                            // When composed with goal status, a new lease
-                                            // cannot revive this request's manual draft callback.
-                                            let require_goal_lease=||->Result<(),String>{
-                                                if let Some((key,lease))=goal_lease_for_callback.as_ref(){
-                                                    if key!=ws{return Err("CODE_EFFECT_SCOPE_MISMATCH".into());}
-                                                    effect_leases.require_current(ws,lease).map_err(str::to_owned)?;
-                                                }
-                                                Ok(())
-                                            };
-                                            require_goal_lease()?;
+                                            // Standalone and composed draft callbacks share
+                                            // the lifetime captured before reading the inbox.
+                                            let (key,lease)=handoff_lease_for_callback.as_ref()
+                                                .ok_or("CODE_EFFECT_WORKSPACE_REQUIRED")?;
+                                            if key!=ws{return Err("CODE_EFFECT_SCOPE_MISMATCH".into());}
+                                            let require_handoff_lease=||
+                                                effect_leases.require_current(ws,lease).map_err(str::to_owned);
+                                            require_handoff_lease()?;
                                             let inbox=app_for_effect.state::<
                                                 crate::chat_manual_handoff::PendingManualHandoffs>();
                                             let pending=if capability=="workspace_chat.prepare_handoff" {
                                                 let draft=crate::chat_manual_handoff::prepare(
                                                     effect_args.clone())?;
-                                                effect_leases.require_owned(ws,caller)
-                                                    .map_err(str::to_owned)?;
-                                                require_goal_lease()?;
+                                                require_handoff_lease()?;
                                                 inbox.retain(draft)?
                                             }else{
                                                 // No model-selected workspace or arbitrary callback
@@ -602,9 +604,7 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                                     Some(effect_args["nextStep"].as_str()
                                                         .ok_or("CODE_EFFECT_ARGUMENTS_INVALID")?)
                                                 }else{None};
-                                                effect_leases.require_owned(ws,caller)
-                                                    .map_err(str::to_owned)?;
-                                                require_goal_lease()?;
+                                                require_handoff_lease()?;
                                                 inbox.advance(ws,previous,reply,next)?
                                             };
                                             let _=app_for_effect.emit_to(
@@ -660,7 +660,9 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                     }
                                 }
                                 if let Some(ws)=handoff_workspace {
-                                    if leases.require_owned(&ws,client.unwrap()).is_err() {
+                                    let (key,lease)=handoff_lease.as_ref()
+                                        .ok_or("CODE_MODE_HANDOFF_BINDING_INVALID")?;
+                                    if key!=&ws || leases.require_current(&ws,lease).is_err() {
                                         // The inbox may already contain a draft; never
                                         // allow an unacknowledged retry.
                                         return Err("CODE_MODE_EFFECT_RECONCILE_REQUIRED".into());
@@ -672,6 +674,9 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                         .ok_or("CODE_MODE_HANDOFF_BINDING_INVALID")?;
                                     crate::chat_manual_handoff::code_mode_confirm_result(
                                         before,&latest,&output).map_err(str::to_owned)?;
+                                    if leases.require_current(&ws,lease).is_err() {
+                                        return Err("CODE_MODE_EFFECT_RECONCILE_REQUIRED".into());
+                                    }
                                 }
                                 if let (Some(id),Some(before))=(
                                     value["arguments"]["agentRunId"].as_str(),
@@ -699,6 +704,11 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                 }
                                     if let Some((ws,lease))=workspace_goal_key.as_ref() {
                                         leases.require_current(ws,lease).map_err(str::to_owned)?;
+                                    }
+                                    if let Some((ws,lease))=handoff_lease.as_ref() {
+                                        if leases.require_current(ws,lease).is_err() {
+                                            return Err("CODE_MODE_EFFECT_RECONCILE_REQUIRED".into());
+                                        }
                                     }
                                     if let Some((ws,lease))=helium_key {
                                         leases.require_current(&ws,&lease).map_err(str::to_owned)?;
@@ -753,8 +763,9 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                     let draft = crate::chat_manual_handoff::prepare(
                                         value["arguments"].clone(),
                                     )?;
-                                    leases.authorize(workspace, client.unwrap(), false)
+                                    let lease=leases.claim_owned(workspace, client.unwrap())
                                         .map_err(str::to_owned)?;
+                                    leases.require_current(workspace,&lease).map_err(str::to_owned)?;
                                     // The bounded native inbox is authoritative until
                                     // operator dismissal; frontend events are hints only.
                                     // Client content remains unverified and is not a goal.
@@ -765,6 +776,9 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                         "workspace-chat-draft",
                                         &pending,
                                     );
+                                    if leases.require_current(workspace,&lease).is_err() {
+                                        return Err("BROWSER_MCP_EFFECT_RECONCILE_REQUIRED".into());
+                                    }
                                     Ok(pending)
                                 })
                         }
