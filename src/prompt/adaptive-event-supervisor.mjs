@@ -7,11 +7,21 @@ export function planAdaptiveEventSweep({workspaces=[],signals=[],pending=[],even
     !Number.isSafeInteger(maxInFlight)||maxInFlight<1||maxInFlight>10||
     !Array.isArray(events)||events.length>100||!Array.isArray(progress)||progress.length>10)
   return fail("INVALID_EVENT_INPUT");
- const identities=new Map(workspaces.map(w=>[w.workspaceId,w.sessionId]));
- if(identities.size!==workspaces.length||events.some(e=>!ID.test(e?.workspaceId??"")||
-   e.sessionId!==identities.get(e.workspaceId)||e.trusted!==true||
-   !["RESPONSE_COMPLETED","SESSION_READY","CONTEXT_EXHAUSTED","APPROVAL_REQUIRED"].includes(e.type)))
-  return fail("UNVERIFIED_EVENT_IDENTITY");
+ if(!Array.isArray(workspaces)||workspaces.length>10)return fail("INVALID_SCHEDULER_INPUT");
+ const identities=new Map();
+ for(const w of workspaces){
+  if(!w||typeof w!=="object"||Array.isArray(w))return fail("WORKSPACE_IDENTITY_CONFLICT");
+  if(identities.has(w.workspaceId))return fail("UNVERIFIED_EVENT_IDENTITY");
+  identities.set(w.workspaceId,w.sessionId);
+ }
+ const priority=new Set();
+ for(const e of events){
+  if(!ID.test(e?.workspaceId??"")||e.sessionId!==identities.get(e.workspaceId)||
+     e.trusted!==true||
+     !["RESPONSE_COMPLETED","SESSION_READY","CONTEXT_EXHAUSTED","APPROVAL_REQUIRED"].includes(e.type))
+   return fail("UNVERIFIED_EVENT_IDENTITY");
+  if(e.type==="RESPONSE_COMPLETED"||e.type==="SESSION_READY")priority.add(e.workspaceId);
+ }
  const base=planNonblockingDispatch({workspaces,signals,pending,cursor,maxDispatches:10,maxInFlight:10});
  if(!base.ready)return base;
  const progressById=new Map();
@@ -21,12 +31,20 @@ export function planAdaptiveEventSweep({workspaces=[],signals=[],pending=[],even
      p.verified!==true)return fail("UNVERIFIED_PROGRESS");
   progressById.set(p.workspaceId,p);
  }
- const priority=new Set(events.filter(e=>e.type==="RESPONSE_COMPLETED"||e.type==="SESSION_READY").map(e=>e.workspaceId));
- const eligible=base.dispatch.filter(x=>(progressById.get(x.workspaceId)?.noProgressCycles??0)<3);
- const blocked=base.dispatch.filter(x=>(progressById.get(x.workspaceId)?.noProgressCycles??0)>=3);
- const ordered=[...eligible.filter(x=>priority.has(x.workspaceId)),...eligible.filter(x=>!priority.has(x.workspaceId))];
- const dispatch=ordered.slice(0,Math.min(maxDispatches,Math.max(0,maxInFlight-base.inFlight)));
- return {ready:true,dispatch,review:blocked.map(x=>({...x,reason:"PROGRESS_STALLED_REVIEW_REQUIRED"})),
+ const preferred=[],normal=[],review=[];
+ for(const x of base.dispatch){
+  if((progressById.get(x.workspaceId)?.noProgressCycles??0)>=3)
+   review.push({...x,reason:"PROGRESS_STALLED_REVIEW_REQUIRED"});
+  else if(priority.has(x.workspaceId))preferred.push(x);
+  else normal.push(x);
+ }
+ const limit=Math.min(maxDispatches,Math.max(0,maxInFlight-base.inFlight));
+ const dispatch=preferred.slice(0,limit);
+ for(const x of normal){
+  if(dispatch.length>=limit)break;
+  dispatch.push(x);
+ }
+ return {ready:true,dispatch,review,
   observe:base.observe,inFlight:base.inFlight,eventsConsidered:events.length,
   // Actual cursor advancement remains receipt-driven in dispatch coordinator.
   nextCursor:cursor};

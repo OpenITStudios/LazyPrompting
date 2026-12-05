@@ -14,13 +14,18 @@ export function scheduleWorkspaceHealth({workspaces=[],signals=[],pending=[],max
    return fail("WORKSPACE_IDENTITY_CONFLICT");
   ids.add(w.workspaceId);sessions.add(w.sessionId);
  }
- if(signals.some(s=>!ids.has(s?.workspaceId)||!ID.test(s?.sessionId??""))||
-    pending.some(p=>!ids.has(p?.workspaceId))||
-    new Set(signals.map(s=>s.workspaceId)).size!==signals.length)
-  return fail("CROSS_WORKSPACE_OR_DUPLICATE_SIGNAL");
- const bySignal=new Map(signals.map(s=>[s.workspaceId,s]));
- const busy=new Set(pending.filter(p=>p.state!=="RESPONSE_VERIFIED").map(p=>p.workspaceId));
- const actions=[];
+ const bySignal=new Map();
+ for(const s of signals){
+  if(!ids.has(s?.workspaceId)||!ID.test(s?.sessionId??"")||bySignal.has(s.workspaceId))
+   return fail("CROSS_WORKSPACE_OR_DUPLICATE_SIGNAL");
+  bySignal.set(s.workspaceId,s);
+ }
+ const busy=new Set();
+ for(const p of pending){
+  if(!ids.has(p?.workspaceId))return fail("CROSS_WORKSPACE_OR_DUPLICATE_SIGNAL");
+  if(p.state!=="RESPONSE_VERIFIED")busy.add(p.workspaceId);
+ }
+ const actions=[],candidates=[];
  for(const w of workspaces){
   const signal=bySignal.get(w.workspaceId);
   const health=classifySessionHealth({workspaceId:w.workspaceId,sessionId:w.sessionId,hostSignal:signal});
@@ -30,13 +35,17 @@ export function scheduleWorkspaceHealth({workspaces=[],signals=[],pending=[],max
   if(busy.has(w.workspaceId)&&["PLAN_NEXT","PREPARE_HANDOFF"].includes(action)){
    action="RECONCILE";reason="PENDING_PROMPT_EXISTS";
   }
-  actions.push({workspaceId:w.workspaceId,sessionId:w.sessionId,health:health.state,action,reason});
+  const entry={workspaceId:w.workspaceId,sessionId:w.sessionId,health:health.state,action,reason};
+  actions.push(entry);
+  if(action==="PLAN_NEXT")candidates.push(entry);
  }
- // Active slots apply only to PLAN_NEXT; observations/reconciliation remain visible.
- const candidates=actions.filter(a=>a.action==="PLAN_NEXT");
- const rotated=candidates.length?[
-  ...candidates.slice(cursor%candidates.length),...candidates.slice(0,cursor%candidates.length)]:[];
- const selected=new Set(rotated.slice(0,maxActive).map(a=>a.workspaceId));
- for(const a of candidates){if(!selected.has(a.workspaceId)){a.action="WAIT";a.reason="ACTIVE_WORKSPACE_LIMIT";}}
- return {ready:true,actions,activeSlots:selected.size,nextCursor:candidates.length?(cursor+selected.size)%candidates.length:0};
+ // Active slots apply only to PLAN_NEXT. Keep original action order and
+ // mark only the unselected portion of the circular candidate order.
+ const activeSlots=Math.min(maxActive,candidates.length);
+ const start=candidates.length?cursor%candidates.length:0;
+ for(let i=activeSlots;i<candidates.length;i++){
+  const a=candidates[(start+i)%candidates.length];
+  a.action="WAIT";a.reason="ACTIVE_WORKSPACE_LIMIT";
+ }
+ return {ready:true,actions,activeSlots,nextCursor:candidates.length?(cursor+activeSlots)%candidates.length:0};
 }

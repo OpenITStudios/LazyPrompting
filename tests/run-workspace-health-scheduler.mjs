@@ -11,4 +11,21 @@ assert.equal(result.actions[0].action,"RECONCILE");
 result=scheduleWorkspaceHealth({workspaces,signals:[{...signals[0],code:"RATE_LIMITED"},...signals.slice(1)]});
 assert.equal(result.actions[0].action,"WAIT");
 assert.equal(scheduleWorkspaceHealth({workspaces,signals:[...signals,signals[0]]}).ready,false);
+// Circular selection preserves original display order and cursor arithmetic.
+for(const cursor of [0,1,9,10,31])for(const maxActive of [1,2,10]){
+ const plan=scheduleWorkspaceHealth({workspaces,signals,cursor,maxActive});
+ const expected=new Set(Array.from({length:maxActive},(_,i)=>"w"+((cursor+i)%10)));
+ assert.deepEqual(plan.actions.map(a=>a.workspaceId),workspaces.map(w=>w.workspaceId));
+ assert.deepEqual(plan.actions.filter(a=>a.action==="PLAN_NEXT").map(a=>a.workspaceId),
+  workspaces.filter(w=>expected.has(w.workspaceId)).map(w=>w.workspaceId));
+ assert.equal(plan.activeSlots,maxActive);
+ assert.equal(plan.nextCursor,(cursor+maxActive)%10);
+}
+const blocked=scheduleWorkspaceHealth({workspaces,signals,
+ pending:[{workspaceId:"w0",state:"ACKNOWLEDGED"},{workspaceId:"w0",state:"RESERVED"},
+ {workspaceId:"w1",state:"RESPONSE_VERIFIED"}],maxActive:10});
+assert.equal(blocked.actions[0].action,"RECONCILE");
+assert.equal(blocked.actions[1].action,"PLAN_NEXT");
+for(const bad of [{signals:Array(1)},{pending:Array(1)},{pending:[{workspaceId:"foreign"}]}])
+ assert.equal(scheduleWorkspaceHealth({workspaces,signals,...bad}).reason,"CROSS_WORKSPACE_OR_DUPLICATE_SIGNAL");
 console.log("Workspace health scheduler scenarios authored, NOT_EXECUTED");

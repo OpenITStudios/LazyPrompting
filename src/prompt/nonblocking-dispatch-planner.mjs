@@ -8,11 +8,14 @@ export function planNonblockingDispatch({workspaces=[],signals=[],pending=[],cur
     !Array.isArray(pending))return fail("INVALID_DISPATCH_LIMITS");
  const base=scheduleWorkspaceHealth({workspaces,signals,pending,cursor,maxActive:10});
  if(!base.ready)return fail(base.reason);
- const inFlight=new Set(pending.filter(x=>x.state!=="RESPONSE_VERIFIED").map(x=>x.workspaceId));
+ const inFlight=new Set();
+ for(const x of pending)if(x.state!=="RESPONSE_VERIFIED")inFlight.add(x.workspaceId);
  const available=Math.max(0,maxInFlight-inFlight.size);
  const candidates=base.actions.filter(a=>a.action==="PLAN_NEXT");
- const rotated=candidates.length?[...candidates.slice(cursor%candidates.length),...candidates.slice(0,cursor%candidates.length)]:[];
- const selected=rotated.slice(0,Math.min(available,maxDispatches));
+ const selected=[];
+ const count=Math.min(available,maxDispatches,candidates.length);
+ const start=candidates.length?cursor%candidates.length:0;
+ for(let i=0;i<count;i++)selected.push(candidates[(start+i)%candidates.length]);
  const chosen=new Set(selected.map(a=>a.workspaceId));
  return {ready:true,dispatch:selected.map(a=>({workspaceId:a.workspaceId,sessionId:a.sessionId})),
   observe:base.actions.filter(a=>a.action==="OBSERVE_ONLY"||a.action==="RECONCILE"),

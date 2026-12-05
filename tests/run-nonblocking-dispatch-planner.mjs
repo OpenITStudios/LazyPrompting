@@ -11,4 +11,15 @@ assert.equal(x.dispatch.length,1);
 assert.ok(x.dispatch.every(a=>a.workspaceId!=="w0"));
 x=planNonblockingDispatch({workspaces,signals:signals.map((s,i)=>i===1?{...s,code:"GENERATING"}:s),maxDispatches:4});
 assert.ok(x.dispatch.every(a=>a.workspaceId!=="w1"));
+for(const cursor of [0,1,3,4,9])for(const maxDispatches of [1,2,4]){
+ const plan=planNonblockingDispatch({workspaces,signals,cursor,maxDispatches,maxInFlight:4});
+ assert.deepEqual(plan.dispatch.map(a=>a.workspaceId),
+  Array.from({length:maxDispatches},(_,i)=>"w"+((cursor+i)%4)));
+ assert.equal(plan.nextCursor,(cursor+maxDispatches)%4);
+}
+const full=planNonblockingDispatch({workspaces,signals,maxInFlight:1,
+ pending:[{workspaceId:"w0",state:"ACKNOWLEDGED"},{workspaceId:"w0",state:"RESERVED"}]});
+assert.equal(full.inFlight,1);
+assert.deepEqual(full.dispatch,[]);
+assert.equal(full.observe[0].workspaceId,"w0");
 console.log("Nonblocking dispatch source scenarios authored, NOT_EXECUTED");
