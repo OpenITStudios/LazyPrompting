@@ -1,6 +1,6 @@
-// ChatGPT composer candidate: SOURCE ONLY, intentionally not imported by the
+// Chat composer candidate: SOURCE ONLY, intentionally not imported by the
 // shipped fixture extension, installed WebView2, or production MCP gateway.
-// It is *not* a supported consumer ChatGPT automation transport. This module
+// It is *not* a supported consumer chat automation transport. This module
 // never accesses assistant responses, private endpoints, cookies or transcripts.
 
 const WORKSPACE = /^workspace-(0[1-9]|10)$/;
@@ -17,7 +17,7 @@ const SEND_SELECTORS = [
   'button[type="submit"]',
 ];
 
-const isChatGptOrigin = url => {
+const isSelectedChatOrigin = url => {
   try {
     const u = new URL(url);
     return u.protocol === 'https:' && u.hostname === 'chatgpt.com' &&
@@ -55,10 +55,10 @@ function insertText({document, editor, text}) {
   return currentText(editor) === text;
 }
 
-export function createChatGptSendCandidate({document, pageUrl, authorize, verifyCompletion}={}) {
-  if (!document || !isChatGptOrigin(pageUrl) || typeof authorize !== 'function' ||
+export function createChatSendCandidate({document, pageUrl, authorize, verifyCompletion}={}) {
+  if (!document || !isSelectedChatOrigin(pageUrl) || typeof authorize !== 'function' ||
       typeof verifyCompletion !== 'function')
-    throw new Error('TRUSTED_CHATGPT_SITE_ADAPTER_UNAVAILABLE');
+    throw new Error('TRUSTED_CHAT_SITE_ADAPTER_UNAVAILABLE');
   const attempted = new Set();
   const pending = new Set();
   const outstanding = new Map();

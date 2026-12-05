@@ -1,4 +1,4 @@
-// Read-only source-graph regression, not Rust compile or native ChatGPT QA.
+// Read-only source-graph regression, not Rust compile or native chat service QA.
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {resolve,dirname} from "node:path";
@@ -25,7 +25,7 @@ for(const name of ["chat_bookmark_status","save_chat_bookmark",
  yes(!stdio.includes('chat_bookmarks::'+name),"bookmark stays outside installed MCP catalog");
 }
 yes(bookmark.includes('webview.label() != "main"'),"only main window can bookmark");
-yes(bookmark.includes('url.host_str() != Some("chatgpt.com")'),"exact ChatGPT host");
+yes(bookmark.includes('url.host_str() != Some("chatgpt.com")'),"exact chat service host");
 yes(bookmark.includes('url.scheme() != "https"'),"TLS only");
 yes(bookmark.includes('url.query().is_some()'),"query excluded, including temporary chat");
 yes(bookmark.includes('url.fragment().is_some()'),"fragment excluded");
@@ -37,7 +37,7 @@ yes(bookmark.includes('MoveFileExW'),"Windows atomic source publish");
 yes(bookmark.includes('BOOKMARK_INVALID'),"corrupt persisted input rejected");
 yes(bookmark.includes('sessionVerified":false'),"navigation is not account/session attestation");
 yes(!bookmark.includes('document.querySelector') && !bookmark.includes('document.cookie') &&
-    !bookmark.includes('chatgpt-send-candidate'),"no ChatGPT page extraction");
+    !bookmark.includes('chat-send-candidate'),"no chat service page extraction");
 const start=pipe.indexOf('value["manualChatAction"]');
 const end=pipe.indexOf('let request=serde_json::from_value::<BrowserRequest>(value)',start);
 yes(start>0&&end>start,"manual chat action has a distinct branch");
@@ -64,7 +64,7 @@ for(const handler of ["saveChatBookmark","reopenChatBookmark","forgetChatBookmar
 }
 yes(css.includes(".lp-chat-bookmark-actions"),"desktop recovery layout");
 // A URL-only, native-operator deletion workflow must reuse the existing
-// bookmark and PromptOutbox. Source wiring is not Windows/ChatGPT QA.
+// bookmark and PromptOutbox. Source wiring is not Windows/chat service QA.
 const host=read("apps/desktop/src-tauri/src/gateway_session.rs");
 const gateway=read("src/gateway/mcp-gateway.mjs");
 const chatCleanupRead=["review_previous_chat_cleanup","settle_previous_chat_cleanup"];
@@ -125,7 +125,7 @@ yes(bookmark.includes("crate::operator_confirmation::confirm("),
  "separate native user confirmation");
 yes(bookmark.includes("serverDeletionVerified")&&
  !bookmark.includes('serverDeletionVerified":true'),
- "no claim of ChatGPT server deletion verification");
+ "no claim of chat service server deletion verification");
 yes(bookmark.includes('action=="REPORTED_DELETED"')&&
  bookmark.includes('action=="KEEP"'),
  "delete report and keep remain distinct");
@@ -148,9 +148,9 @@ yes(ui.includes('onclick={()=>settlePreviousChatCleanup("KEEP")}')&&
  "cleanup UI does not automatically issue a deletion action");
 yes(!ui.includes('fetch("/backend-api')&&
  !bookmark.includes('/backend-api/'),
- "no ChatGPT private API delete transport");
+ "no chat service private API delete transport");
 
 yes(read("docs/operations/current-state.md").includes("This is the **single active continuation owner**"),
  "canonical active status file remains the single continuation owner");
 console.log("Chat bookmark/handoff source graph: PASS ("+checks+
- " checks; no Rust compilation, browser use or ChatGPT acceptance)");
+ " checks; no Rust compilation, browser use or chat service acceptance)");

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createChatGptSendCandidate} from '../src/browser/chatgpt-send-candidate.mjs';
+import {createChatSendCandidate} from '../src/browser/chat-send-candidate.mjs';
 let count=0;
 const eq=(a,b,msg)=>{assert.equal(a,b,msg);count++;};
 function fixture({contenteditable=false, existing='', disabled=false, authorized=true}={}){
@@ -14,7 +14,7 @@ function fixture({contenteditable=false, existing='', disabled=false, authorized
     return null;
   },execCommand(command,_show,text){if(contenteditable&&command==='insertText'){editor.textContent+=text;return true;}return false;}};
   let grants=0;
-  const api=createChatGptSendCandidate({document,pageUrl:'https://chatgpt.com/',
+  const api=createChatSendCandidate({document,pageUrl:'https://chatgpt.com/',
     authorize:async()=>{grants++;return authorized;},verifyCompletion:async()=>authorized});
   return {api,editor,button,get grants(){return grants;}};
 }
@@ -48,23 +48,23 @@ eq((await f.api.submit({...args,workspaceId:'workspace-99'})).reason,'INVALID_PR
 eq((await f.api.submit({...args,text:''})).reason,'INVALID_PROMPT_SCOPE','empty input rejected');
 eq((await f.api.submit({...args,epoch:0})).reason,'INVALID_PROMPT_SCOPE','epoch required');
 eq(f.grants,0,'no grants on invalid input');
-assert.throws(()=>createChatGptSendCandidate({document:f.editor,pageUrl:'https://evil.example/',authorize:async()=>true,verifyCompletion:async()=>true}),/UNAVAILABLE/);count++;
-assert.throws(()=>createChatGptSendCandidate({document:f.editor,pageUrl:'https://chatgpt.com.evil/',authorize:async()=>true,verifyCompletion:async()=>true}),/UNAVAILABLE/);count++;
-assert.throws(()=>createChatGptSendCandidate({document:f.editor,pageUrl:'https://chatgpt.com/',authorize:true}),/UNAVAILABLE/);count++;
+assert.throws(()=>createChatSendCandidate({document:f.editor,pageUrl:'https://evil.example/',authorize:async()=>true,verifyCompletion:async()=>true}),/UNAVAILABLE/);count++;
+assert.throws(()=>createChatSendCandidate({document:f.editor,pageUrl:'https://chatgpt.com.evil/',authorize:async()=>true,verifyCompletion:async()=>true}),/UNAVAILABLE/);count++;
+assert.throws(()=>createChatSendCandidate({document:f.editor,pageUrl:'https://chatgpt.com/',authorize:true}),/UNAVAILABLE/);count++;
 for(const tempUrl of [
   'https://chatgpt.com/?temporary-chat=true',
   'https://chatgpt.com/?x=1&Temporary-Chat=false',
   'https://chatgpt.com/?temporary_chat=1',
   'https://chatgpt.com/?temporary%2Dchat=1',
 ]){
-  assert.throws(()=>createChatGptSendCandidate({document:f.editor,pageUrl:tempUrl,
+  assert.throws(()=>createChatSendCandidate({document:f.editor,pageUrl:tempUrl,
     authorize:async()=>true,verifyCompletion:async()=>true}),/UNAVAILABLE/);
   count++;
 }
 let completeAuthorization;
 const deferredAuth=new Promise(resolve=>{completeAuthorization=resolve;});
 const r=fixture();
-const race=createChatGptSendCandidate({document:{querySelector:()=>r.editor},pageUrl:'https://chatgpt.com/',
+const race=createChatSendCandidate({document:{querySelector:()=>r.editor},pageUrl:'https://chatgpt.com/',
   authorize:()=>deferredAuth,verifyCompletion:async()=>true});
 const first=race.submit(args);
 eq((await race.submit({...args,promptId:'turn-2'})).reason,'WORKSPACE_PROMPT_PENDING','concurrent authorization locked');

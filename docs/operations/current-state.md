@@ -2,17 +2,17 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** product-terminology — active documentation normalization; previous optimization source phase closed (stage 11).
+**Work:** product-terminology — isolated chat candidate rename; previous optimization source phase closed (stage 11).
 **State:** source-only terminology work; previous optimization remains CANDIDATE_FOR_CONTROLLED_LOCALTEST, with no runtime acceptance.
 
 ## Product terminology scope
 
-The operator approved neutral product terminology on 5 December 2026. This increment normalizes the primary product documentation, local policy, desktop controller labels and messages, native manual handoff/bookmark text and chat-goal widget notices; remaining UI text, internal paths, source symbols and documentation consumers require coordinated review before renaming. Preserve external protocol/origin literals, shared-standard identities, original evidence, existing behavior and all holds. No provider expansion or runtime authorization is implied.
+The operator approved neutral product terminology on 5 December 2026. This increment normalizes the primary product documentation, local policy, desktop controller labels and messages, native manual handoff/bookmark text and chat-goal widget notices; the isolated, inactive chat-send candidate and its direct regression test, npm script, preflight and documented current consumers are renamed together. Other internal paths, source symbols and documentation consumers remain pending. Historical fixture reports retain original source paths. Full branch-wide content coverage is not established. Preserve external protocol/origin literals, shared-standard identities, original evidence, existing behavior and all holds. No provider expansion or runtime authorization is implied.
 
 ## Selected product and holds
 
 - [Stable product context](../../CONTEXT.md) and [local project policy](../../.agent-standard/project-policy.md) remain authoritative for target and execution restrictions.
-- Ordinary persistent chat service Chat, ten logical workspaces, MCP/Code Mode-first; Tauri is an optional manual control, configuration, monitoring and emergency STOP surface. Preserve the four public MCP tools and their distinct native/gateway catalogs.
+- Ordinary persistent chat on the selected provider, ten logical workspaces, MCP/Code Mode-first; Tauri is an optional manual control, configuration, monitoring and emergency STOP surface. Preserve the four public MCP tools and their distinct native/gateway catalogs.
 - Official Helium is the sole target workspace browser; browser owns tabs, profile, navigation and resource management. Rust owns admission, workspace binding, leases, recovery and STOP. Keep the existing internal Node gateway, deterministic supervisor, canonical checkpoint/outbox. WebView2 remains the Tauri shell renderer; embedded workspace consumers are legacy pending compatible migration.
 - Preserve limited Codex V1 and read-only V2. No worker dispatch expansion, credential migration, independent scheduler/store, routine human pairing, UI/UX redesign or unapproved production consumer transport.
 - Prompt Workflow remains an intended capability, not a manual-only product restriction. Explicit operator submission, user-supplied reply transfer, local extension communication and synthetic fixtures remain distinct from unattended consumer send/extraction. Gate 0 and atomic execution admission remain blocked. Do not treat metadata, probe output, a manual draft or a model proposal as permission.
