@@ -2,40 +2,40 @@
 
 **Active migration (3 December 2026):** Tauri/Rust + Svelte remains the application shell; official Helium is the sole target workspace browser. The Lightpanda backend, native preview UI, Codex preview tools and optional Playwright browser launch paths have been removed from active source; references below describe historical work. Embedded WebView2 workspaces remain legacy source pending removal, not the target design or a verified Helium workflow. WebView2 remains required for the Windows Tauri shell. See the [current state](docs/operations/current-state.md) for migration progress and proof limits.
 
-**Ten browser workspaces for ordinary ChatGPT chats on Windows.**
+**Ten browser workspaces for ordinary chats on the selected provider on Windows.**
 
 > Development branch: `Local`. `main` stays stable; the historical `Harness` branch is retained. Selected Windows behavior has been exercised in earlier recorded tests, but a committed source tree is not a production release or proof of full installed ten-workspace acceptance. See [current state](docs/operations/current-state.md) and [historical evidence](docs/operations/history/2026-11-10-full-checkpoint.md).
 
 ## Product goal
 
-The operator sets a goal and a stop condition. The intended browser loop sends a prompt to ChatGPT, waits for the complete reply, and uses that reply and the project context recorded in GitHub to send the next relevant prompt in the same chat. It stops at the goal or the operator's stop condition. The automated loop is currently unavailable. See the [product contract and current transport limits](docs/architecture/universal-chatgpt-workflow.md).
+The operator sets a goal and a stop condition. The intended browser loop sends a prompt to the selected chat, waits for the complete reply, and uses that reply and the project context recorded in GitHub to send the next relevant prompt in the same chat. It stops at the goal or the operator's stop condition. The automated loop is currently unavailable. See the [product contract and current transport limits](docs/architecture/universal-chatgpt-workflow.md).
 
 A source-only approved-goal foundation now validates a bounded Goal Contract,
 persists it inside the existing native-host-injected checkpoint, and binds its
 revision to the existing workspace registry under a separate native approval.
 It starts **PAUSED / chat UNBOUND**, with read-only Codex/worker review candidates
-and no automatic ChatGPT send, reply extraction or permission to dispatch.
+and no automatic chat service send, reply extraction or permission to dispatch.
 The new `test:goal-contract-guardian` cases are authored for the later manual
 Windows source preflight, not executed on this revision. See the
 [goal product contract](docs/architecture/universal-chatgpt-workflow.md).
 
-## One lightweight ChatGPT Companion (source-only)
+## One lightweight LazyPrompting Companion (source-only)
 
 The active Helium target is one canonical MV3 **LazyPrompting Companion**
 package: a compact in-chat toolbar, six recent mounted turns, an optional
 Usage Meter scalar estimate, a structural chat count, advisory status,
 manual Retry/New Chat and an observed response timer. Companion itself has
-no periodic polling, background worker, private ChatGPT API, network
+no periodic polling, background worker, private chat service API, network
 interception, transcript storage or additional AI model. Old turns stay in
 the DOM; hiding them is not proof of memory savings.
 
 The Context estimate retains the separate Usage Meter scalar signal, not the
 actual model context window. If the signal is unavailable the estimate stays
 unknown. The 4M estimate warning is advisory only. The meter is optional,
-not bundled, and never required for AutoPrompt. A replacement requires
+not bundled, and never required for Prompt Workflow. A replacement requires
 comparative evidence of improved accuracy and efficiency.
 Native Work retains its independent host-owned permission, outbox and STOP
-boundaries; AutoPrompt transport is not connected. Legacy desktop asset
+boundaries; Prompt Workflow transport is not connected. Legacy desktop asset
 paths are retained. See the [Companion contract](apps/desktop/browser-extension/chatgpt-composer/README.md)
 and [Helium setup](apps/desktop/browser-extension/helium/README.md).
 Current runtime and performance acceptance are **NOT_EXECUTED**.
@@ -43,7 +43,7 @@ Current runtime and performance acceptance are **NOT_EXECUTED**.
 ## Delete Previous Chat after successful rollover — source-only
 
 The existing native `chat-bookmarks` record retains **one exact previous
-ordinary ChatGPT URL** only after an **explicit rollover preparation**
+ordinary chat service URL** only after an **explicit rollover preparation**
 on Chat A and an operator save of Chat B in the same workspace. An ordinary
 bookmark change is not a deletion candidate. Marking a chat Full prepares
 rollover in the same action; proactive moves use one **Prepare New Chat +
@@ -57,7 +57,7 @@ The Work panel now presents one derived sequence: **Bind → Monitor →
 Recover/Reconcile → Cleanup**. This is presentation only; it never grants
 permission to send or delete. A changed bookmark is refused if the original
 canonical PromptOutbox has unresolved effects, a native manual handoff draft
-is pending, or its native review mutex is busy. The protected ChatGPT page
+is pending, or its native review mutex is busy. The protected chat service page
 URL is checked again after the preflight, rather than binding a chat that
 navigated during review.
 
@@ -74,14 +74,14 @@ It never navigates away from the protected Chat B main tab. The supporting-tab
 operation reports failure rather than implying the old chat was opened; the
 operator may copy the reviewed URL for manual use. After a locally reported
 deletion, the application only attempts to close its known review tab when
-the tab registry and active ChatGPT URL still match; otherwise it leaves
+the tab registry and active chat service URL still match; otherwise it leaves
 other tabs untouched.
 
-ChatGPT deletion is **manual** using the service's menu and final confirmation.
+Chat deletion is **manual** using the service's menu and final confirmation.
 The first Windows review now persists an operator-reviewed receipt for
 the exact A → B pair inside the same bookmark record. Without that review,
 **I deleted old chat** is refused; the review remains valid across a native
-app restart only for that exact pair. After deleting through ChatGPT, the
+app restart only for that exact pair. After deleting through the chat service, the
 operator selects **I deleted old chat** and confirms the exact old URL. The
 application then clears the local cleanup candidate with the label
 `OPERATOR_REPORTED_DELETED`. This is not independent server verification;
@@ -90,9 +90,9 @@ delete, archive, bulk operation, account API call, session interception,
 background service, additional plugin or model has been introduced.
 
 Existing native Send once and FULL guards remain unchanged. A clean
-outbox is necessary but **not** independent GitHub or ChatGPT completion
+outbox is necessary but **not** independent GitHub or chat service completion
 proof; the operator must explicitly review those facts. No native Windows,
-WebView2 or live ChatGPT deletion tests have been performed.
+WebView2 or live Chat deletion tests have been performed.
 
 ## Architecture at a glance
 
@@ -105,7 +105,7 @@ WebView2 or live ChatGPT deletion tests have been performed.
 | Supervisor and lifecycle | `src/supervisor/`, `src/prompt/`, `src/runtime/` | Checkpoints, decisions, workspaces, durable recovery and STOP |
 | Worker and browser integrations | `src/transport/`, `src/agent/`, `src/browser/`, `src/integrations/` | Codex V1, source-only provider-neutral V2, browser adapters and independently verified evidence |
 | Authority | `src/governance/`, native Rust host | Host-owned permission, single-use grants and replay safeguards |
-| Compatibility and experiments | `src/mcp/` | Legacy Node MCP and opt-in synthetic ChatGPT transport probe, **not** production desktop entrypoints |
+| Compatibility and experiments | `src/mcp/` | Legacy Node MCP and opt-in synthetic chat service transport probe, **not** production desktop entrypoints |
 
 Both current MCP facades use `status`, `search_capabilities`, `describe_capability`, `invoke_capability`, but their catalogs, processes and trust conditions differ. [MCP architecture](mcp/ARCHITECTURE.md) is the canonical map. WebView2 and Lightpanda are separate browser runtimes. The optional
 local-preview Node Lightpanda adapter has a read-only
@@ -120,7 +120,7 @@ proven LLM-token savings or action authority. The native Windows source now also
 explicit, host-approved local-preview `index` action using a
 distinct one-use grant. It has **no native cursor**, and installed
 runtime support is NOT_EXECUTED. This is not public-site browser
-automation, Code Mode page access, or an authorized ChatGPT
+automation, Code Mode page access, or an authorized chat service
 transport.
 The opt-in `lightpanda.review` capability adds one host-admitted
 read-only target check, re-reading the current preview and validating
@@ -142,12 +142,12 @@ Lightpanda, native CDP or independent QA validation; do not infer installed
 browser usability. The indexed JavaScript adapter remains read-only and
 Code Mode/Agent V2 still cannot operate a browser.
 
-**Outbox boundary:** Codex goal tasks and ordinary ChatGPT workspaces
+**Outbox boundary:** Codex goal tasks and ordinary chat service workspaces
 are independent actors with separate outboxes. The Codex runner
 rejects cross-surface task-file records; a deliberately shared
 future workflow requires separate native binding and admission. A post-dispatch unknown result deliberately
 holds further actions pending independent reconciliation. This is not a
-public-site AI browser, and it does not automate consumer ChatGPT. See
+public-site AI browser, and it does not automate consumer chat. See
 [prompt outbox ownership](docs/architecture/prompt-outbox-and-observation.md).
 See [AI browser efficiency gate](docs/architecture/desktop-multi-browser-product.md).
 
@@ -172,22 +172,22 @@ scope (not the legacy Codex V1 approval marker).
 The first native effect broker action is a single terminal
 `tools.handoff.prepare({goal,acceptance,...})` under a pre-owned
 `handoffWorkspaceId`. It puts a manual draft in the existing native inbox,
-returns only a fingerprint, and never sends a ChatGPT message.
+returns only a fingerprint, and never sends a chat service message.
 With the same pre-owned workspace lease, `tools.handoff.reconcile()`
 can inspect the canonical native pending inbox (fingerprint/status only)
 before a manual retry decision. `tools.handoff.continue({previousFingerprint,
 reply,nextStep?})` can now atomically replace **only** the matching
 pending draft using client-supplied, unverified reply text. The desktop's
 operator-pasted reply uses that same native inbox; both paths require
-manual review and neither can retrieve or verify a ChatGPT answer. Its `SESSION_MEMORY` status is **not**
+manual review and neither can retrieve or verify a chat service answer. Its `SESSION_MEMORY` status is **not**
 durable across desktop restarts; `EMPTY_UNVERIFIED` never proves a
 previous effect did not occur.
 An authenticated Codex MCP client can now use the **read-only**
 `tools.handoff.review({previousFingerprint,context,assessment})`
 Code Mode builtin to check its proposed answer to an operator-pasted
-ChatGPT reply against the **current native pending draft**. Accepted
+chat service reply against the **current native pending draft**. Accepted
 candidates are marked `REVIEW_CANDIDATE` and require human review;
-they are not new drafts, verified ChatGPT turns, or permission grants.
+they are not new drafts, verified chat service turns, or permission grants.
 If review and terminal `handoff.continue` share one Code Mode program,
 the nextStep must equal the validated candidate exactly. A stale or
 unbound fingerprint, denied review, oversize recommendation, or native
@@ -202,8 +202,8 @@ In a reviewed same-program continuation, **both** the original pasted
 reply and the validated nextStep must match before native staging;
 the existing 3000-byte reply and 800-byte nextStep limits apply.
 A missing reply, critical issue, cosmetic-only revision or unverifiable
-goal evidence cannot authorize blind ChatGPT continuation.
-The source has no unattended consumer-ChatGPT transport.
+goal evidence cannot authorize blind chat service continuation.
+The source has no unattended consumer chat transport.
 
 With an explicit operator-reviewed next step, the native follow-up draft
 now relies on the **same existing chat history** rather than sending the
@@ -218,18 +218,18 @@ A selected supporting tab's **HTTPS origin only** remains readable via
 `tools.workspace.location()` under the pre-existing workspace lease. It returns one bounded
 structured result instead of sending intermediate tool outputs into the model
 context. This is **source-only** until current-revision npm, Rust, packaging
-and installed security checks execute. Code Mode cannot navigate, inspect page contents, read ChatGPT conversations,
-write files, dispatch workers or automate consumer ChatGPT Web.
-A native manual draft is not an authenticated ChatGPT turn.
+and installed security checks execute. Code Mode cannot navigate, inspect page contents, read chat service conversations,
+write files, dispatch workers or automate consumer chat website.
+A native manual draft is not an authenticated chat service turn.
 See [Code Mode runtime](docs/architecture/code-mode-runtime.md).
 
 ## Evidence and readiness
 
 The [Windows localtest plan](docs/validation/windows-localtest-scenarios-2026-11-19.md) covers 25 scenarios across gates A–D. The [active checkpoint](docs/operations/current-state.md) records which scenarios ran and the exact source tested.
 
-Recorded Windows work includes installed WebView2/browser control checks, packaged/authenticated gateway checks, scoped Lightpanda tests, and distinct Codex turns and worktree verification. These were performed on earlier recorded source/builds; they are **not** rerun or re-certified by repository cleanup. Full installed ten-slot interactive acceptance, actual operator-dialog approvals in all combined paths, background ChatGPT Chat probe behavior, recovery gaps and production packaging remain explicitly bounded by the active checkpoint.
+Recorded Windows work includes installed WebView2/browser control checks, packaged/authenticated gateway checks, scoped Lightpanda tests, and distinct Codex turns and worktree verification. These were performed on earlier recorded source/builds; they are **not** rerun or re-certified by repository cleanup. Full installed ten-slot interactive acceptance, actual operator-dialog approvals in all combined paths, background chat-host probe behavior, recovery gaps and production packaging remain explicitly bounded by the active checkpoint.
 
-Experimental ChatGPT Chat/Work arithmetic probing via a custom MCP plugin is documented separately in [MCP usage](mcp/README.md). It does not authorize ChatGPT Web scraping or provide a production continuation transport.
+Experimental host Chat/Work arithmetic probing via a custom MCP plugin is documented separately in [MCP usage](mcp/README.md). It does not authorize chat website scraping or provide a production continuation transport.
 
 ## Repository development
 
@@ -246,7 +246,7 @@ npm run test:gateway-stage-verify # fixture-only test of the staging checksum ch
 npm run preflight:gateway-stage  # read-only package-input checksum/parity gate, NOT a build
 ```
 
-No command above is evidence of a successful run until it has actually been executed on the target revision. A historical manual Windows Actions workflow is present, but **do not dispatch GitHub Actions/cloud CI as a substitute for local-PC validation** under the current project policy. Use the [Windows localtest scenarios](docs/validation/windows-localtest-scenarios-2026-11-19.md) on an explicitly selected, real Windows PC agent with an exact pinned `Local` SHA. The [Windows gate reference](docs/validation/localtest-readiness.md) separates source preflight, staged NSIS/installed MCP acceptance, and the still-unsupported unattended ChatGPT Web transport.
+No command above is evidence of a successful run until it has actually been executed on the target revision. A historical manual Windows Actions workflow is present, but **do not dispatch GitHub Actions/cloud CI as a substitute for local-PC validation** under the current project policy. Use the [Windows localtest scenarios](docs/validation/windows-localtest-scenarios-2026-11-19.md) on an explicitly selected, real Windows PC agent with an exact pinned `Local` SHA. The [Windows gate reference](docs/validation/localtest-readiness.md) separates source preflight, staged NSIS/installed MCP acceptance, and the still-unsupported unattended chat website transport.
 
 ## Navigation and policy
 
@@ -262,7 +262,7 @@ Source work and runtime readiness must be reported separately.
 
 The existing shared WebView2 profile already supports source-approved
 extensions in tightly scoped opt-in modes. However the third-party
-ChatGPT Usage Meter reads undocumented internal ChatGPT endpoints,
+The external Usage Meter reads undocumented internal provider endpoints,
 session tokens and response streams. It is **not** bundled, installed,
 polled, licensed for redistribution here or treated as a verified
 conversation capacity signal.
@@ -276,34 +276,34 @@ Windows-local `chat-bookmarks` record persists the confirmed chat's
 digest across a new saved bookmark; the native `operator_send_once`
 path rechecks it before reservation and atomically with queuing a UI
 action, so a marked-full chat cannot be sent to through that native
-control. The operator may still interact with ChatGPT Web manually;
+control. The operator may still interact with chat website manually;
 this is not a site-wide or authenticated server block.
 
 A one-click **Copy recovery request for Codex** prepares a data-only
 request that asks Codex to recover the original approved goal and
-canonical project checkpoint before drafting the next ordinary ChatGPT
+canonical project checkpoint before drafting the next ordinary chat service
 opening. It does not fabricate the original chat response, move
 bookmarks or automatically create or send a new chat. The user manually
-starts a new non-temporary ChatGPT conversation, reviews/sends the
+starts a new non-temporary chat service conversation, reviews/sends the
 Codex-generated bootstrap and saves its exact new URL. The original
 PromptOutbox and existing manual recovery still hold unknown sends;
 switching chats does not imply resolution or new permissions.
 
 All functionality above is **SOURCE_COMMITTED / TEST_AUTHORED_NOT_RUN**,
-not an installed Windows/WebView2 test, live ChatGPT transport,
+not an installed Windows/WebView2 test, live chat service transport,
 independently measured token estimate, usage reduction or automatically
 detected thread exhaustion.
 
-## Online ChatGPT prompting (operator-controlled)
+## Online chat service prompting (operator-controlled)
 
-WebView2 already opens real online ChatGPT sessions. One operator
+WebView2 already opens real online chat service sessions. One operator
 may use `Send once` for a reviewed draft **only after saving the
 exact existing ordinary** `https://chatgpt.com/c/<uuid>` conversation
 link in that workspace. Rust rejects a missing/foreign/homepage/
 temporary-chat target and the queued page action rechecks the full
 saved URL to prevent accidental cross-chat delivery. The user must
 still review the actual conversation and supply the response for
-continuation. This does not enable AI to extract ChatGPT answers
+continuation. This does not enable AI to extract chat service answers
 or automate unattended consumer Web prompting.
 
 A repository-scoped first prompt must provide the full GitHub URL, work
@@ -315,7 +315,7 @@ Codex's semantic review callback is **not connected** to an installed runtime:
 all suggestions are still drafts requiring operator review and the existing
 native permission/replay controls.
 
-## Efficient ChatGPT status monitoring
+## Efficient chat service status monitoring
 
 The in-app, **control-only** watch now uses adaptive checks instead
 of a permanent six-second interval. With no watched conversation,
@@ -330,19 +330,19 @@ acceptance remain unverified.
 
 ## Durable operator prompt replay protection
 
-The operator-only ChatGPT `Send once` path now reserves its
+The operator-only chat service `Send once` path now reserves its
 exact workspace, saved ordinary conversation and reviewed
 prompt **before** asking WebView2 to perform the one-shot UI
 action. The original app-local `PromptOutbox` holds only
 digests and an opaque attempt ID (no chat URL or prompt text).
 A second attempt of the same combination is rejected across
 desktop restarts. Each durable record remains
-`ATTEMPT_UNVERIFIED`: it does not prove ChatGPT delivery,
+`ATTEMPT_UNVERIFIED`: it does not prove chat service delivery,
 response completion or QA. Distinct operator-reviewed followups
 still use the existing manual continuation and permissions.
 Native/Windows integration tests were not run for this source.
 
-## Manually reviewed ChatGPT follow-ups and recovery
+## Manually reviewed chat service follow-ups and recovery
 
 A pending explicit `Send once` attempt now blocks another
 prompt in the same workspace until operator review. When the
@@ -353,7 +353,7 @@ app-local PromptOutbox, then replaces the native draft.
 A different operator-reviewed follow-up (including identical
 literal text in a later turn) can then be sent through the
 same explicit user action. Neither UI hint nor model text
-claims that a ChatGPT reply was authenticated.
+claims that a chat service reply was authenticated.
 
 After desktop restart, session-memory drafts cannot be
 recreated from UI hints. A **I reviewed this chat**
@@ -363,7 +363,7 @@ one held attempt without reading response text or sending
 another prompt. Ambiguous records and stale file locks
 remain held pending safe reconciliation. This is
 SOURCE_COMMITTED/TEST_AUTHORED_NOT_RUN, not live Windows
-or full consumer ChatGPT automation acceptance.
+or full consumer chat automation acceptance.
 
 ## Safe recovery from an interrupted outbox write
 
@@ -377,7 +377,7 @@ previous lock holder must be demonstrably dead.
 Unidentified or live owners are never auto-cleared.
 
 This repairs only a stale filesystem lock: existing
-pending ChatGPT sends, approvals, manual review holds
+pending chat service sends, approvals, manual review holds
 and STOP conditions remain in force. There is no
 automatic retry or response extraction. The change
 is source-only; Windows/Node/actual crash recovery
@@ -393,7 +393,7 @@ only when the operator opens Activity or completes an
 explicit action, with a separate **Refresh send status**
 button; it adds no model polling cost. The review control is
 shown only for exactly one pending attempt and is labeled
-**I reviewed this chat**. It does not confirm that ChatGPT
+**I reviewed this chat**. It does not confirm that chat service
 delivered or answered a message.
 
 The original `PromptOutbox` now reports a busy concurrent
@@ -402,20 +402,20 @@ separate legitimate repeated reviewed history from two
 conflicting unresolved attempts. Latest Windows/native
 acceptance is still NOT_EXECUTED.
 
-## Official ChatGPT transport distinctions
+## Official chat service transport distinctions
 
 The official Workspace Agents API now supports beta **run status**
 reads (including terminal completed/failed states) for
 published, authorized Workspace Agents. The endpoint does **not**
 return the run's final answer text and is not an API for the
-existing ordinary consumer ChatGPT conversation. The separate
+existing ordinary consumer chat conversation. The separate
 Responses/Conversations API can return output from its own
 API conversation, but that would be a provider/product switch
 with separate credentials, usage and billing. Neither option
 is automatically enabled.
 
 LazyPrompting's capability gate explicitly rejects those
-products as substitutes for an arbitrary existing ChatGPT
+products as substitutes for an arbitrary existing chat service
 `/c/<uuid>` session. Supported ongoing behavior remains
 operator-reviewed response intake and a consented next prompt.
 See https://developers.openai.com/workspace-agents/trigger-runs
@@ -424,6 +424,6 @@ and https://developers.openai.com/api/docs/guides/conversation-state
 ## Codex subscription authentication
 
 LazyPrompting runs model work through the pinned Codex App Server signed in
-with ChatGPT. The transport checks the account before any model turn and
-requires ChatGPT login. Operator-reviewed ordinary ChatGPT handoffs remain
+with the provider account. The transport checks the account before any model turn and
+requires provider account login. Operator-reviewed ordinary chat service handoffs remain
 manual.

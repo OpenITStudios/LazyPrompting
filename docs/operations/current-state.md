@@ -2,16 +2,20 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** full-system-optimization — source phase closure (stage 11).
-**State:** SOURCE_COMMITTED / SOURCE_REVIEWED / TEST_AUTHORED_NOT_RUN; CANDIDATE_FOR_CONTROLLED_LOCALTEST. STOP at the source proof boundary; no runtime acceptance.
+**Work:** product-terminology — active documentation normalization; previous optimization source phase closed (stage 11).
+**State:** source-only terminology work; previous optimization remains CANDIDATE_FOR_CONTROLLED_LOCALTEST, with no runtime acceptance.
+
+## Product terminology scope
+
+The operator approved neutral product terminology on 5 December 2026. This increment normalizes the primary product documentation and local policy; remaining UI text, internal paths, source symbols and documentation consumers require coordinated review before renaming. Preserve external protocol/origin literals, shared-standard identities, original evidence, existing behavior and all holds. No provider expansion or runtime authorization is implied.
 
 ## Selected product and holds
 
 - [Stable product context](../../CONTEXT.md) and [local project policy](../../.agent-standard/project-policy.md) remain authoritative for target and execution restrictions.
-- Ordinary persistent ChatGPT Chat, ten logical workspaces, MCP/Code Mode-first; Tauri is an optional manual control, configuration, monitoring and emergency STOP surface. Preserve the four public MCP tools and their distinct native/gateway catalogs.
+- Ordinary persistent chat service Chat, ten logical workspaces, MCP/Code Mode-first; Tauri is an optional manual control, configuration, monitoring and emergency STOP surface. Preserve the four public MCP tools and their distinct native/gateway catalogs.
 - Official Helium is the sole target workspace browser; browser owns tabs, profile, navigation and resource management. Rust owns admission, workspace binding, leases, recovery and STOP. Keep the existing internal Node gateway, deterministic supervisor, canonical checkpoint/outbox. WebView2 remains the Tauri shell renderer; embedded workspace consumers are legacy pending compatible migration.
 - Preserve limited Codex V1 and read-only V2. No worker dispatch expansion, credential migration, independent scheduler/store, routine human pairing, UI/UX redesign or unapproved production consumer transport.
-- AutoPrompt remains an intended capability, not a manual-only product restriction. Explicit operator submission, user-supplied reply transfer, local extension communication and synthetic fixtures remain distinct from unattended consumer send/extraction. Gate 0 and atomic execution admission remain blocked. Do not treat metadata, probe output, a manual draft or a model proposal as permission.
+- Prompt Workflow remains an intended capability, not a manual-only product restriction. Explicit operator submission, user-supplied reply transfer, local extension communication and synthetic fixtures remain distinct from unattended consumer send/extraction. Gate 0 and atomic execution admission remain blocked. Do not treat metadata, probe output, a manual draft or a model proposal as permission.
 - No CI dispatch, release, deployment or user-PC validation in CHATGPT_GITHUB. Local validation requires a separate authorized transition. Current tests/build/install/performance: NOT_EXECUTED.
 
 ## Active Helium-only desktop migration (3 December 2026)
@@ -45,7 +49,7 @@ Historical observations (4 December, isolated/synthetic, not current HEAD proof)
 - Ten real native MCP/Helium metadata bindings with scoped advisories; release workspace 01 denied observation while 02 remained valid. Concurrent binding initially failed, then bounded queue and serialized preflight produced ten distinct bindings in three diagnostic and two clean runs.
 - Restart required fresh leases; synthetic URLs rebound. STOPPED workspace 09 and uncertain workspace 10 rejected binding, checkpoint bytes unchanged, other eight rebound. Cold activation of temporary fixture extension previously failed.
 - Local synthetic manual Retry and New Chat behaved as scoped; untrusted click ignored, other workspace unaffected. Context threshold advisories observed at 3,600,000 / 4,000,000 / 3,599,999, without automation.
-- Loopback fixture session host completed two correlated prompt/reply cycles, rejected duplicate task and third task after STOP; policy/session rechecks added after reservation-race regressions. No production ChatGPT send/extraction.
+- Loopback fixture session host completed two correlated prompt/reply cycles, rejected duplicate task and third task after STOP; policy/session rechecks added after reservation-race regressions. No production chat service send/extraction.
 - Rebuilt NSIS archive inspected for gateway executable, manifest and entrypoint; daily installation not replaced. Earlier advisory installer omitted gateway. Keep verified staged gateway resource checks.
 - [Full pre-optimization checkpoint at original revision](https://github.com/OpenITStudios/LazyPrompting/blob/e924bb5dba86ea5d2ce212b4dc81a42d245e58ba/docs/operations/current-state.md) retains exact chronology, caveats and proof pointers.
 
@@ -67,7 +71,7 @@ The authorized source-optimization workstream has completed its scoped increment
 
 **Final checklist:** [Active Windows / Helium PC-local gates](../validation/windows-localtest-scenarios-2026-11-19.md#checklist-aktif--5-desember-2026). Supersedes November fixture/provider procedures; preserves historical evidence. Local/cloud tests, build, install, live consumer transport and performance on the current SHA are NOT_EXECUTED.
 
-**STOP / next decision:** the next material evidence must come from a separately selected and authorized LOCAL_PC_AGENT on the exact current Local SHA. Do not ask for incremental test execution from ChatGPT source, dispatch CI, open Gate 0, release, remove still-used legacy consumers or redesign UI. Existing open Codex/Helium daily integration and execution-admission issues above remain held. Resume source work only on a demonstrated material issue or a new authorized goal. No new version, dependencies, runtime owner or state store.
+**Optimization STOP / next decision:** the next material evidence must come from a separately selected and authorized LOCAL_PC_AGENT on the exact current Local SHA. Do not ask for incremental test execution from the remote source connector, dispatch CI, open Gate 0, release, remove still-used legacy consumers or redesign UI. Existing open Codex/Helium daily integration and execution-admission issues above remain held. Resume source work only on a demonstrated material issue or a new authorized goal. No new version, dependencies, runtime owner or state store.
 
 ## Earlier Windows desktop QA — 21 November 2026
 
