@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
+import {runInNewContext} from "node:vm";
 import {nextChatWatchDelay,selectChatWatch,CHAT_WATCH_MAX_MS} from "../apps/desktop/src/app/chat-status-watch.mjs";
 import {projectBrowserWorkSummary} from "../apps/desktop/src/app/browser-work-summary.mjs";
 import {createWorkspaceState,applyWorkspaceAction,listVisibleWorkspaces,readWorkspaceState} from "../apps/desktop/src/app/workspace-controller.mjs";
@@ -203,6 +204,50 @@ assert.ok(ui.includes('document.addEventListener("visibilitychange"'));
 assert.ok(ui.includes('document.removeEventListener("visibilitychange"'));
 assert.ok(ui.includes("window.clearTimeout(chatWatchTimer)"));
 assert.ok(ui.includes("chatWatchInFlight=true"));
+// Exercise the actual timer policy with a fake clock and native reader.
+// This is a source regression, not a Windows timer/runtime test.
+const timerSource=ui.slice(ui.indexOf(" function refreshChatWatchTimer(){"),
+ ui.indexOf(" scheduleChatWatch=refreshChatWatchTimer;"));
+const watchTimerFixture=runInNewContext(`
+ let active=true,nativeDesktop=true,chatWatchInFlight=false,lastChatWatchPollAt=null;
+ let chatWatchTimer=null,chatWatchDueAt=null,now=1000000,nextId=0,sets=0,clears=0,reads=0;
+ let chatWatching={"workspace-01":{startedAt:now,dueAt:now+3000,checks:0}};
+ let mountedSlots=["workspace-01"],checkingChatStatus={},operatorSending={};
+ const document={hidden:false},responseHints={},chatWatchNotice={};
+ const Date={now:()=>now};
+ const timers=new Map();
+ const window={setTimeout:(fn,delay)=>{sets++;timers.set(++nextId,{fn,delay});return nextId;},
+  clearTimeout:id=>{clears++;timers.delete(id);}};
+ const inspectChatStatus=async()=>{reads++;delete chatWatching["workspace-01"];};
+ ${timerSource}
+ ({refresh:refreshChatWatchTimer,advance:ms=>{now+=ms;},
+  hide:()=>{document.hidden=true;refreshChatWatchTimer();},
+  show:()=>{document.hidden=false;refreshChatWatchTimer();},
+  changeDeadline:ms=>{chatWatching["workspace-01"].dueAt=now+ms;refreshChatWatchTimer();},
+  fire:()=>{const timer=timers.get(chatWatchTimer);timers.delete(chatWatchTimer);timer.fn();},
+  stats:()=>[sets,clears,timers.size,reads]})
+`,{selectChatWatch});
+watchTimerFixture.refresh();
+watchTimerFixture.advance(100);
+watchTimerFixture.refresh();
+assert.deepEqual(Array.from(watchTimerFixture.stats()),[1,0,1,0]);
+watchTimerFixture.changeDeadline(500);
+assert.deepEqual(Array.from(watchTimerFixture.stats()),[2,1,1,0]);
+watchTimerFixture.hide();
+assert.deepEqual(Array.from(watchTimerFixture.stats()),[2,2,0,0]);
+watchTimerFixture.show();
+assert.deepEqual(Array.from(watchTimerFixture.stats()),[3,2,1,0]);
+watchTimerFixture.advance(500);
+watchTimerFixture.fire();
+await Promise.resolve();
+await Promise.resolve();
+assert.deepEqual(Array.from(watchTimerFixture.stats()),[3,2,0,1]);
+const chatReadSource=ui.slice(ui.indexOf(" async function inspectChatStatus("),
+ ui.indexOf(" async function sendReviewedDraftOnce("));
+assert.ok(chatReadSource.includes("chatWatching[id]===watch&&!operatorSending[id]"));
+assert.ok(chatReadSource.includes("(companionEpoch[id]??0)===epoch"));
+assert.equal(chatReadSource.split("if(!isCurrent())return;").length-1,2);
+assert.ok(ui.includes("!mountedSlots.includes(workspaceState.selectedId))return;"));
 assert.ok(ui.includes("nextChatWatchDelay(receipt.state,watch.checks+1"));
 assert.ok(ui.includes("No automatic response was sent."));
 assert.ok(!ui.includes("window.setInterval("));

@@ -1077,7 +1077,11 @@
   }finally{companionSignalBusy[id]=false;}
  }
  async function inspectChatStatus(id:string=current.id){
-  if(!nativeDesktop||checkingChatStatus[id]||!mountedSlots.includes(id))return;
+  if(!nativeDesktop||checkingChatStatus[id]||operatorSending[id]||!mountedSlots.includes(id))return;
+  const epoch=companionEpoch[id]??0;
+  const watch=chatWatching[id];
+  const isCurrent=()=>mountedSlots.includes(id)&&
+   (companionEpoch[id]??0)===epoch&&chatWatching[id]===watch&&!operatorSending[id];
   checkingChatStatus[id]=true;
   try {
    const receipt=await invoke<{workspaceId:string;state:string;source:string;
@@ -1088,9 +1092,10 @@
       receipt.nextPromptAllowed!==false||
       !["WAITING","GENERATING","POSSIBLY_COMPLETED","ERROR","UNKNOWN"].includes(receipt.state))
     throw Error("INVALID_CHAT_STATUS_RECEIPT");
-   if(!mountedSlots.includes(id))return; // Closed view cannot revive stale state.
+   // Close/reopen, main navigation or a stopped/restarted watch invalidates
+   // the old asynchronous read. Never apply it to the new watch.
+   if(!isCurrent())return;
    responseHints[id]=receipt.state as "WAITING"|"GENERATING"|"POSSIBLY_COMPLETED"|"ERROR"|"UNKNOWN";
-   const watch=chatWatching[id];
    if(watch){
     if(!["WAITING","GENERATING"].includes(receipt.state)){
      delete chatWatching[id];
@@ -1112,8 +1117,9 @@
     }
    }
   } catch {
-   if(mountedSlots.includes(id))responseHints[id]="UNKNOWN";
-   if(chatWatching[id]){
+   if(!isCurrent())return;
+   responseHints[id]="UNKNOWN";
+   if(watch){
     delete chatWatching[id];
     chatWatchNotice[id]="Status unavailable; inspect the original chat before another action.";
    }
@@ -1666,17 +1672,27 @@
  // At most one native control-only read at a time. No timer while idle.
  // Pause on invisible desktop; resume only when the user sees the app.
  let chatWatchTimer:number|null=null;
+ let chatWatchDueAt:number|null=null;
  let chatWatchInFlight=false;
  let lastChatWatchPollAt:number|null=null;
  function refreshChatWatchTimer(){
-  if(chatWatchTimer!==null){window.clearTimeout(chatWatchTimer);chatWatchTimer=null;}
-  if(!active||!nativeDesktop||document.hidden||chatWatchInFlight)return;
-  const plan=selectChatWatch({watches:chatWatching,mounted:mountedSlots,
-   checking:checkingChatStatus,sending:operatorSending,
-   nowMs:Date.now(),lastPolledAtMs:lastChatWatchPollAt});
+  const now=Date.now();
+  const plan=active&&nativeDesktop&&!document.hidden&&!chatWatchInFlight
+   ?selectChatWatch({watches:chatWatching,mounted:mountedSlots,
+    checking:checkingChatStatus,sending:operatorSending,
+    nowMs:now,lastPolledAtMs:lastChatWatchPollAt}):null;
+  const dueAt=plan?now+plan.delayMs:null;
+  if(chatWatchTimer!==null){
+   // The callback selects again; the same deadline needs no replacement,
+   // even when another workspace becomes the earliest candidate.
+   if(dueAt!==null&&(dueAt===chatWatchDueAt||
+      (plan?.delayMs===0&&chatWatchDueAt!==null&&chatWatchDueAt<=now)))return;
+   window.clearTimeout(chatWatchTimer);chatWatchTimer=null;chatWatchDueAt=null;
+  }
   if(!plan)return;
+  chatWatchDueAt=dueAt;
   chatWatchTimer=window.setTimeout(()=>{
-   chatWatchTimer=null;
+   chatWatchTimer=null;chatWatchDueAt=null;
    if(!active||document.hidden)return;
    const next=selectChatWatch({watches:chatWatching,mounted:mountedSlots,
     checking:checkingChatStatus,sending:operatorSending,
@@ -1702,7 +1718,8 @@
  // Debounce ResizeObserver into one animation frame, reading latest bounds.
  let viewerResizeFrame:number|null=null;
  function queueViewerResize(){
-  if(viewerResizeFrame!==null||!active||!nativeDesktop||document.hidden)return;
+  if(viewerResizeFrame!==null||!active||!nativeDesktop||document.hidden||
+     !mountedSlots.includes(workspaceState.selectedId))return;
   viewerResizeFrame=window.requestAnimationFrame(()=>{
    viewerResizeFrame=null;
    if(!active||!nativeDesktop||document.hidden)return;
