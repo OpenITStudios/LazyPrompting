@@ -26,9 +26,15 @@ export class NonblockingDispatchCoordinator {
    // Revalidate every adaptive candidate against the current trusted snapshot.
    const guard=planNonblockingDispatch({...snapshot,cursor,maxDispatches:10,maxInFlight});
    if(!guard.ready)return {status:"BLOCKED",reason:guard.reason};
-   const eligible=new Set(guard.dispatch.map(x=>x.workspaceId+":"+x.sessionId));
-   if(decision.dispatch.some(x=>!eligible.has(x.workspaceId+":"+x.sessionId)))
+   const eligible=new Map(guard.dispatch.map(x=>[x.workspaceId,x.sessionId]));
+   if(!Number.isSafeInteger(maxDispatches)||maxDispatches<1||maxDispatches>10||
+      !Array.isArray(decision.dispatch)||decision.dispatch.length>Math.min(maxDispatches,eligible.size))
     return {status:"BLOCKED",reason:"ADAPTIVE_SNAPSHOT_STALE"};
+   for(const x of decision.dispatch){
+    if(!x||!eligible.has(x.workspaceId)||eligible.get(x.workspaceId)!==x.sessionId)
+     return {status:"BLOCKED",reason:"ADAPTIVE_SNAPSHOT_STALE"};
+    eligible.delete(x.workspaceId); // A candidate can occur only once per sweep.
+   }
   }
   if(!decision.ready)return {status:"BLOCKED",reason:decision.reason};
   const outcomes=[];
@@ -42,7 +48,10 @@ export class NonblockingDispatchCoordinator {
    let result;
    try{result=await this.dispatchGate.send(plan,{hostIdentity,maxConcurrent:maxInFlight});}
    catch{result={status:"RECONCILE_REQUIRED",reason:"DISPATCH_OUTCOME_UNKNOWN"};}
-   outcomes.push({...target,status:result?.status??"RECONCILE_REQUIRED",reason:result?.reason});
+   // An absent or unknown receipt cannot be treated as a clean denial.
+   if(!["SENT","NOT_SENT","RECONCILE_REQUIRED"].includes(result?.status))
+    result={status:"RECONCILE_REQUIRED",reason:"DISPATCH_OUTCOME_UNKNOWN"};
+   outcomes.push({...target,status:result.status,reason:result.reason});
    // Advance after SENT or uncertain delivery to avoid immediate re-targeting;
    // durable outbox must still prevent duplicate sends on restart.
    if(result?.status==="SENT"||result?.status==="RECONCILE_REQUIRED"){

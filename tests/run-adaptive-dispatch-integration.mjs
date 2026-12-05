@@ -15,4 +15,23 @@ const result=await coordinator.sweep({maxDispatches:2,maxInFlight:3});
 assert.equal(result.status,"SWEEP_COMPLETE");
 assert.deepEqual(sent,["w2"]);
 assert.equal(cursor,1);
+// Guard preserves tuple identity, per-sweep limits and unique candidates.
+for(const dispatch of [
+ [{workspaceId:"w2",sessionId:"s2"},{workspaceId:"w2",sessionId:"s2"}],
+ [{workspaceId:"w0",sessionId:"s0"},{workspaceId:"w1",sessionId:"s1"},{workspaceId:"w2",sessionId:"s2"}],
+ [{workspaceId:"w2",sessionId:"foreign"}],
+ Array(1)
+]){
+ coordinator.adaptiveSnapshot={inspect:async()=>({ready:true,dispatch})};
+ const held=await coordinator.sweep({maxDispatches:2,maxInFlight:3});
+ assert.equal(held.reason,"ADAPTIVE_SNAPSHOT_STALE");
+ assert.deepEqual(sent,["w2"]);
+ assert.equal(cursor,1);
+}
+const colonWorkspaces=[{workspaceId:"a:b",sessionId:"c",status:"READY"}];
+coordinator.readSnapshot=async()=>({workspaces:colonWorkspaces,
+ signals:[{...colonWorkspaces[0],trusted:true,code:"READY",responseTerminal:true}],pending:[]});
+coordinator.adaptiveSnapshot={inspect:async()=>({ready:true,dispatch:[{workspaceId:"a",sessionId:"b:c"}]})};
+assert.equal((await coordinator.sweep()).reason,"ADAPTIVE_SNAPSHOT_STALE");
+assert.deepEqual(sent,["w2"]);
 console.log("Adaptive dispatch integration source scenarios authored, NOT_EXECUTED");
