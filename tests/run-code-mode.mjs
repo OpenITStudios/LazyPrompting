@@ -466,6 +466,22 @@ const nativeCatalog={source:"NATIVE_MCP_CATALOG",capabilities:[
   invocableFromCode:false}
 ]};
 assert.equal(validateNativeCodeModeCatalog(nativeCatalog).capabilities.length,4);
+// Exact key membership is independent of order; inherited, hidden and
+// delimiter-combined keys cannot stand in for the required own fields.
+const reversedCatalog=Object.fromEntries(Object.entries(nativeCatalog).reverse());
+assert.deepEqual(validateNativeCodeModeCatalog(reversedCatalog),nativeCatalog);
+const inheritedCatalog=Object.assign(Object.create({source:nativeCatalog.source}),
+ {capabilities:nativeCatalog.capabilities});
+const hiddenCatalog={capabilities:nativeCatalog.capabilities,extra:true};
+Object.defineProperty(hiddenCatalog,"source",{value:nativeCatalog.source});
+const joinedCatalog=Object.assign(Object.create(nativeCatalog),
+ {"capabilities,source":true});
+for(const invalid of [inheritedCatalog,hiddenCatalog,joinedCatalog]){
+ assert.throws(()=>validateNativeCodeModeCatalog(invalid),/CODE_MODE_NATIVE_CATALOG_INVALID/);
+}
+const detachedCatalog=validateNativeCodeModeCatalog(nativeCatalog);
+detachedCatalog.capabilities[0].description="changed";
+assert.equal(nativeCatalog.capabilities[0].description,"Confined Code Mode");
 const withHelium={...nativeCatalog,capabilities:[...nativeCatalog.capabilities,
  {name:"helium_connection.ensure",description:"Request provisioned metadata link",
   effect:"CONTROL",permission:"PROVISIONED_LOCAL_METADATA_ONLY",codeModeAlias:null,invocableFromCode:false}]};
@@ -481,6 +497,22 @@ assert.equal(nativeSearch.status,"OK",JSON.stringify(nativeSearch));
 assert.deepEqual(nativeSearch.structuredContent.value.map(x=>x.name),
  ["goal_run.start","goal_run.status"]);
 assert.equal(nativeSearch.structuredContent.value.every(x=>x.invocableFromCode===false),true);
+// Preserve catalog order, case-insensitive AND search, and result limits.
+for(const [query,limit,expected] of [
+ ["",1,["code_mode.execute"]],
+ ["  ",2,["code_mode.execute","goal_run.start"]],
+ ["GOAL_RUN NATIVE",1,["goal_run.start"]],
+ ["goal_run STATUS",8,["goal_run.status"]],
+ ["goal_run absent",8,[]],
+ ["",8,nativeCatalog.capabilities.map(item=>item.name)]
+]){
+ const result=await gateway.executeNativeCode(
+  "return (await tools.capabilities.native("+JSON.stringify({query,limit})+")).results;",
+  null,null,null,null,nativeCatalog);
+ assert.equal(result.status,"OK",JSON.stringify(result));
+ assert.deepEqual(result.structuredContent.value.map(item=>item.name),expected);
+ assert.equal(result.structuredContent.toolCalls,1);
+}
 assert.equal((await gateway.executeNativeCode(
  "return await tools.goal_run.start({requestId:'model'});",
  null,null,null,null,nativeCatalog)).code,"CODE_MODE_CAPABILITY_DENIED");

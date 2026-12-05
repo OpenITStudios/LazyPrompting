@@ -85,9 +85,10 @@ export function validateNativeCodeModeReceipt(value) {
    throw Error("CODE_MODE_RECEIPT_BINDING_INVALID");
  return JSON.parse(JSON.stringify(value));
 }
+// Compare exact enumerable own keys without sorting or delimiter ambiguity.
 const exactKeys = (object, keys) => object && typeof object === "object" &&
- !Array.isArray(object) &&
- Object.keys(object).sort().join(",") === [...keys].sort().join(",");
+ !Array.isArray(object) && Object.keys(object).length === keys.length &&
+ keys.every(key => Object.prototype.propertyIsEnumerable.call(object,key));
 const NATIVE_CAPABILITY=/^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/;
 const NATIVE_EFFECTS=new Set(["READ","COMPOSITION_OR_HOST_DRAFT","DISPATCH",
  "CONTROL","APPROVAL","SENSITIVE_READ","NAVIGATION","DRAFT","DEBUG","UNCLASSIFIED"]);

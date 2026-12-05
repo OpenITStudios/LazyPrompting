@@ -628,10 +628,16 @@ export async function executeCodeMode(source, {invoke,search,describe,
               fail("CODE_MODE_ARGUMENTS_INVALID");
             if (attachedNativeCatalog===null) fail("CODE_MODE_CAPABILITY_DENIED");
             const terms=params.query.toLowerCase().split(/\s+/).filter(Boolean);
-            const matches=attachedNativeCatalog.capabilities.filter(item=>
-              terms.every(term=>(item.name+" "+item.description).toLowerCase().includes(term)));
+            const matches=[];
+            const limit=params.limit??4;
+            for(const item of attachedNativeCatalog.capabilities){
+              const hay=(item.name+" "+item.description).toLowerCase();
+              if(!terms.every(term=>hay.includes(term)))continue;
+              matches.push(item);
+              if(matches.length===limit)break;
+            }
             response={status:"OK",structuredContent:{
-              source:"NATIVE_MCP_CATALOG",results:matches.slice(0,params.limit??4)
+              source:"NATIVE_MCP_CATALOG",results:matches
             }};
           } else {
             response = await invoke(path,params);
