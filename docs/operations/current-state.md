@@ -2,10 +2,12 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** system-integration — INT-04 prompt dispatch receipt consistency; INT-01/02/03 scoped source closures retained.
+**Work:** system-integration — INT-04 supervisor checkpoint reconciliation; INT-01/02/03 scoped source closures retained.
 **State:** source integration active; previous terminology and optimization source phases remain closed at their recorded proof levels.
 
 ## System integration — current increment
+
+- **INT-04 supervisor checkpoint reconciliation:** Existing GoalReviewReconciliation rejects cross-workspace review receipts, re-reads current prepared checkpoint after host/HEAD reads and registry publication, and rechecks exact bound workspace/outbox before settlement. The canonical outbox commit requires expected session/handle and completed:true; final HEAD check precedes fresh local snapshots and checkpoint CAS. A committed receipt must match target phase, revision, review ID, result ID, HEAD and cleared task. STOP detected during registry publication holds the outbox; changed handle and unknown response commit remain held. Existing prepared review, authorization, CAS and recovery owners reused; file-backed regression fixtures authored, NOT_EXECUTED. Sequential reads are not atomic across stores or native authorization. No send, engine, dependency, store, schema or permission added. Next: finish historical progress ordering and composition boundary review; live transport, atomic admission and PC-local validation remain held.
 
 - **INT-04 prompt dispatch receipt consistency:** Existing gate captures immutable primitive plan scope and bounded prompt before callbacks; requires explicit reservation and valid prompt ID, rechecks session after send, scopes ACK to expected session, and reports SENT only on acknowledged:true. Uncertain delivery recovery requires the same ACK receipt. Canonical prompt row, reserve, ACK, reconcile and scoped reads now reject coercible/non-string IDs, preventing malformed prompt rows from disappearing from exact-workspace recovery reads. Original outbox schema, limits, locks and no-resend behavior preserved; injected and disk regression fixtures authored, NOT_EXECUTED. No new engine, state owner, grant or live transport. No atomic provider/disk admission or exactly-once proof. Next: review existing supervisor/checkpoint composition and progress ordering; live transport and PC-local validation remain held.
 

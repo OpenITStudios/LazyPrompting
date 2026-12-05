@@ -35,7 +35,7 @@ export class GoalReviewReconciliation {
     Object.assign(this,{review,registry,outbox,checkpointStore,readHead,authorize,withLease});
   }
   async apply({workspaceId,proposal,receipt,maxCommits=32}={}){
-    if(!WS.test(workspaceId??''))return deny('BLOCKED','INVALID_WORKSPACE_ID');
+    if(typeof workspaceId!=='string'||!WS.test(workspaceId))return deny('BLOCKED','INVALID_WORKSPACE_ID');
     try{return await this.withLease(async()=>{
       const state=await this.checkpointStore.read();
       if(state?.phase==='RECONCILE_REQUIRED'&&state.review){
@@ -58,6 +58,7 @@ export class GoalReviewReconciliation {
       const decision=result.decision,src=result.source;
       if(!decision||!['READY','DONE'].includes(decision.state)||!src||
         result.requiresDurableHostReconciliation!==true||
+        result.workspaceId!==workspaceId||
         !valid(result.goalId)||!valid(result.taskId)||!valid(result.responseHandle))
         return deny('BLOCKED','REVIEW_NOT_ELIGIBLE_FOR_COMMIT');
       if(result.feedbackVerified!==true||!DIGEST.test(result.workerFeedbackHash??''))
@@ -91,7 +92,7 @@ export class GoalReviewReconciliation {
     });}catch{return deny('RECONCILE_REQUIRED','GOAL_RECONCILIATION_UNCERTAIN');}
   }
   async recover({workspaceId}={}){
-    if(!WS.test(workspaceId??''))return deny('BLOCKED','INVALID_WORKSPACE_ID');
+    if(typeof workspaceId!=='string'||!WS.test(workspaceId))return deny('BLOCKED','INVALID_WORKSPACE_ID');
     try{return await this.withLease(async()=>{
       const state=await this.checkpointStore.read();
       if(state?.review&&state.phase==='RECONCILE_REQUIRED'){
@@ -130,8 +131,9 @@ export class GoalReviewReconciliation {
   }
   async #readBoundState(record,{allowCommitted}){
     const [r,o]=await Promise.all([this.registry.read(),this.outbox.read()]);
-    const w=r?.workspaces?.find(w=>w.workspaceId===record.workspaceId);
-    if(!Number.isSafeInteger(r?.version)||!w||w.status!=='READY'||
+    const workspaces=r?.workspaces?.filter(w=>w.workspaceId===record.workspaceId);
+    const w=workspaces?.[0];
+    if(!Number.isSafeInteger(r?.version)||r.version<0||workspaces?.length!==1||w.status!=='READY'||
        w.sessionId!==record.sessionId||w.repository!==record.repository||
        w.branch!==record.branch||w.contextRevision!==record.contextRevision||
        !w.taskIds?.includes(record.taskId)||
@@ -151,16 +153,30 @@ export class GoalReviewReconciliation {
       return deny('RECONCILE_REQUIRED','PROMPT_BINDING_MOVED');
     return {status:'READY',registry:r,workspace:w,item};
   }
+  async #preparedStillCurrent(state,record){
+    const current=await this.checkpointStore.read();
+    return current?.phase==='RECONCILE_REQUIRED'&&
+      current.version===state.version&&current.goalId===record.goalId&&
+      current.pendingTaskId===record.taskId&&current.headSha===record.baseSha&&
+      (current.workspaceId===undefined||current.workspaceId===record.workspaceId)&&
+      (current.sessionId===undefined||current.sessionId===record.sessionId)&&
+      current.review?.reviewId===record.reviewId&&validReview(current.review);
+  }
   async #finishPrepared(state,{authorized=false}={}){
     const record=state?.review;
     if(state.phase!=='RECONCILE_REQUIRED'||!validReview(record)||
       state.goalId!==record.goalId||state.pendingTaskId!==record.taskId||
-      state.headSha!==record.baseSha)
+      state.headSha!==record.baseSha||
+      (state.workspaceId!==undefined&&state.workspaceId!==record.workspaceId)||
+      (state.sessionId!==undefined&&state.sessionId!==record.sessionId))
       return deny('BLOCKED','INVALID_PREPARED_REVIEW');
-    const binding=await this.#readBoundState(record,{allowCommitted:true});
-    if(binding.status!=='READY')return binding;
+    // Recheck the durable scope after potentially slow host/HEAD callbacks.
     if(!(await (authorized?this.#headMatches(record):this.#sourceAndAuthorityValid(record))))
       return deny('RECONCILE_REQUIRED','NATIVE_AUTHORIZATION_OR_HEAD_MISMATCH');
+    const binding=await this.#readBoundState(record,{allowCommitted:true});
+    if(binding.status!=='READY')return binding;
+    if(!await this.#preparedStillCurrent(state,record))
+      return deny('RECONCILE_REQUIRED','CHECKPOINT_CHANGED_DURING_REVIEW');
     if(binding.workspace.lastGoalReviewId!==record.reviewId){
       const update=await this.registry.mutate(binding.registry.version,current=>{
         const w=current.workspaces.find(w=>w.workspaceId===record.workspaceId);
@@ -173,26 +189,41 @@ export class GoalReviewReconciliation {
       });
       if(update?.ok!==true)return deny('RECONCILE_REQUIRED','REGISTRY_CAS_FAILED');
     }
-    if(binding.item.state==='ACKNOWLEDGED'){
-      await this.outbox.reconcile({workspaceId:record.workspaceId,promptId:record.promptId,
-        responseId:record.responseId,verified:true});
+    // Registry publication and host reads are not an atomic transaction.
+    // Never settle a stale prompt or a review paused/stopped during publication.
+    const currentBinding=await this.#readBoundState(record,{allowCommitted:true});
+    if(currentBinding.status!=='READY'||currentBinding.workspace.headSha!==record.headSha||
+       currentBinding.workspace.lastGoalReviewId!==record.reviewId)
+      return deny('RECONCILE_REQUIRED','RECONCILIATION_EFFECT_NOT_VERIFIED');
+    if(!await this.#preparedStillCurrent(state,record))
+      return deny('RECONCILE_REQUIRED','CHECKPOINT_CHANGED_DURING_REVIEW');
+    if(currentBinding.item.state==='ACKNOWLEDGED'){
+      const settled=await this.outbox.reconcile({workspaceId:record.workspaceId,promptId:record.promptId,
+        responseId:record.responseId,verified:true,expectedSessionId:record.sessionId,
+        expectedResponseHandle:record.responseHandle});
+      if(settled?.completed!==true)
+        return deny('RECONCILE_REQUIRED','RESPONSE_COMMIT_UNKNOWN');
     }
-    // Verify all persisted effects (and external branch HEAD) before ready/DONE.
+    // Check HEAD before the last local snapshots, then commit with CAS.
+    if(!(await this.#headMatches(record)))
+      return deny('RECONCILE_REQUIRED','HEAD_MOVED_BEFORE_COMMIT');
     const finalBinding=await this.#readBoundState(record,{allowCommitted:true});
     if(finalBinding.status!=='READY'||finalBinding.workspace.headSha!==record.headSha||
       finalBinding.workspace.lastGoalReviewId!==record.reviewId||
       finalBinding.item.state!=='RESPONSE_VERIFIED'||
       finalBinding.item.responseId!==record.responseId)
       return deny('RECONCILE_REQUIRED','RECONCILIATION_EFFECT_NOT_VERIFIED');
-    if(!(await this.#headMatches(record)))
-      return deny('RECONCILE_REQUIRED','HEAD_MOVED_BEFORE_COMMIT');
-    const checkpoint=await this.checkpointStore.read();
-    if(checkpoint?.version!==state.version||checkpoint.review?.reviewId!==record.reviewId)
+    if(!await this.#preparedStillCurrent(state,record))
       return deny('RECONCILE_REQUIRED','CHECKPOINT_CHANGED_DURING_REVIEW');
     const commit=await this.checkpointStore.apply({type:'REVIEW_COMMIT',
-      expectedVersion:checkpoint.version,goalId:record.goalId,
+      expectedVersion:state.version,goalId:record.goalId,
       reviewId:record.reviewId,responseId:record.responseId,trustedEvidence:true});
-    if(commit?.ok!==true)return deny('RECONCILE_REQUIRED','REVIEW_COMMIT_REJECTED');
+    if(commit?.ok!==true||commit.checkpoint?.phase!==record.targetPhase||
+       commit.checkpoint.version!==state.version+1||
+       commit.checkpoint.lastReview?.reviewId!==record.reviewId||
+       commit.checkpoint.lastResultId!==record.responseId||
+       commit.checkpoint.headSha!==record.headSha||commit.checkpoint.pendingTaskId!==null)
+      return deny('RECONCILE_REQUIRED','REVIEW_COMMIT_REJECTED');
     return {...deny('RECONCILED','HOST_STATE_PERSISTED'),reviewId:record.reviewId,
       workspaceId:record.workspaceId,goalId:record.goalId,
       headSha:record.headSha,phase:commit.checkpoint.phase};

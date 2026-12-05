@@ -49,13 +49,25 @@ async function fixture({done=false,changed=true,badAuth=false,badHead=false,
       const next=change(structuredClone(prior));
       await save(rpath,next);
       if(failAt==='AFTER_REGISTRY'){failAt=null;throw Error('SIMULATED_CRASH');}
+      if(failAt==='STOP_DURING_REGISTRY'){
+        const cp=await checkpointStore.read();
+        await checkpointStore.apply({type:'STOP',goalId,expectedVersion:cp.version});
+        failAt=null;
+      }
+      if(failAt==='HANDLE_CHANGED_DURING_REGISTRY'){
+        const o=await read(opath);o.items[0].responseHandle='other-handle';
+        await save(opath,o);failAt=null;
+      }
       return {ok:true,version:next.version};
     }
   };
   const outbox={
     read:()=>read(opath),
-    reconcile:async({workspaceId,promptId,responseId,verified})=>{
+    reconcile:async({workspaceId,promptId,responseId,verified,expectedSessionId,expectedResponseHandle})=>{
       eq(verified,true,'outbox only reconciles trusted completion');
+      eq(expectedSessionId,sessionId,'outbox session bound');
+      eq(expectedResponseHandle,responseHandle,'outbox handle bound');
+      if(failAt==='ACK_UNKNOWN'){failAt=null;return {completed:false};}
       const data=await read(opath);
       const x=data.items.find(x=>x.workspaceId===workspaceId&&x.promptId===promptId);
       if(!x||x.state!=='ACKNOWLEDGED')throw Error('OUTBOX_STATE_MISMATCH');
@@ -73,7 +85,7 @@ async function fixture({done=false,changed=true,badAuth=false,badHead=false,
     return {status:'REVIEWED',requiresDurableHostReconciliation:true,
       feedbackVerified:reviewChange.feedbackVerified===undefined?true:reviewChange.feedbackVerified,
       workerFeedbackHash:reviewChange.workerFeedbackHash===undefined?'c'.repeat(64):reviewChange.workerFeedbackHash,
-      goalId,workspaceId:WS,sessionId,taskId,promptId,responseHandle,responseId,
+      goalId,workspaceId:reviewChange.workspaceId??WS,sessionId,taskId,promptId,responseHandle,responseId,
       contextRevision:3,checkpointVersion:2,
       source:{...progress,...reviewChange.source},
       decision:{...actualDecision,...reviewChange.decision}};
@@ -130,6 +142,7 @@ for(const broken of ['AFTER_PREPARE','AFTER_REGISTRY','AFTER_OUTBOX','AFTER_COMM
 }
 for(const [name,params,expected] of [
   ['wrong goal',{checkpointChange:{goalId:'goal-sibling'}},'CHECKPOINT_MOVED_SINCE_REVIEW'],
+  ['wrong review workspace',{reviewChange:{workspaceId:'workspace-02'}},'REVIEW_NOT_ELIGIBLE_FOR_COMMIT'],
   ['paused checkpoint',{checkpointChange:{phase:'PAUSED'}},'CHECKPOINT_MOVED_SINCE_REVIEW'],
   ['wrong pending task',{checkpointChange:{pendingTaskId:'other-task'}},'CHECKPOINT_MOVED_SINCE_REVIEW'],
   ['wrong version',{checkpointChange:{version:3}},'CHECKPOINT_MOVED_SINCE_REVIEW'],
@@ -184,5 +197,19 @@ for(const [name,params,expected] of [
     eq((await f.make().recover({workspaceId:WS})).status,'ALREADY_RECONCILED',
       'no-progress review is idempotent');
   }finally{await f.dispose();}
+}
+for(const [fault,reason,phase] of [
+  ['STOP_DURING_REGISTRY','CHECKPOINT_CHANGED_DURING_REVIEW','STOPPED'],
+  ['HANDLE_CHANGED_DURING_REGISTRY','RECONCILIATION_EFFECT_NOT_VERIFIED','RECONCILE_REQUIRED'],
+  ['ACK_UNKNOWN','RESPONSE_COMMIT_UNKNOWN','RECONCILE_REQUIRED']
+]){
+ const f=await fixture({fault});try{
+  const result=await f.make().apply({workspaceId:WS});
+  eq(result.reason,reason,fault);
+  eq(result.nextPromptAllowed,false,'no dispatch');
+  eq((await f.checkpointStore.read()).phase,phase,'preserve checkpoint hold');
+  eq((await f.outbox.read()).items[0].state,'ACKNOWLEDGED','do not settle unknown/stale review');
+  if(fault==='ACK_UNKNOWN')eq((await f.make().recover({workspaceId:WS})).status,'RECONCILED','retry reconciliation, not send');
+ }finally{await f.dispose();}
 }
 console.log(`Goal review durable reconciliation: PASS (${assertions} assertions, file-backed fake host; no Windows or live chat)`);
