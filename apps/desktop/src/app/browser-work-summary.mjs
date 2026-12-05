@@ -33,7 +33,7 @@ export function projectBrowserWorkSummary({
    "The native plugin intent is not verified for this chat. Check binding and scope before continuing.");
  if(hasSavedChat&&chatState==="UNBOUND")
   return view("hold","Bind","Current chat differs from saved link",
-   "Return to the saved ordinary ChatGPT conversation or review the bookmark before sending or cleaning up.");
+   "Return to the saved ordinary chat conversation or review the bookmark before sending or cleaning up.");
  if(cleanupState==="PENDING_REVIEW"){
   if(hasDraft)
    return view("hold","Reconcile","Resolve manual handoff draft",
@@ -43,7 +43,7 @@ export function projectBrowserWorkSummary({
     "Native send status is not confirmed clear. Refresh the status before cleanup.");
   if(oldChatReviewed)
    return view("review","Cleanup","Delete old chat manually",
-    "The old URL was reviewed. Use ChatGPT's own Delete flow, then record the result locally. This is not server verification.");
+    "The old URL was reviewed. Use the chat service's own Delete flow, then record the result locally. This is not server verification.");
   return view("review","Cleanup","Previous chat ready for review",
    "The old URL is preserved. Confirm Chat B, GitHub continuity and outstanding work before opening Chat A.");
  }
@@ -52,7 +52,7 @@ export function projectBrowserWorkSummary({
    "The native send guard blocks this saved conversation. Prepare a Codex checkpoint and a new persistent chat.");
  if(chatState==="ESTIMATE_CAP_HOLD")
   return view("hold","Recover","4M planning guard — New Chat required",
-   "The reported estimate reached 4M. Native Send once is held. Complete a checkpoint and bind Chat B; official ChatGPT limits are unknown.");
+   "The reported estimate reached 4M. Native Send once is held. Complete a checkpoint and bind Chat B; official provider limits are unknown.");
  if(rolloverPrepared===true)
   return view("review","Recover","New Chat preparation active",
    "Native Send once is held on the saved Chat A. Complete the Codex checkpoint and bind Chat B.");
@@ -69,21 +69,21 @@ export function projectBrowserWorkSummary({
   return view("hold","Reconcile","Page status indicates an error",
    "A possible page error was observed. Inspect the original conversation.");
  if(responseHint==="WAITING"||responseHint==="GENERATING")
-  return view("active","Observe","ChatGPT may be responding",
+  return view("active","Observe","Response may be in progress",
    "UI controls only; no final answer or QA has been verified.");
  if(responseHint==="POSSIBLY_COMPLETED")
-  return view("review","Review","Review ChatGPT response",
+  return view("review","Review","Review response",
    "Generation controls changed, but the reply has not been verified.");
  if(!hasSavedChat||chatState==="UNBOUND")
   return view("idle","Bind","Save the active chat link",
-   "Bind the exact ordinary ChatGPT conversation before reviewed native sending or rollover.");
+   "Bind the exact ordinary chat conversation before reviewed native sending or rollover.");
  return view("idle","Monitor","Chat bound",
   "Monitor locally; the remaining official thread capacity is unknown. Autonomous continuation is not connected.");
 }
 
 // Existing native statuses are displayed together without granting an action.
 // Codex V1 runs are app-wide; there is NO verified relationship to the
-// selected ChatGPT workspace, plugin goal, or extension conversation.
+// selected chat workspace, plugin goal, or extension conversation.
 const PLUGIN_SIGNALS=new Set([
  "NOT_CHECKED","NO_PENDING","AWAITING_VERIFIED_BINDING",
  "BIND_WINDOW_EXPIRED_HOLD","LEGACY_UNTIMED_HOLD",
@@ -136,7 +136,7 @@ export function projectIntegratedWorkSignals({
  else if(codexStatus==="AVAILABLE"){
   // The existing native receipt parser already validates each run.
   // A count is informational; it never certifies QA, completion or
-  // association with a particular ChatGPT conversation.
+  // association with a particular chat conversation.
   const count=codexRuns.length;
   codex="Codex V1: "+count+(codexTruncated?"+":"")+
     " app-wide run"+(count===1?"":"s")+" (not chat-linked)";

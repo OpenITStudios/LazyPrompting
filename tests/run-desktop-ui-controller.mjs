@@ -253,7 +253,7 @@ assert.ok(ui.includes("No automatic response was sent."));
 assert.ok(!ui.includes("window.setInterval("));
 // The native operator-pasted reply must be the only source-level
 // owner of durable manual-review release; no frontend status hint may
-// call the gateway review RPC or fabricate verified ChatGPT delivery.
+// call the gateway review RPC or fabricate verified chat host delivery.
 const handoff=await readFile(new URL(
  "../apps/desktop/src-tauri/src/chat_manual_handoff.rs",import.meta.url),"utf8");
 const session=await readFile(new URL(
@@ -301,4 +301,4 @@ assert.ok(main.includes("chat_manual_handoff::recover_interrupted_operator_outbo
 assert.ok(handoff.includes("fn recover_interrupted_operator_outbox("));
 assert.ok(session.includes("fn operator_chat_lock("));
 assert.ok(gateway.includes('req.method==="lazyprompting/operatorChatLock"&&native'));
-console.log("Desktop UI and adaptive ChatGPT control-only watch fixtures authored");
+console.log("Desktop UI and adaptive chat control-only watch fixtures authored");

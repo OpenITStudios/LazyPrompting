@@ -54,9 +54,9 @@ assert.ok(native.includes('"hold":raw["active"].as_u64() == Some(1)'));
 assert.ok(ui.includes("Plugin hold status unavailable. Do not retry"));
 assert.ok(ui.includes("safeToRetry!==false"));
 assert.ok(ui.includes("autoReleaseAllowed!==false"));
-console.log("ChatGPT plugin native source preflight wiring verified");
+console.log("Host plugin native source preflight wiring verified");
 
-// Source-only assertions; these do NOT execute Rust or prove ChatGPT.
+// Source-only assertions; these do NOT execute Rust or prove chat host.
 // The receiver is deliberately NOT a Tauri/public MCP command.
 assert.ok(review.includes("pub(crate) fn inspect_chat_plugin_codex_review("));
 assert.ok(review.includes("goal_runs::chat_plugin_source_preflight(app, run_id)"));

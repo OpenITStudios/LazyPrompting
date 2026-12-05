@@ -1,7 +1,7 @@
 import {createHash} from "node:crypto";
 import {parseChatGoalInput} from "./contract.mjs";
 
-// Untrusted, bounded ChatGPT -> Codex review data, not a worker command.
+// Untrusted, bounded chat host -> Codex review data, not a worker command.
 // The native host alone owns Codex execution, leases, STOP and QA.
 const WS=/^workspace-(0[1-9]|10)$/;
 const DIGEST=/^[a-f0-9]{64}$/;

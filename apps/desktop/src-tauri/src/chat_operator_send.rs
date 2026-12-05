@@ -104,7 +104,7 @@ pub(crate) async fn operator_send_once(
     // Before ANY possible external effect, atomically persist one
     // digest-only attempt in the shared app-local PromptOutbox. A
     // timeout after reservation may have persisted the intent, so
-    // callers must inspect the original ChatGPT conversation, not retry.
+    // callers must inspect the original chat conversation, not retry.
     let app = webview.app_handle().clone();
     let reserved_workspace = workspace_id.clone();
     let admitted = tauri::async_runtime::spawn_blocking(move || {
@@ -321,7 +321,7 @@ fn status_receipt(workspace_id: &str, phase: &str) -> Value {
 
 
 // Read-only WebView2 observation of the *already-rendered* Companion UI.
-// Native owns the read request and exact bookmarked ChatGPT view; page DOM
+// Native owns the read request and exact bookmarked chat view; page DOM
 // values remain UNTRUSTED HINTS and can never authorize a send/retry/deletion.
 // Helium uses the identical source-owned data-kind schema, but has no native
 // bridge until a separately verified adapter exists.
@@ -390,7 +390,7 @@ pub(crate) async fn operator_companion_status(
       const retry=status?.querySelector('.lp-retry');
       return {
         href:location.href,
-        valid:!!bar && bar.getAttribute('aria-label')==='ChatGPT context monitor' &&
+        valid:!!bar && bar.getAttribute('aria-label')==='Extension context monitor' &&
           !!status && status.isConnected,
         signal:bar?.dataset.statusKind??null,
         hidden:status?.hidden??null,

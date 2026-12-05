@@ -22,7 +22,7 @@ const exact = x => x !== null && typeof x === "object" &&
   !Array.isArray(x) && Object.getPrototypeOf(x) === Object.prototype &&
   Object.keys(x).sort().join(",") === [...KEYS].sort().join(",");
 
-// This is *not* a token verifier or a ChatGPT identity proof. It only
+// This is *not* a token verifier or a chat host identity proof. It only
 // rejects malformed / mismatched native-issued authorization projections.
 export function parseNativeChatGoalAdmission(raw, principal, tool) {
   if (!exact(raw) || !principal || typeof principal !== "object" ||

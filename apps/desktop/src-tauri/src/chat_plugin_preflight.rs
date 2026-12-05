@@ -1,4 +1,4 @@
-// Native read-only verification for eventual ChatGPT-hosted plugin goals.
+// Native read-only verification for eventual chat-hosted plugin goals.
 // The scope preflight never calls the gateway. The separate pending-status
 // command only reads the canonical PromptOutbox through the existing
 // authenticated packaged gateway. Neither command can send or grant work.

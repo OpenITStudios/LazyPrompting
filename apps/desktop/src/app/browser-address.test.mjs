@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {shouldOpenSupportingTab,resolveBrowserAddress,isTemporaryChatGptAddress} from "./browser-address.mjs";
+import {shouldOpenSupportingTab,resolveBrowserAddress,isSelectedProviderTemporaryChatAddress} from "./browser-address.mjs";
 
 test("an address navigates directly and words go to web search",()=>{
  assert.equal(resolveBrowserAddress("chatgpt.com"),"https://chatgpt.com/");
@@ -18,7 +18,7 @@ test("unsafe protocols and credentials never become search queries",()=>{
 });
 
 
-test("ordinary ChatGPT Chat remains navigable but Temporary Chat links are refused",()=>{
+test("ordinary persistent chat remains navigable but Temporary Chat links are refused",()=>{
  for(const good of [
   "chatgpt.com",
   "https://chatgpt.com/c/12345678-1234-1234-1234-123456789abc",
@@ -32,14 +32,14 @@ test("ordinary ChatGPT Chat remains navigable but Temporary Chat links are refus
   "https://chatgpt.com/?temporary%2Dchat=1",
  ]){
   const full=bad.startsWith("https://")?bad:`https://${bad}`;
-  assert.equal(isTemporaryChatGptAddress(full),true);
+  assert.equal(isSelectedProviderTemporaryChatAddress(full),true);
   assert.equal(resolveBrowserAddress(bad),null);
  }
- assert.equal(isTemporaryChatGptAddress("https://example.com/?temporary-chat=true"),false);
+ assert.equal(isSelectedProviderTemporaryChatAddress("https://example.com/?temporary-chat=true"),false);
  assert.equal(resolveBrowserAddress("https://example.com/?temporary-chat=true"),"https://example.com/?temporary-chat=true");
 });
 
-test("main ChatGPT tab keeps external URLs in supporting tabs",()=>{
+test("main chat tab keeps external URLs in supporting tabs",()=>{
  assert.equal(shouldOpenSupportingTab("main","https://github.com/"),true);
  assert.equal(shouldOpenSupportingTab("main","https://chatgpt.com/"),false);
  assert.equal(shouldOpenSupportingTab("main","https://chatgpt.com/c/abc"),false);

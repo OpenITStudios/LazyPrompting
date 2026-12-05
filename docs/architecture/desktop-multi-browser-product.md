@@ -5,13 +5,13 @@
 The operator uses Codex/MCP as the primary control surface rather than
 navigating a full browser management dashboard. The Svelte shell remains a
 **thin, on-demand human surface** for WebView2 login/visual inspection,
-manual ChatGPT handoff and recovery, exceptional permission decisions and
+manual chat handoff and recovery, exceptional permission decisions and
 workspace selection. Default browser chrome is unmounted in the
 source; the existing controls appear only after an explicit `Browser controls`
 request. The existing Work panel stays independently reachable and
 automatically opens for a newly accepted native draft on the selected,
 mounted workspace. This is a presentation correction: it does **not**
-expand MCP permissions, authorize ChatGPT consumer Web automation, add a
+expand MCP permissions, authorize consumer chat Web automation, add a
 browser process or stop native session controllers. Preserve operator
 recovery even when Codex, the browser, or the transport is unavailable.
 
@@ -24,7 +24,7 @@ to their documented scopes. Do not claim all old human actions moved to MCP
 without authenticated transport and negative acceptance tests.
 
 ## Product boundary
-LazyPrompting is a desktop control center for up to ten independent workspaces. It visualizes sessions, browser workspace views, prompt dispatch status, host capability and recovery. ChatGPT owns the user task context and project work. LazyPrompting does not access project GitHub, copy ChatGPT cookies, scrape ChatGPT Web, or claim unattended control of existing chats.
+LazyPrompting is a desktop control center for up to ten independent workspaces. It visualizes sessions, browser workspace views, prompt dispatch status, host capability and recovery. selected chat service owns the user task context and project work. LazyPrompting does not access project GitHub, copy provider cookies, scrape chat website, or claim unattended control of existing chats.
 
 ## Reference provenance
 Read-only reference: OpenITStudios/M-Minecraft-Emulator Local @ f24a1aad133ad80eb15d779545805769eca492f4. Adopt *patterns* of Tauri desktop shell, UI/engine separation, isolated instance presentation, settings, explicit lifecycle/error evidence, and per-instance identity. Do not copy Minecraft process controllers, Windows sandbox internals, account storage, or login behavior.
@@ -35,9 +35,9 @@ Read-only reference: OpenITStudios/M-Minecraft-Emulator Local @ f24a1aad133ad80e
 - Workspace identity: 10 slots; workspaceId stable, sessionId opaque, selected workspace independent from dispatch order. One in-flight prompt per workspace.
 - Browser modes: UNBOUND (default), PREVIEW_ONLY (safe mock visual), MANAGED_SUPPORTED_HOST (requires future documented admission). Existing public HTTPS browser adapter remains separate and opt-in.
 - Native surface: no ten fully rendered persistent webviews in v1. Prefer one active preview + background session controllers where supported; hard caps for CPU/memory and browser process count. Use one user-controlled browser profile and shared authentication session across workspace tabs/views; isolate workspace metadata and conversation routing, not browser credentials. Never clone cookies or automatically sign in.
-- Data ownership: app persists only workspace mapping, UI layout, minimized lifecycle metadata and limited health summary. Original ChatGPT content remains with ChatGPT; no transcripts in app storage.
+- Data ownership: app persists only workspace mapping, UI layout, minimized lifecycle metadata and limited health summary. Original Chat content remains with the selected provider; no transcripts in app storage.
 - Dashboard: left rail workspace slots, central selected workspace status, right operator activity and queue; fixed status vocabulary. Settings: General, Browser/Resources, Data/Privacy, Keyboard, Notifications.
-- Real ChatGPT transport: disabled until a documented authorized provider for existing consumer ChatGPT sessions is proven. UI may show NOT_CONNECTED and demo state, not claim live automation.
+- Real chat transport: disabled until a documented authorized provider for existing consumer chat sessions is proven. UI may show NOT_CONNECTED and demo state, not claim live automation.
 
 ## Workflow
 1. Create workspace and assign independent visual label
@@ -49,8 +49,8 @@ Read-only reference: OpenITStudios/M-Minecraft-Emulator Local @ f24a1aad133ad80e
 
 ## Validation / stop gates
 - UI source and state contracts first. Tests authored but not run by user request.
-- No native Windows runtime success, no browser session success, no login or ChatGPT transport assertions.
-- Do not run CI, local tests, launch browsers, alter another repository, or add undocumented ChatGPT Web control.
+- No native Windows runtime success, no browser session success, no login or chat transport assertions.
+- Do not run CI, local tests, launch browsers, alter another repository, or add undocumented chat website control.
 - Next: implement Tauri command allowlist and native instance lifecycle for explicitly approved browsing before integrating any real host.
 
 ## Approved correction — shared login, 2026-11-10
@@ -58,7 +58,7 @@ Read-only reference: OpenITStudios/M-Minecraft-Emulator Local @ f24a1aad133ad80e
 - Prefer a single browser process/context with independently addressable tabs/views; multiple windows may reuse the same profile if supported. Do not require per-workspace login or copy session tokens.
 - Workspace isolation is logical (conversation ID, queue, status, prompts, selected tab), **not a browser security boundary**. Cross-tab cookies and same-origin state are intentionally shared.
 - Sign-in is manual and browser-owned. LazyPrompting must never collect, persist or extract credentials/cookies. Logout affects all workspace views using that profile.
-- Distinct conversation binding and automatic prompt operations still require documented host capability; shared login does not authorize ChatGPT Web automation.
+- Distinct conversation binding and automatic prompt operations still require documented host capability; shared login does not authorize chat website automation.
 
 ## AI-native browser efficiency — Lightpanda + Jev patterns (16 November 2026)
 
@@ -94,7 +94,7 @@ not a guessed fallback, UI scrape, or broadened network access.
 Code Mode's public allowlist still has no browser navigation/page
 content or effect permission. The existing WebView2 one-shot
 AX observation for approved supporting tabs is a separate
-permission-gated native owner; do not bridge it to consumer ChatGPT
+permission-gated native owner; do not bridge it to consumer chat
 or silently reuse display indexes as executable handles.
 
 **Why not embed the original Jev experiment:** it uses the TypeSafe
@@ -119,7 +119,7 @@ bind one fresh observation to an exact document epoch and native
 element handle; prohibit password/secret/privileged target exposure;
 authorize one typed operation only through native STOP/reservation;
 verify its outcome independently before another action. Do not
-treat model DONE as QA. No automation for ordinary ChatGPT consumer
+treat model DONE as QA. No automation for ordinary consumer chat
 sessions without a separately verified authorized transport.
 
 **Measure efficiency later on the user's PC:** compare the same
@@ -203,7 +203,7 @@ appear in the public result: `status:NATIVE_ACTION_GRANT_REQUIRED`,
 The JS local-preview allowed origin is now fixed to
 `http://127.0.0.1:1425`, and the path to
 `/browser-preview.html`; alternate loopback services are denied.
-Installed Rust Lightpanda, confined Code Mode and public ChatGPT
+Installed Rust Lightpanda, confined Code Mode and public selected chat service
 consumer browsing remain **not connected** to indexed review.
 No automatic click, form filling, public-site navigation, extra
 browser, paid AI API or UI change is introduced.
@@ -240,7 +240,7 @@ and receipt owners. No second engine or permission plane.
 | B2 — Permission | Host-selected app-local outbox, exact sealed proof, one-use native grant and window confirmation are source-wired for the fixed offline fixture only; native consent/STOP acceptance NOT_EXECUTED |
 | B3 — Action + recovery | One native offline checkbox click/search fill and independent before/after readback, verified persisted digest or uncertain hold are source-wired; installed effects/restart reconciliation NOT_EXECUTED |
 | B4 — Public site policy | Explicit HTTPS allowlist/consent; URL redirect, DNS, egress, credential and sensitive-field restrictions verified |
-| B5 — Code Mode | A bounded, host-admitted action request through the existing gateway; no ChatGPT consumer DOM transport |
+| B5 — Code Mode | A bounded, host-admitted action request through the existing gateway; no consumer chat DOM transport |
 | B6 — Quality and efficiency | Same-SHA Windows 1/2/5/10 workspace acceptance, error/STOP/restart cases, RAM/CPU, wall time and measured actual model tokens |
 | B7 — Product delivery | Packaging, Lightpanda AGPL distribution review and separate release approval |
 
@@ -260,7 +260,7 @@ Live compatibility remains to be verified when PC validation is selected.
 Installed actions, live CDP compatibility, public-site sandbox,
 independent QA, efficiency benchmarking and packaged acceptance
 are not verified. Passing a source test never upgrades that status.
-Consumer ChatGPT Web automation remains a separate, blocked host
+Consumer chat website automation remains a separate, blocked host
 and compliance gate; do not bridge login state into Lightpanda.
 
 ## Native indexed preview read — next source integration (16 Nov 2026)
@@ -291,7 +291,7 @@ cursor comparison logic.
 
 The native `lightpanda.review` operation is still denied, and no
 `LP.clickNode`, `LP.fillNode`, public HTTPS navigation or
-ChatGPT consumer extraction is enabled. The only privilege
+consumer chat extraction is enabled. The only privilege
 change is one explicitly operator-approved, preview-only read
 through a distinct one-use grant. Confined Code Mode cannot call
 the browser. Source fixtures cover grant alias/mismatch/replay,
@@ -371,10 +371,10 @@ The ignored sealed-WSL compatibility fixture now exercises
 the actual `LP.getNodeDetails` method. Pure Rust negative
 fixtures cover missing/duplicate IDs, changed role/label,
 disabled input, password type, foreign URL and invalid epoch.
-All are TEST_AUTHORED_NOT_RUN on this ChatGPT/GitHub surface.
+All are TEST_AUTHORED_NOT_RUN on this selected chat service/GitHub surface.
 The current private target-grant contract still has no
 production constructor/reservation and B2/B3 runtime remains
-held. No AGPL, public egress or ChatGPT Web permission is
+held. No AGPL, public egress or chat website permission is
 implied by this source addition.
 
 Primary CDP contract:
@@ -482,7 +482,7 @@ witness and a matching durable reservation must still
 be atomically correlated by the native host.
 
 HMAC/epoch negative fixtures are authored but NOT_EXECUTED.
-No click/fill, public website, Code Mode action or ChatGPT
+No click/fill, public website, Code Mode action or selected chat service
 consumer automation is enabled.
 
 ## Offline Browser AI native action source checkpoint — 16 November 2026
@@ -538,7 +538,7 @@ necessary for general usability.
 `performance.timeOrigin` is only a heuristic on arbitrary scripted
 webpages, public HTTPS origin/redirect/DNS/egress and secret policies
 are not accepted, Code Mode has no effectful browser capability and
-unattended ordinary ChatGPT Web automation remains blocked.
+unattended ordinary chat website automation remains blocked.
 Lightpanda AGPL packaging and commercial release remain separately
 reviewed gates. See [deferred exact-revision acceptance](../validation/localtest-readiness.md).
 

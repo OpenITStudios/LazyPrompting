@@ -1,4 +1,4 @@
-// Synthetic source contract. Authored in ChatGPT/GitHub; never a Windows or live ChatGPT test.
+// Synthetic source contract. Authored in remote source; never a Windows or live chat host test.
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {runInNewContext} from "node:vm";
@@ -75,7 +75,7 @@ assert.equal(LN.observe({querySelectorAll:()=>[
  {textContent:"Something went wrong",closest:()=>null},
  {textContent:"This conversation has reached its maximum length",closest:()=>null}
 ]})?.status,"CHAT_LENGTH_POSSIBLE","A limit must not be masked by an earlier error alert");
-// Native error only in latest mounted ChatGPT turn; never replay an old error.
+// Native error only in latest mounted chat host turn; never replay an old error.
 const errorMarker={disabled:false,getClientRects:()=>[{}]};
 const lastErrored={querySelectorAll:q=>q.includes("response-error")?[errorMarker]:[]};
 const lastNormal={querySelectorAll:()=>[]};
@@ -332,6 +332,10 @@ for(const src of [core,history,notice,usage,rolloverSource,statusSource,toolbar]
 const operatorStatusRust=await readFile(new URL("../apps/desktop/src-tauri/src/chat_operator_send.rs",import.meta.url),"utf8");
 assert.ok(operatorStatusRust.includes('const selectors=['));
 assert.ok(operatorStatusRust.includes('pub(crate) async fn operator_companion_status('));
+// Keep the native toolbar identity check aligned with the actual Extension label.
+const monitorLabel=toolbar.match(/bar\.setAttribute\("aria-label","([^"]+)"\)/)?.[1];
+assert.ok(monitorLabel);
+assert.ok(operatorStatusRust.includes("bar.getAttribute('aria-label')==='"+monitorLabel+"'"));
 assert.ok(operatorStatusRust.includes('verify_operator_chat_target('));
 assert.ok(operatorStatusRust.includes("bar?.dataset.statusKind??null"));
 assert.ok(operatorStatusRust.includes('value["href"].as_str()? != expected_url'));
@@ -377,7 +381,7 @@ assert.ok(catalog.includes('"workspace_chat.rollover_status"'));
 assert.ok(pipe.includes('value["chatRolloverAction"]'));
 assert.ok(pipe.includes("rollover_status_for_mcp"));
 assert.ok(!pipe.includes("APPROVE_CHAT_ROLLOVER"));
-console.log("Companion source-contract assertions passed (not Windows/WebView2 or ChatGPT QA)");
+console.log("Extension source-contract assertions passed (not Windows/WebView2 or live host QA)");
 
 // Decorative CSS stays narrowly scoped; unknown site markup remains visible.
 assert.ok(css.includes('main [data-testid="thread-disclaimer"]'));

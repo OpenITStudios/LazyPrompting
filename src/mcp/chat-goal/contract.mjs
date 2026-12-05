@@ -1,5 +1,5 @@
-// Source-only ChatGPT-hosted plugin contract. Inputs are untrusted model/UI data.
-// Never infer native scope, ChatGPT account identity or permission from them.
+// Source-only chat-hosted plugin contract. Inputs are untrusted model/UI data.
+// Never infer native scope, chat host account identity or permission from them.
 const HEX = /^[a-f0-9]{48}$/;
 const IDENT = /^[A-Za-z0-9:_-]{1,128}$/;
 // Reject Unicode newline separators in model-visible single-line fields.
@@ -10,7 +10,7 @@ const EVIDENCE_KINDS = new Set(["COMMIT", "QA_RECEIPT", "ARTIFACT", "DOCUMENT"])
 const REPORT_OUTCOMES = new Set(["CONTINUE", "DONE_PROPOSED", "BLOCKED", "NEEDS_REVIEW"]);
 const DELIVERY_OUTCOMES = new Set(["accepted", "rejected", "uncertain"]);
 // Exact Codex V1 states projected by the existing native goal owner.
-// Source states are not ChatGPT final-turn or independent QA evidence.
+// Source states are not chat host final-turn or independent QA evidence.
 const CODEX_STATES = new Set([
   "AWAITING_SCOPE_REVIEW","REVIEW_INTERRUPTED","SCOPE_REVIEWED",
   "STARTING","RUNNING","PAUSE_REQUESTED","PAUSED","NEEDS_ATTENTION",
@@ -161,7 +161,7 @@ export function parseTrustedChatGoalPrincipal(value) {
     !validIdentity(value.connectionId) ||
     (value.chatSessionHint !== undefined && value.chatSessionHint !== null &&
       !validIdentity(value.chatSessionHint))) return null;
-  // The session hint is only a correlation aid, never ChatGPT URL/account proof.
+  // The session hint is only a correlation aid, never chat host URL/account proof.
   return Object.freeze({
     subjectId: value.subjectId,
     connectionId: value.connectionId,

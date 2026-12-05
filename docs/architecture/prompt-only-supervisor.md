@@ -1,16 +1,16 @@
 # Prompt-only Supervisor — approved product boundary
 
 ## Corrected owner
-LazyPrompting's job is to choose, scope, send and observe the next prompt in an existing ChatGPT task. ChatGPT independently handles code, GitHub connector usage, QA and commits under its own authorization. LazyPrompting does not need or operate a GitHub writer.
+LazyPrompting's job is to choose, scope, send and observe the next prompt in an existing selected chat service task. The selected chat service independently handles code, GitHub connector usage, QA and commits under its own authorization. LazyPrompting does not need or operate a GitHub writer.
 
 ## Workspace model
-One authenticated ChatGPT session binding per workspace; up to ten workspace records. Each owns context revision, goal, decisions, constraints, last response identity, pending prompt, prompt budget and STOP state. The supervisor must never infer a session ID from a tab title or reuse a prompt from a different workspace.
+One authenticated chat session binding per workspace; up to ten workspace records. Each owns context revision, goal, decisions, constraints, last response identity, pending prompt, prompt budget and STOP state. The supervisor must never infer a session ID from a tab title or reuse a prompt from a different workspace.
 
 ## Source modules
 - `src/prompt/prompt-supervisor.mjs`: deterministic prompt plan, no network or GitHub.
 - `src/prompt/prompt-dispatch-gate.mjs`: injected host send, authenticated binding, durable reservation, no resend on unknown delivery.
 
-## ChatGPT Prompting Contract v1 — normative source design, 20 November 2026
+## Extension Prompting Contract v1 — normative source design, 20 November 2026
 
 **One contract; existing owners.** Prompt Construction, Prompt Quality and
 Prompt Continuation are deterministic rules, not a new agent, scheduler,
@@ -38,7 +38,7 @@ the bounded goal/next step, valid optional strategy/criteria/constraints,
 control characters and a 12,000-byte UTF-8 output ceiling. The composer
 deduplicates identical criteria/constraints and JSON-quotes client strings so
 an injected newline remains data, not an extra top-level instruction. This
-does not verify that the ChatGPT answer is correct, that GitHub HEAD has
+does not verify that the chat answer is correct, that GitHub HEAD has
 been checked, or that QA actually ran.
 
 Rust `chat_manual_handoff.rs::prepare` uses the same logical goal,
@@ -64,7 +64,7 @@ reply, authorize work or bypass receipt, outbox, STOP or QA gates.
 
 Node `planNextPrompt` retains workspace state, transport, response identity,
 budget and STOP gates. Pure `READY_TO_SEND` is only a plan; it is NOT
-proof that any external consumer ChatGPT transport is available or that
+proof that any external consumer chat transport is available or that
 a prompt was delivered.
 
 ### Source acceptance
@@ -78,7 +78,7 @@ separate. No actual token, latency or answer-quality saving is claimed.
 **A conversation, not repeated "continue" commands.** A repository
 first-turn MUST supply the full GitHub URL, work instruction, branch
 and goal. Acceptance may be supplied or explicitly marked unknown, but may
-not be invented or treated as satisfied. Later turns should answer the actual ChatGPT reply
+not be invented or treated as satisfied. Later turns should answer the actual chat reply
 (question, discussion, proposal, draft, revision, implementation claim,
 completion claim, blocker), compare it with locked goal/decisions and
 propose a specific reply or a hold. A draft is not a commit. Approval
@@ -115,7 +115,7 @@ path is not the strict repository-opening constructor. The native
 through its already existing `nextStep`, matching original fingerprint,
 native operator review, outbox/STOP and NO implicit send.
 
-**Not live:** the Codex semantic callback and authenticated ChatGPT
+**Not live:** the Codex semantic callback and authenticated selected chat service
 response reader are not connected. No new UI, agent, scheduler, store
 or public MCP tool. Source fixtures are `TEST_AUTHORED_NOT_RUN`;
 no model-quality or token-saving claim.
@@ -144,13 +144,13 @@ candidate replies are phrased neutrally; their model-written language
 cannot claim operator approval. Work proposals similarly cannot grant
 implementation. Native and desktop manual continuation without an
 operator-reviewed next step now requests clarification/proof rather
-than instructing ChatGPT to proceed blindly.
+than instructing the selected chat service to proceed blindly.
 
 Multi-turn synthetic cases follow proposal → criticism → revision →
 design-fit candidate → approval hold → unverified implementation claim
 → evidence request → completion candidate; they preserve stop and no
 dispatch. The real Codex App Server has a distinct managed workspace
-and cannot be wired into the consumer ChatGPT reply flow without native
+and cannot be wired into the consumer chat reply flow without native
 goal/chat identity, consent, outbox and final-turn receipt binding.
 The source hook remains **unconnected**, not an operational agent.
 
@@ -162,7 +162,7 @@ Codex MCP client to validate its own semantic proposal against one
 pending native manual draft. The original native-selected workspace
 and draft fingerprint must match, and any separately bound native
 STOP/DONE/reconciliation state wins. The output is a review candidate,
-not a new pending draft or ChatGPT result receipt.
+not a new pending draft or chat result receipt.
 
 For an accepted candidate, the existing terminal `handoff.continue`
 effect may stage the **same** reviewed text into
@@ -174,7 +174,7 @@ The desktop's existing optional follow-up input can receive the
 same reviewed text manually; no extra UI panel or model call is added.
 
 This makes the Code Mode/Node/desktop/Rust source contracts agree,
-but it is **not** a live consumer ChatGPT transcript reader and
+but it is **not** a live consumer chat transcript reader and
 the Codex client's semantic inference is not an independent
 trust/QA receipt. The original generic manual flow stays usable,
 but is not silently upgraded to goal-completion authority.
@@ -182,7 +182,7 @@ See [Code Mode native review](code-mode-runtime.md#contextual-reply-review--exis
 
 ### Goal-aware decision quality and review continuity — source refinement
 
-The approved goal stays authoritative; ChatGPT reply text and Codex's
+The approved goal stays authoritative; chat reply text and Codex's
 quality assessment are **untrusted advisory data**. A source-level
 quality rubric (within the existing `conversation-reply.mjs` owner) uses
 six dimensions: GOAL, ACCEPTANCE, TECHNICAL, SIMPLICITY, EVIDENCE and
@@ -228,9 +228,9 @@ value before native review. The pasted reply must also fit the existing
 3000-byte Code Mode broker limit, while `nextStep` fits 800 bytes;
 overflow is a review HOLD rather than truncated content or a send.
 
-Ordinary consumer ChatGPT continuation without the actual reply and
+Ordinary consumer chat continuation without the actual reply and
 typed assessment is held; only the distinct managed `localCodex`
-read-only planner retains its generic prompt path. No private ChatGPT
+read-only planner retains its generic prompt path. No private selected chat service
 read/send, new UI, agent, model call, grant, scheduler or state store
 is introduced. Source fixtures document synthetic decision cases;
 actual semantics, native Windows acceptance and efficiency remain
@@ -240,4 +240,4 @@ actual semantics, native Windows acceptance and efficiency remain
 The existing GitHub writer, lease, replay ledger and agent-dispatch modules are legacy experimental infrastructure, **not** part of the approved prompt-only execution path. Do not delete them as part of this source change without a compatibility review. No production entrypoint should call them to continue a chat.
 
 ## Unresolved
-No supported ChatGPT conversation send/observe host has been connected; a callback contract is not working ChatGPT UI automation. ChatGPT Web scraping is not authorized. The dispatch store implementation and live identity binding still need implementation. ChatGPT response text is untrusted as evidence of GitHub changes. Tests authored, not executed.
+No supported chat conversation send/observe host has been connected; a callback contract is not working selected chat service UI automation. chat website scraping is not authorized. The dispatch store implementation and live identity binding still need implementation. chat response text is untrusted as evidence of GitHub changes. Tests authored, not executed.

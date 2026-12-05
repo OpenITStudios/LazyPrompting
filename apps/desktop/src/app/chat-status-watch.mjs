@@ -1,4 +1,4 @@
-// Pure policy for monitoring UI generation-control hints, not ChatGPT output.
+// Pure policy for monitoring UI generation-control hints, not selected chat service output.
 // The existing native host owns the actual read; no model, network request,
 // browser worker or second scheduler is introduced here.
 const WORKSPACE=/^workspace-(0[1-9]|10)$/;

@@ -8,12 +8,12 @@
 ## Planned system layers
 1. MCP interface: explicit tool schema, host-controlled access and logging.
 2. Supervisor: bounded goal, deterministic decision, evidence reconciliation, checkpoint and STOP.
-3. Official agent transport: supported Codex/OpenAI API path, separately authenticated and scoped.
-4. Browser adapter: local test sites initially; future backend compatibility/security evaluation, no ChatGPT Web scraping.
+3. Official agent transport: supported Codex / supported provider API path, separately authenticated and scoped.
+4. Browser adapter: local test sites initially; future backend compatibility/security evaluation, no chat website scraping.
 5. Trusted tool broker: exact user authorization and GitHub evidence verification before any write.
 
 ## Hard limits
-No autonomous ChatGPT-Web interaction, no stored browser cookies, no credential extraction, no external website access by default, no arbitrary script evaluation in pages, no cross-repository mutation, no background daemon.
+No autonomous chat website interaction, no stored browser cookies, no credential extraction, no external website access by default, no arbitrary script evaluation in pages, no cross-repository mutation, no background daemon.
 
 ## Acceptance before activation
 MCP initialize/list/call with real client; malformed JSON and oversized messages; browser localhost allow/deny and request interception; external redirects and DNS/SSRF tests; checkpoint store restart tests; real host capability and supported official agent transport tests. Until executed, mark NOT_EXECUTED.
@@ -38,12 +38,12 @@ host binds the authorization to the workspace, native tab label, exact URL
 and document epoch, including an SHA-256 consent fingerprint checked at
 the moment of approval. A new load, cancellation, tab switch or closure
 invalidates stale captures. Authorization is consumed before CDP access,
-including on errors. ChatGPT/OpenAI main and child
+including on errors. selected provider main and child
 sites, IP/loopback and URLs with query, fragment or embedded credentials
-are excluded. The protected ChatGPT main tab cannot be observed through
+are excluded. The protected main chat tab cannot be observed through
 this capability. MCP preflight denies missing grants before acquiring a
 workspace lease. This remains subordinate to existing native STOP and
-no-unattended-consumer-ChatGPT-automation restrictions.
+no-unattended-consumer-selected chat service-automation restrictions.
 
 The native WebView2 adapter invokes `Accessibility.getFullAXTree` at
 depth 12, with a raw response bound, limited semantic roles, redacted
@@ -56,7 +56,7 @@ This does not establish HTTP success or safely redact every possible
 private label.
 Delta compares only previously approved in-memory snapshots for the
 same workspace/native tab/URL. Data is treated as untrusted page content;
-a snapshot cannot satisfy ChatGPT completion, verified QA or task
+a snapshot cannot satisfy selected chat service completion, verified QA or task
 authority. The tree depth cap means important content may be omitted.
 
 Validation belongs to the separately authorized LOCAL_PC_AGENT phase:
@@ -82,7 +82,7 @@ lazyprompting-desktop.exe browser observe workspace-01 delta
 The CLI does not bypass native client authentication, workspace ownership,
 operator-issued MCP/CLI consent or one-shot consumption: it uses the exact
 `browser_mcp_pipe::request` path used by stdio MCP. Direct terminal commands
-cannot grant access, send a ChatGPT prompt, click a page element, extract
+cannot grant access, send a selected chat service prompt, click a page element, extract
 cookies or write repository files. No second executable, daemon or MCP server
 was introduced. Existing Codex/OpenCode provider lifecycle and native STOP
 remain authoritative; the browser snapshot is not worker-run evidence.
@@ -102,9 +102,9 @@ The exact installed Windows runtime remains NOT_EXECUTED.
 
 Desktop address/history controls and installed MCP/CLI browser commands
 now route through the same host-selected native `BrowserSupportTabs` tab.
-MCP/CLI cannot navigate/history-step/reload the ChatGPT main tab.
+MCP/CLI cannot navigate/history-step/reload the main chat tab.
 `workspace_browser.open` with an external URL queues a pending
-operator support-tab offer without replacing main ChatGPT. Native WebView2
+operator support-tab offer without replacing main selected chat service. Native WebView2
 popup requests use the same bounded offer registry (one per workspace,
 five-minute expiry). UI events are notification hints: the frontend
 reads native offers on startup and after events, so late registration
@@ -122,7 +122,7 @@ construction hazard.
 
 Lightpanda remains a separate optional loopback browser backend,
 without access to the user's normal WebView2 cookies or tab registry.
-Consumer ChatGPT Web automation and agent V2 write execution retain
+Consumer chat website automation and agent V2 write execution retain
 their existing independent policy/host gates.
 
 **Evidence:** SOURCE_COMMITTED / SOURCE_REVIEWED; tests authored but
@@ -132,8 +132,8 @@ measured efficiency remain NOT_EXECUTED at the current HEAD.
 ### Protected existing conversation on MCP open
 
 `workspace_browser.open` does not silently replace an existing main
-ChatGPT WebView, even when the requested new URL is another valid
-ordinary ChatGPT conversation. A request for a different existing
+chat websiteView, even when the requested new URL is another valid
+ordinary chat conversation. A request for a different existing
 conversation returns `BROWSER_MAIN_TAB_PROTECTED`. Only a new workspace
 view or an exact currently displayed URL may be requested without
 a manual operator UI action. This closes a separate navigation path

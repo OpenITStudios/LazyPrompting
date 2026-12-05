@@ -106,7 +106,7 @@ pub(crate) fn logical_view_rect(
         size: size.into(),
     }
 }
-fn is_temporary_chatgpt_url(url: &tauri::Url) -> bool {
+fn is_selected_provider_temporary_chat_url(url: &tauri::Url) -> bool {
     matches!(
         url.host_str(),
         Some("chatgpt.com" | "www.chatgpt.com" | "chat.openai.com")
@@ -128,10 +128,10 @@ fn allowed_browser_navigation(url: &tauri::Url) -> bool {
             })
             && url.username().is_empty()
             && url.password().is_none()
-            && !is_temporary_chatgpt_url(url))
+            && !is_selected_provider_temporary_chat_url(url))
 }
-// Host-commanded navigation of the protected ChatGPT tab only accepts
-// ordinary ChatGPT HTTPS addresses. Site-initiated auth redirects keep
+// Host-commanded navigation of the protected chat tab only accepts
+// ordinary selected chat service HTTPS addresses. Site-initiated auth redirects keep
 // their existing separate WebView navigation callback contract.
 fn existing_main_open_would_replace(current: &tauri::Url, requested: Option<&tauri::Url>) -> bool {
     requested.is_some_and(|url| url != current)
@@ -301,7 +301,7 @@ pub(crate) fn create_workspace_view(
     let navigation_label = label.to_owned();
     let builder = builder
         .on_new_window(move |url, _| {
-            // New-window requests cannot overwrite the protected ChatGPT tab.
+            // New-window requests cannot overwrite the protected chat tab.
             // Offer the allowed URL to the main UI for a separate supporting tab.
             if matches!(url.scheme(), "http" | "https") && allowed_browser_navigation(&url) {
                 use tauri::Emitter;
@@ -450,15 +450,15 @@ fn open_workspace_from_mcp(
     use tauri::Emitter;
     let target = address.map(browser_address).transpose()?;
     // A client may ask to open a public URL, but it cannot replace the
-    // protected ChatGPT WebView with another website. Reuse the desktop's
+    // protected chat WebView with another website. Reuse the desktop's
     // existing human-approved supporting-tab offer instead.
     let external_offer = target.as_ref().filter(|url| !main_chat_target(url));
     let main_target = target.as_ref().filter(|url| main_chat_target(url)).cloned();
     let main = app.get_webview("main").ok_or("MAIN_WEBVIEW_MISSING")?;
     if let Some(view) = app.get_webview(label) {
         if let Some(url) = main_target.as_ref() {
-            // An installed client cannot replace an existing ChatGPT
-            // conversation, even with another ordinary ChatGPT URL.
+            // An installed client cannot replace an existing selected chat service
+            // conversation, even with another ordinary chat URL.
             // Reopening a saved conversation remains a user-owned UI action.
             let current = view.url().map_err(|_| "BROWSER_ADDRESS_UNAVAILABLE")?;
             if existing_main_open_would_replace(&current, Some(url)) {
@@ -833,7 +833,7 @@ mod tests {
             );
             assert!(browser_address(temporary).is_err());
         }
-        // This guard is ChatGPT-specific. It must not change ordinary browsing elsewhere.
+        // This guard is specific to the selected provider. It must not change ordinary browsing elsewhere.
         assert!(allowed_browser_navigation(
             &Url::parse("https://example.com/?temporary-chat=true").unwrap()
         ));

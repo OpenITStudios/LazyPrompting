@@ -1,4 +1,4 @@
-// Explicit user-owned supporting-tab URL snapshots. Separate from ChatGPT
+// Explicit user-owned supporting-tab URL snapshots. Separate from selected chat service
 // bookmarks and the canonical task/workspace registry. No cookies or chat data.
 #[cfg(windows)]
 use serde::{Deserialize, Serialize};
@@ -53,7 +53,7 @@ fn safe_url(text: &str) -> Option<String> {
         url.host_str(),
         Some("chatgpt.com" | "www.chatgpt.com" | "chat.openai.com")
     ) {
-        return None; // ChatGPT conversation recovery belongs to chat_bookmarks.
+        return None; // chat conversation recovery belongs to chat_bookmarks.
     }
     url.set_fragment(None);
     Some(url.as_str().to_owned())
@@ -262,7 +262,7 @@ mod tests {
 
 // Supporting-page bookmarks are explicit operator actions, not automatic
 // navigation history. Keep the existing browser-tab-sessions ownership and
-// app-local atomic publication. Never store ChatGPT main URLs or credentials.
+// app-local atomic publication. Never store main chat URLs or credentials.
 #[cfg(windows)]
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

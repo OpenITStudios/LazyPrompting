@@ -295,7 +295,7 @@ assert.ok(!activateSource.includes("chrome.tabs.get("));
 assert.ok(!activateSource.includes("requestAttach("));
 assert.ok(worker.includes('message.type==="helium.connect"'));
 // Exercise actual message routing; only the exact extension-owned popup may
-// read the host draft. No tab attachment or ChatGPT content script involved.
+// read the host draft. No tab attachment or chat host content script involved.
 const handler=worker.slice(worker.indexOf("async function handle(message,sender)"),worker.indexOf("runtime.onMessage.addListener"));
 const readScope=runInNewContextForDraft(handler);
 async function runDraftRouting(){

@@ -1,6 +1,6 @@
 # Extension Workflow — Product Contract
 
-**Authority:** operator correction, 19 November 2026. **Stage:** selected product goal; automated selected chat service browser loop not available. **Development branch:** `Local`. This document owns the Extension workflow and product goal. Composer, monitor, workflow and bridge describe responsibilities inside the one Extension; native host-owned admission, orchestration, durable state, permission and STOP remain separate responsibilities of the existing host. [Universal Agent Orchestrator](universal-agent-orchestrator.md) owns optional execution-worker contracts, and [MCP architecture](../../mcp/ARCHITECTURE.md) owns the installed surfaces.
+**Authority:** operator correction, 19 November 2026. **Stage:** selected product goal; automated Extension workflow not available. **Development branch:** `Local`. This document owns the Extension workflow and product goal. Composer, monitor, workflow and bridge describe responsibilities inside the one Extension; native host-owned admission, orchestration, durable state, permission and STOP remain separate responsibilities of the existing host. [Universal Agent Orchestrator](universal-agent-orchestrator.md) owns optional execution-worker contracts, and [MCP architecture](../../mcp/ARCHITECTURE.md) owns the installed surfaces.
 
 ## Non-negotiable outcome
 
@@ -16,9 +16,9 @@ Once the installation and goal scope are explicitly authorized, the normal job m
 
 This does not authorize installation, account login, consent bypass, automatic scope expansion or unsupported consumer chat transport. Missing authorization, identity or verified delivery is a bounded hold, not a request to invent success or silently fall back to another engine. The historical Gate 0 assessment applies to unattended live consumer transport only; local extension development and explicit operator handoff are separate. The current Code Mode catalog is confined; its future composition must reuse existing native owners rather than adding a parallel executor.
 
-## Adaptive selected chat service prompting — source design, 20 November 2026
+## Adaptive Extension prompting — source design, 20 November 2026
 
-The canonical [Prompting Contract v1](prompt-only-supervisor.md#chatgpt-prompting-contract-v1--normative-source-design-20-november-2026)
+The canonical [Prompting Contract v1](prompt-only-supervisor.md#extension-prompting-contract-v1--normative-source-design-20-november-2026)
 uses the existing Node prompt supervisor, context projection and native
 manual handoff formatter. The structure is goal → unfinished step →
 relevant context/acceptance → evidence/output → STOP. Optional task and

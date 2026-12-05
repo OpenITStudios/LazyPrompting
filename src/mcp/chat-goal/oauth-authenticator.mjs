@@ -33,7 +33,7 @@ function safePrincipal(grant, issuer, audience, now) {
   return Object.freeze({
     subjectId: grant.subjectId,
     connectionId: grant.connectionId,
-    // This is only a host correlation hint, not verified ChatGPT /c/ identity.
+    // This is only a host correlation hint, not verified chat host /c/ identity.
     chatSessionHint: grant.chatSessionHint ?? null,
   });
 }

@@ -1,6 +1,6 @@
-// URL-level guard for the operator-selected ordinary (persistent) ChatGPT mode.
+// URL-level guard for the operator-selected ordinary (persistent) selected chat service mode.
 // This cannot inspect account-level chat mode; the native host repeats this check.
-export function isTemporaryChatGptAddress(value) {
+export function isSelectedProviderTemporaryChatAddress(value) {
   try {
     const url = new URL(value);
     return ["chatgpt.com", "www.chatgpt.com", "chat.openai.com"].includes(url.hostname)
@@ -20,7 +20,7 @@ export function resolveBrowserAddress(value) {
   if(explicit||localAddress||hostAddress){
     try{
       const address=new URL(explicit?input:`${localAddress?"http":"https"}://${input}`);
-      return address.username||address.password||isTemporaryChatGptAddress(address.href)?null:address.href;
+      return address.username||address.password||isSelectedProviderTemporaryChatAddress(address.href)?null:address.href;
     }catch{return null;}
   }
   // Never turn a disallowed protocol or a credential-bearing address into a query.
@@ -30,8 +30,8 @@ export function resolveBrowserAddress(value) {
   return search.href;
 }
 
-// The main ChatGPT tab is protected from address-bar navigation away from
-// ChatGPT. Supporting tabs remain ordinary web pages.
+// The main chat tab is protected from address-bar navigation away from
+// selected chat service. Supporting tabs remain ordinary web pages.
 export function shouldOpenSupportingTab(activeTab,address){
  if(activeTab!=="main")return false;
  try{

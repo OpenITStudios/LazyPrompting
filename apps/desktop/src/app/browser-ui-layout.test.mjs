@@ -177,7 +177,7 @@ test("hidden WebView2 support tabs use LOW targets and active view restores NORM
  assert.ok(!missing.includes("set_memory_saving(&home, true)"),
   "negative fixture catches a removed LOW hint");
  assert.ok(!nativeSupportTabs.includes("TrySuspendAsync"),
-  "no accidental renderer suspension during ChatGPT or supporting-page work");
+  "no accidental renderer suspension during chat or supporting-page work");
 });
 
 test("WebView2 LOW/NORMAL target is live-read and idempotent, never cached",()=>{

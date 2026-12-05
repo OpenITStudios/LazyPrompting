@@ -1,5 +1,5 @@
 // Supporting tabs own separate WebViews and share the existing normal
-// browser profile. The protected main ChatGPT view retains its original label.
+// browser profile. The protected main chat view retains its original label.
 use serde::Serialize;
 use std::{
     collections::BTreeMap,
