@@ -1,4 +1,4 @@
-/* Shared ChatGPT Companion layout for Helium and WebView2. */
+/* Shared Extension layout for Helium and WebView2. */
 main .lp-history-hidden{display:none!important}
 main .lp-verified-history > :nth-last-child(n+7 of :is(article,section)[data-turn="user"],:is(article,section)[data-turn="assistant"]){display:none!important}
 #lp-companion.lp-companion{

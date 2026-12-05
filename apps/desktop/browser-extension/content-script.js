@@ -1,4 +1,4 @@
-/* LazyPrompting: synthetic fixture only. No ChatGPT output, cookies, or network interception. */
+/* LazyPrompting: synthetic fixture only. No live chat output, cookies, or network interception. */
 (() => {
   'use strict';
   if (globalThis.__lpFixtureContentScript) return;
@@ -42,7 +42,7 @@
 
   function statusFromFixture() {
     // The *owned fixture* exposes an explicit status marker. This is not a
-    // ChatGPT selector nor a claim that consumer ChatGPT emits turn events.
+    // live chat selector nor a claim that the consumer chat host emits turn events.
     const text = String(indicator.textContent || '').trim();
     if (text === latestStatusText) return;
     latestStatusText = text;
