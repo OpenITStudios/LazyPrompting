@@ -860,5 +860,105 @@
       }
     },
     "expected": "deny"
+  },
+  {
+    "name": "companion core read",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "PLAN",
+      "mode": "read",
+      "action": "source-read",
+      "path": "apps/desktop/browser-extension/chatgpt-composer/companion/core.js"
+    },
+    "expected": "allow"
+  },
+  {
+    "name": "companion core write requires trusted exact approval",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/browser-extension/chatgpt-composer/companion/core.js",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "apps/desktop/browser-extension/chatgpt-composer/companion/core.js"
+        ]
+      }
+    },
+    "expected": "ask"
+  },
+  {
+    "name": "companion core write without approval",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/browser-extension/chatgpt-composer/companion/core.js"
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "companion core write other branch",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "main",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/browser-extension/chatgpt-composer/companion/core.js",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "apps/desktop/browser-extension/chatgpt-composer/companion/core.js"
+        ]
+      }
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "companion core wrong approval path",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/browser-extension/chatgpt-composer/companion/core.js",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "apps/desktop/browser-extension/chatgpt-composer/companion/toolbar.js"
+        ]
+      }
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "adjacent companion toolbar remains unowned",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/browser-extension/chatgpt-composer/companion/toolbar.js",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "apps/desktop/browser-extension/chatgpt-composer/companion/toolbar.js"
+        ]
+      }
+    },
+    "expected": "deny"
   }
 ]

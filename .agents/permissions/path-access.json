@@ -170,6 +170,10 @@
     {
       "path": "apps/desktop/src-tauri/src/mcp_workspace_leases.rs",
       "owner": "native-workspace-admission"
+    },
+    {
+      "path": "apps/desktop/browser-extension/chatgpt-composer/companion/core.js",
+      "owner": "browser-companion"
     }
   ],
   "permissions": {
