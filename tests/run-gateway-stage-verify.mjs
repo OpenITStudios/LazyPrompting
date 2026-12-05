@@ -84,20 +84,56 @@ try{
  await writeFile(join(stage,'node.exe'),'synthetic-node');
  await unlink(join(stage,'NODE-LICENSE.txt'));await fail('STAGE_FILE_MISSING');
  await writeFile(join(stage,'NODE-LICENSE.txt'),'synthetic-license');
- // The pinned parser is staged with a manifest and must match root npm source.
- await mkdir(join(stage,'node_modules/acorn'),{recursive:true});
- await mkdir(join(base,'node_modules/acorn'),{recursive:true});
- await writeFile(join(stage,'node_modules/acorn/LICENSE'),'MIT');
- await writeFile(join(base,'node_modules/acorn/LICENSE'),'MIT');
+ // Missing static/dynamic imports must fail even if listed files hash correctly.
+ const child='export const child=1;\n';
+ const graphSource='import "./child.mjs"; export const later=()=>import("./lazy.mjs");\n';
+ for(const root of [base,stage])await writeFile(join(root,'src/gateway/mcp-gateway.mjs'),graphSource);
+ entries['src/gateway/mcp-gateway.mjs']=hash(graphSource);
+ await publish();await fail('STAGE_CLOSURE_MISSING:src/gateway/child.mjs');
+ for(const root of [base,stage])await writeFile(join(root,'src/gateway/child.mjs'),child);
+ entries['src/gateway/child.mjs']=hash(child);
+ await publish();await fail('STAGE_CLOSURE_MISSING:src/gateway/lazy.mjs');
+ for(const root of [base,stage])await writeFile(join(root,'src/gateway/lazy.mjs'),child);
+ entries['src/gateway/lazy.mjs']=hash(child);
+ await publish();
+ eq((await verifyGatewayStage({repoRoot:base,nodeSha:nodeHash,licenseSha:licenseHash})).sourceFilesChecked,3,'static and deferred closure');
+ await writeFile(join(stage,'extra.txt'),'unlisted');await fail('STAGE_UNLISTED_ENTRY');
+ entries['extra.txt']=hash('unlisted');await publish();await fail('STAGE_CLOSURE_EXTRA');
+ delete entries['extra.txt'];await unlink(join(stage,'extra.txt'));
+ // Keep the executable pin authoritative, not a duplicate manifest entry.
+ entries['node.exe']=nodeHash;await publish();await fail('STAGE_FILE_LIST_INVALID');
+ delete entries['node.exe'];
+ // The parser is admitted only by its actual gateway consumer, with all
+ // three pinned package assets. No full node_modules distribution.
+ const parserEntry='import "./code-mode-runtime.mjs";\n';
+ const parserSource='import {parse} from "acorn"; export {parse};\n';
+ for(const root of [base,stage]){
+  await unlink(join(root,'src/gateway/child.mjs'));
+  await unlink(join(root,'src/gateway/lazy.mjs'));
+  await writeFile(join(root,'src/gateway/mcp-gateway.mjs'),parserEntry);
+  await writeFile(join(root,'src/gateway/code-mode-runtime.mjs'),parserSource);
+  await mkdir(join(root,'node_modules/acorn/dist'),{recursive:true});
+  await writeFile(join(root,'node_modules/acorn/LICENSE'),'MIT');
+  await writeFile(join(root,'node_modules/acorn/package.json'),'{"name":"acorn","type":"module"}');
+  await writeFile(join(root,'node_modules/acorn/dist/acorn.mjs'),'export const parse=()=>null;');
+ }
+ delete entries['src/gateway/child.mjs'];delete entries['src/gateway/lazy.mjs'];
+ entries['src/gateway/mcp-gateway.mjs']=hash(parserEntry);
+ entries['src/gateway/code-mode-runtime.mjs']=hash(parserSource);
  entries['node_modules/acorn/LICENSE']=hash('MIT');
+ await publish();await fail('STAGE_CLOSURE_MISSING:node_modules/acorn/package.json');
+ for(const asset of ['node_modules/acorn/package.json','node_modules/acorn/dist/acorn.mjs'])
+  entries[asset]=hash(await readFile(join(base,asset)));
  await publish();
  const withParser=await verifyGatewayStage({repoRoot:base,nodeSha:nodeHash,licenseSha:licenseHash});
- eq(withParser.sourceFilesChecked,2,'npm parser source parity');
+ eq(withParser.sourceFilesChecked,5,'complete parser source parity');
  await writeFile(join(base,'node_modules/acorn/LICENSE'),'tampered');
  await fail('STAGE_SOURCE_STALE');
  await writeFile(join(base,'node_modules/acorn/LICENSE'),'MIT');
- delete entries['node_modules/acorn/LICENSE'];
- await publish();
+ const badWrapper='export const skipped=true;\n';
+ await writeFile(join(stage,'mcp-gateway.mjs'),badWrapper);
+ entries['mcp-gateway.mjs']=hash(badWrapper);await publish();await fail('STAGE_GATEWAY_WRAPPER_INVALID');
+ await writeFile(join(stage,'manifest.json'),Buffer.alloc(1024*1024+1,120));await fail('STAGE_MANIFEST_SIZE_INVALID');
  await writeFile(join(stage,'manifest.json'),'not json');await fail('STAGE_MANIFEST_INVALID');
  const rootStage=await readFile(join(base,'scripts/stage-gateway-resources.mjs'),'utf8');
  eq(rootStage.includes(nodeHash),true,'pin from staging source');

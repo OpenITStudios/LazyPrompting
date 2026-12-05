@@ -1,7 +1,9 @@
 import {createHash} from 'node:crypto';
-import {readFile, lstat, realpath} from 'node:fs/promises';
-import {dirname, join, resolve, sep} from 'node:path';
+import {readFile, lstat, realpath, opendir} from 'node:fs/promises';
+import {createReadStream} from 'node:fs';
+import {dirname, join, resolve, sep, posix} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {collectGatewayImports} from './gateway-import-graph.mjs';
 
 // Read-only installer input gate. No network, staging, install or MCP launch.
 // These pins must remain in sync with stage-gateway-resources.mjs.
@@ -17,12 +19,76 @@ function safePath(p){
    !p.includes('\\')&&!p.startsWith('/')&&!p.endsWith('/')&&
    p.split('/').every(part=>part!==''&&part!=='.'&&part!=='..'&&!part.includes(':'));
 }
-async function plainFile(file,insideRoot){
+async function checkedFile(file,insideRoot){
  const canonical=await realpath(file);
  requireValid(inside(insideRoot,canonical),'STAGE_FILE_OUTSIDE_ROOT');
  const stat=await lstat(file);
  requireValid(stat.isFile()&&!stat.isSymbolicLink(),'STAGE_FILE_NOT_REGULAR');
- return readFile(canonical);
+ return canonical;
+}
+const chunks=path=>createReadStream(path,{highWaterMark:64*1024});
+async function fileHash(path){
+ const hash=createHash('sha256');
+ for await(const chunk of chunks(path))hash.update(chunk);
+ return hash.digest('hex');
+}
+async function readManifest(path){
+ const parts=[];
+ let length=0;
+ for await(const chunk of chunks(path)){
+  length+=chunk.length;
+  requireValid(length<=1024*1024,'STAGE_MANIFEST_SIZE_INVALID');
+  parts.push(chunk);
+ }
+ requireValid(length>0,'STAGE_MANIFEST_SIZE_INVALID');
+ return Buffer.concat(parts,length);
+}
+const ENTRY='src/gateway/mcp-gateway.mjs';
+const WRAPPER='import "./src/gateway/mcp-gateway.mjs";\n';
+const ACORN=['node_modules/acorn/package.json','node_modules/acorn/dist/acorn.mjs','node_modules/acorn/LICENSE'];
+// Reuse the staging parser, but independently traverse the verified current
+// source edges. Every reachable file must be present in the manifest.
+function verifyClosure(files,edges){
+ const required=new Set(['mcp-gateway.mjs','NODE-LICENSE.txt']);
+ const visit=name=>{
+  if(required.has(name))return;
+  requireValid(Object.hasOwn(files,name)&&edges.has(name),'STAGE_CLOSURE_MISSING:'+name);
+  required.add(name);
+  for(const spec of edges.get(name)){
+   if(spec.startsWith('node:'))continue;
+   if(spec==='acorn'&&name==='src/gateway/code-mode-runtime.mjs'){
+    for(const asset of ACORN){
+     requireValid(Object.hasOwn(files,asset),'STAGE_CLOSURE_MISSING:'+asset);
+     required.add(asset);
+    }
+    continue;
+   }
+   requireValid(spec.startsWith('.'),'STAGE_EXTERNAL_IMPORT:'+spec);
+   const next=posix.normalize(posix.join(posix.dirname(name),spec));
+   requireValid(safePath(next)&&next.startsWith('src/'),'STAGE_ENTRY_INVALID');
+   visit(next);
+  }
+ };
+ visit(ENTRY);
+ requireValid(required.size===Object.keys(files).length,'STAGE_CLOSURE_EXTRA');
+}
+// The installer includes the entire staging directory. Refuse unlisted
+// files/directories (including links) rather than accidentally bundling them.
+async function verifyLayout(root,files){
+ const expected=new Set(['node.exe','manifest.json',...Object.keys(files)]);
+ const dirs=new Set(['']);
+ for(const name of expected){
+  let parent=posix.dirname(name);
+  while(parent!=='.'){dirs.add(parent);parent=posix.dirname(parent);}
+ }
+ for(const dir of dirs){
+  const entries=await opendir(join(root,dir));
+  for await(const entry of entries){
+   const name=dir?dir+'/'+entry.name:entry.name;
+   requireValid(entry.isDirectory()?dirs.has(name):entry.isFile()&&expected.has(name),
+    'STAGE_UNLISTED_ENTRY:'+name);
+  }
+ }
 }
 
 export async function verifyGatewayStage({repoRoot,nodeSha=NODE_SHA256,licenseSha=LICENSE_SHA256}={}){
@@ -33,33 +99,42 @@ export async function verifyGatewayStage({repoRoot,nodeSha=NODE_SHA256,licenseSh
  let stageRoot;
  try{stageRoot=await realpath(stage);}catch{throw Error('GATEWAY_STAGE_MISSING');}
  requireValid(inside(root,stageRoot),'GATEWAY_STAGE_OUTSIDE_REPO');
- const manifestBytes=await plainFile(join(stageRoot,'manifest.json'),stageRoot);
- requireValid(manifestBytes.length>0&&manifestBytes.length<=1024*1024,'STAGE_MANIFEST_SIZE_INVALID');
+ const manifestBytes=await readManifest(await checkedFile(join(stageRoot,'manifest.json'),stageRoot));
  let manifest;
  try{manifest=JSON.parse(manifestBytes.toString('utf8'));}catch{throw Error('STAGE_MANIFEST_INVALID');}
  requireValid(plain(manifest)&&Object.keys(manifest).sort().join(',')==='files,nodeSha256'&&
   manifest.nodeSha256===nodeSha&&plain(manifest.files),'STAGE_MANIFEST_INVALID');
  const files=Object.entries(manifest.files);
- requireValid(files.length>=3&&files.length<=512,'STAGE_FILE_LIST_INVALID');
+ requireValid(files.length>=3&&files.length<=512&&!Object.hasOwn(manifest.files,'node.exe'),
+  'STAGE_FILE_LIST_INVALID');
  requireValid(['mcp-gateway.mjs','src/gateway/mcp-gateway.mjs','NODE-LICENSE.txt']
    .every(k=>Object.hasOwn(manifest.files,k)),'STAGE_GATEWAY_ENTRY_MISSING');
  let sourceFiles=0;
+ const edges=new Map();
  for(const [name,expected] of [['node.exe',nodeSha],...files]){
-  requireValid(safePath(name)&&HASH.test(expected),'STAGE_ENTRY_INVALID');
-  let data;
-  try{data=await plainFile(join(stageRoot,...name.split('/')),stageRoot);}
+  requireValid(safePath(name)&&typeof expected==='string'&&HASH.test(expected),'STAGE_ENTRY_INVALID');
+  let actual;
+  try{actual=await fileHash(await checkedFile(join(stageRoot,...name.split('/')),stageRoot));}
   catch(e){if(e.message==='STAGE_FILE_OUTSIDE_ROOT'||e.message==='STAGE_FILE_NOT_REGULAR')throw e;
     throw Error('STAGE_FILE_MISSING:'+name);}
-  requireValid(sha(data)===expected,'STAGE_HASH_MISMATCH:'+name);
+  requireValid(actual===expected,'STAGE_HASH_MISMATCH:'+name);
   if(name==='NODE-LICENSE.txt')requireValid(expected===licenseSha,'STAGE_LICENSE_PIN_MISMATCH');
-  if(name.startsWith('src/')||name.startsWith('node_modules/acorn/')){
+  if(name==='mcp-gateway.mjs')requireValid(expected===sha(WRAPPER),'STAGE_GATEWAY_WRAPPER_INVALID');
+  if(name.startsWith('src/')||ACORN.includes(name)){
    let source;
-   try{source=await plainFile(join(root,...name.split('/')),root);}
+   try{source=await checkedFile(join(root,...name.split('/')),root);}
    catch{throw Error('STAGE_SOURCE_MISSING:'+name);}
-   requireValid(sha(source)===expected,'STAGE_SOURCE_STALE:'+name);
+   if(name.startsWith('src/')){
+    // The parser needs source text; reuse these same bytes for parity.
+    const bytes=await readFile(source);
+    requireValid(sha(bytes)===expected,'STAGE_SOURCE_STALE:'+name);
+    edges.set(name,collectGatewayImports(bytes.toString('utf8')));
+   }else requireValid(await fileHash(source)===expected,'STAGE_SOURCE_STALE:'+name);
    sourceFiles++;
   }
  }
+ verifyClosure(manifest.files,edges);
+ await verifyLayout(stageRoot,manifest.files);
  const stagingSource=await readFile(join(root,'scripts/stage-gateway-resources.mjs'),'utf8');
  requireValid(stagingSource.includes('const expectedHash="'+nodeSha+'"')&&
    stagingSource.includes('licenseHash!=="'+licenseSha+'"'),'STAGE_SOURCE_PIN_DRIFT');
