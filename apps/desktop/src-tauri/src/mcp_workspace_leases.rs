@@ -140,8 +140,13 @@ impl McpWorkspaceLeases {
         alive: impl Fn(ClientIdentity) -> bool) -> Result<Arc<ClientIdentity>, &'static str> {
         let entries = self.entries.lock().map_err(|_| "WORKSPACE_LEASE_UNAVAILABLE")?;
         match entries.get(key) {
-            Some(owner) if **owner == caller && alive(**owner) => Ok(owner.clone()),
-            Some(owner) if alive(**owner) => Err("WORKSPACE_OWNED_BY_OTHER_CLIENT"),
+            Some(owner) if alive(**owner) => {
+                if **owner == caller {
+                    Ok(owner.clone())
+                } else {
+                    Err("WORKSPACE_OWNED_BY_OTHER_CLIENT")
+                }
+            }
             _ => Err("GOAL_LEASE_REQUIRED"),
         }
     }
@@ -191,7 +196,7 @@ impl McpWorkspaceLeases {
             .entries
             .lock()
             .map_err(|_| "WORKSPACE_LEASE_UNAVAILABLE")?;
-        if let Some(existing) = entries.get(workspace) {
+        let replacing = if let Some(existing) = entries.get(workspace) {
             if **existing == caller {
                 if release {
                     entries.remove(workspace);
@@ -202,11 +207,15 @@ impl McpWorkspaceLeases {
             if alive(**existing) {
                 return Err("WORKSPACE_OWNED_BY_OTHER_CLIENT");
             }
-        }
+            true
+        } else {
+            false
+        };
         if release {
             return Err("WORKSPACE_NOT_OWNED");
         }
-        if entries.len() >= 512 {
+        // Replacing a dead owner's entry does not increase capacity.
+        if !replacing && entries.len() >= 512 {
             entries.retain(|_, owner| alive(**owner));
             if entries.len() >= 512 {
                 return Err("MCP_LEASE_CAPACITY");
@@ -331,6 +340,77 @@ mod tests {
         assert_eq!(leases.require_current_with(key, &old, |_| true), Err("GOAL_LEASE_REQUIRED"));
         assert_eq!(leases.require_current_with(key, &fresh, |_| true), Ok(()));
         assert_eq!(leases.require_current_with(key, &fresh, |_| false), Err("GOAL_LEASE_REQUIRED"));
+    }
+
+    #[test]
+    fn ownership_lookup_checks_liveness_once() {
+        use std::cell::Cell;
+
+        let leases = McpWorkspaceLeases::default();
+        let caller = ClientIdentity { pid: 111, creation: 1 };
+        let other = ClientIdentity { pid: 222, creation: 2 };
+        let key = "workspace-01";
+        leases.authorize_with(key, caller, false, |_| true).unwrap();
+
+        for (identity, live, expected) in [
+            (caller, true, Ok(())),
+            (caller, false, Err("GOAL_LEASE_REQUIRED")),
+            (other, true, Err("WORKSPACE_OWNED_BY_OTHER_CLIENT")),
+            (other, false, Err("GOAL_LEASE_REQUIRED")),
+        ] {
+            let checks = Cell::new(0);
+            let result = leases.require_owned_with(key, identity, |owner| {
+                assert_eq!(owner, caller);
+                checks.set(checks.get() + 1);
+                live
+            });
+            assert_eq!(result, expected);
+            assert_eq!(checks.get(), 1);
+        }
+
+        assert_eq!(
+            leases.require_owned_with("missing", caller, |_| panic!("no owner")),
+            Err("GOAL_LEASE_REQUIRED")
+        );
+    }
+
+    #[test]
+    fn replacing_dead_owner_at_capacity_does_not_scan_other_leases() {
+        use std::cell::Cell;
+
+        let leases = McpWorkspaceLeases::default();
+        let stale = ClientIdentity { pid: 111, creation: 1 };
+        let live = ClientIdentity { pid: 222, creation: 2 };
+        let key = "workspace-01";
+        let old = leases.change_lease(key, stale, false, |_| true).unwrap().unwrap();
+        for i in 0..511 {
+            leases.authorize_with(&format!("goal:{i}"), live, false, |_| true).unwrap();
+        }
+        assert_eq!(leases.entries.lock().unwrap().len(), 512);
+
+        let checks = Cell::new(0);
+        let fresh = leases.change_lease(key, live, false, |owner| {
+            checks.set(checks.get() + 1);
+            owner != stale
+        }).unwrap().unwrap();
+        assert_eq!(checks.get(), 1);
+        assert_eq!(leases.entries.lock().unwrap().len(), 512);
+        assert!(!Arc::ptr_eq(&old, &fresh));
+        assert_eq!(leases.require_current_with(key, &fresh, |_| true), Ok(()));
+        assert_eq!(
+            leases.require_current_with(key, &old, |_| true),
+            Err("WORKSPACE_OWNED_BY_OTHER_CLIENT")
+        );
+        assert_eq!(
+            leases.authorize_with("new", live, false, |_| true),
+            Err("MCP_LEASE_CAPACITY")
+        );
+        assert_eq!(leases.entries.lock().unwrap().len(), 512);
+        assert_eq!(
+            leases.authorize_with("new", stale, false, |_| false),
+            Ok(())
+        );
+        assert_eq!(leases.entries.lock().unwrap().len(), 1);
     }
 
     #[test]
