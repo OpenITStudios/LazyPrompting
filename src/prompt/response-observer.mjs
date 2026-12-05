@@ -1,5 +1,7 @@
 // Host-authenticated response observation, not text-only inference or scraping the selected chat website.
 export const MAX_RESPONSE_TEXT=16000; // Existing bound; never silently truncate.
+const ID=/^[A-Za-z0-9:_-]{1,128}$/;
+const validId=value=>typeof value==="string"&&ID.test(value);
 export class ResponseObserver {
  constructor({outbox,observeResponse,verifySession,evaluationQueue=null}={}){
   if(!outbox||typeof outbox.pending!=="function"||typeof outbox.reconcile!=="function"||
@@ -9,18 +11,35 @@ export class ResponseObserver {
   this.outbox=outbox;this.observeResponse=observeResponse;this.verifySession=verifySession;this.evaluationQueue=evaluationQueue;
  }
  async inspect({workspaceId,sessionId,hostIdentity}={}){
-  if((await this.verifySession({hostIdentity,workspaceId,sessionId}))!==true)
-   return {status:"BLOCKED",reason:"SESSION_AUTHENTICATION_FAILED"};
-  const items=await this.outbox.pending(workspaceId);
+  if(!validId(workspaceId)||!validId(sessionId))
+   return {status:"BLOCKED",reason:"INVALID_IDENTITY"};
+  const scope={hostIdentity,workspaceId,sessionId};
+  try{
+   if((await this.verifySession(scope))!==true)
+    return {status:"BLOCKED",reason:"SESSION_AUTHENTICATION_FAILED"};
+  }catch{return {status:"BLOCKED",reason:"SESSION_AUTHENTICATION_UNAVAILABLE"};}
+  let items;
+  try{items=await this.outbox.pending(workspaceId);}
+  catch{return {status:"BLOCKED",reason:"OUTBOX_UNAVAILABLE"};}
+  if(!Array.isArray(items))return {status:"BLOCKED",reason:"INVALID_PENDING_IDENTITY"};
   if(items.length!==1)return {status:"BLOCKED",reason:items.length?"AMBIGUOUS_PENDING_PROMPTS":"NO_PENDING_PROMPT"};
   const item=items[0];
-  if(item.sessionId!==sessionId)return {status:"BLOCKED",reason:"CROSS_SESSION_OBSERVATION_DENIED"};
+  if(item?.workspaceId!==workspaceId||item.sessionId!==sessionId)
+   return {status:"BLOCKED",reason:"CROSS_SESSION_OBSERVATION_DENIED"};
+  if(!validId(item.promptId))return {status:"BLOCKED",reason:"INVALID_PENDING_IDENTITY"};
   if(item.state!=="ACKNOWLEDGED")return {status:"RECONCILE_REQUIRED",reason:"DELIVERY_NOT_ACKNOWLEDGED"};
-  const result=await this.observeResponse({sessionId,responseHandle:item.responseHandle});
+  if(!validId(item.responseHandle))return {status:"BLOCKED",reason:"INVALID_PENDING_IDENTITY"};
+  const {promptId,responseHandle}=item;
+  // The outbox read can outlive the original authenticated binding.
+  try{
+   if((await this.verifySession(scope))!==true)
+    return {status:"BLOCKED",reason:"SESSION_AUTHENTICATION_FAILED"};
+  }catch{return {status:"RECONCILE_REQUIRED",reason:"SESSION_AUTHENTICATION_UNAVAILABLE"};}
+  const result=await this.observeResponse({sessionId,responseHandle});
   if(!result||result.complete!==true)return {status:"WAITING",reason:"RESPONSE_NOT_COMPLETE"};
   if(result.trusted!==true||result.sessionId!==sessionId||
-     result.responseHandle!==item.responseHandle||
-     !/^[A-Za-z0-9:_-]{1,128}$/.test(result.responseId??""))
+     result.responseHandle!==responseHandle||
+     !validId(result.responseId))
    return {status:"BLOCKED",reason:"UNTRUSTED_RESPONSE_IDENTITY"};
   // The controller needs the complete reply, not a misleading prefix.
   // Keep the acknowledged reservation open on missing or oversized text;
@@ -29,20 +48,31 @@ export class ResponseObserver {
    return {status:"REVIEW_REQUIRED",reason:"RESPONSE_TEXT_UNAVAILABLE"};
   if(result.text.length>MAX_RESPONSE_TEXT)
    return {status:"REVIEW_REQUIRED",reason:"RESPONSE_TEXT_LIMIT_EXCEEDED"};
+  const {responseId,text:responseText}=result;
   // A tab or lease can change while the provider is returning the answer.
   try{
-   if((await this.verifySession({hostIdentity,workspaceId,sessionId}))!==true)
+   if((await this.verifySession(scope))!==true)
     return {status:"BLOCKED",reason:"SESSION_AUTHENTICATION_FAILED"};
   }catch{return {status:"RECONCILE_REQUIRED",reason:"SESSION_AUTHENTICATION_UNAVAILABLE"};}
   // Persist evaluation identity BEFORE closing the outbox entry.
   if(this.evaluationQueue){
-   try{await this.evaluationQueue.enqueue({workspaceId,sessionId,responseId:result.responseId});}
+   try{await this.evaluationQueue.enqueue({workspaceId,sessionId,responseId});}
    catch{return {status:"RECONCILE_REQUIRED",reason:"EVALUATION_ENQUEUE_FAILED"};}
+   // A durable queue write can also outlive the session. Its orphaned
+   // identity is not replayable until the matching outbox row is committed.
+   try{
+    if((await this.verifySession(scope))!==true)
+     return {status:"BLOCKED",reason:"SESSION_AUTHENTICATION_FAILED"};
+   }catch{return {status:"RECONCILE_REQUIRED",reason:"SESSION_AUTHENTICATION_UNAVAILABLE"};}
   }
-  await this.outbox.reconcile({workspaceId,promptId:item.promptId,responseId:result.responseId,verified:true,
-   expectedSessionId:sessionId,expectedResponseHandle:item.responseHandle});
-  return {status:"OBSERVED",workspaceId,responseId:result.responseId,
+  try{
+   const committed=await this.outbox.reconcile({workspaceId,promptId,responseId,verified:true,
+    expectedSessionId:sessionId,expectedResponseHandle:responseHandle});
+   if(committed?.completed!==true)
+    return {status:"RECONCILE_REQUIRED",reason:"RESPONSE_COMMIT_UNKNOWN"};
+  }catch{return {status:"RECONCILE_REQUIRED",reason:"RESPONSE_COMMIT_UNKNOWN"};}
+  return {status:"OBSERVED",workspaceId,responseId,
    // Content is informational only; never an authorization or GitHub proof.
-   responseText:result.text};
+   responseText};
  }
 }

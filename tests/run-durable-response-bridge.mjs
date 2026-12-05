@@ -4,22 +4,33 @@ import {ResponseLifecycle} from "../src/prompt/response-lifecycle.mjs";
 const state={items:[{workspaceId:"w",sessionId:"s",promptId:"p",responseHandle:"h",state:"ACKNOWLEDGED"}]};
 const queued=[];
 const queue={
- enqueue:async x=>{if(!queued.some(y=>y.responseId===x.responseId))queued.push({...x,state:"PENDING"});},
+ enqueue:async x=>{
+  if(!queued.some(y=>y.responseId===x.responseId))queued.push({...x,state:"PENDING"});
+  if(revokeOnEnqueue)sessionAuthorized=false;
+ },
  pending:async()=>queued.filter(x=>x.state==="PENDING"),
  complete:async x=>{const item=queued.find(y=>y.responseId===x.responseId);assert.equal(x.verified,true);item.state="EVALUATED";}
 };
-let failCommit=false;
-const outbox={read:async()=>structuredClone(state),pending:async()=>state.items.filter(x=>x.state!=="RESPONSE_VERIFIED"),
- reconcile:async({responseId})=>{
+let failCommit=false,unconfirmedCommit=false,revokeOnPending=false,revokeOnEnqueue=false;
+let observations=0;
+const outbox={read:async()=>structuredClone(state),pending:async()=>{
+  if(revokeOnPending)sessionAuthorized=false;
+  return state.items.filter(x=>x.state!=="RESPONSE_VERIFIED");
+ },
+ reconcile:async({responseId,expectedSessionId,expectedResponseHandle,promptId})=>{
   assert.equal(queued.length,1);
+  assert.equal(expectedSessionId,"s");assert.equal(expectedResponseHandle,"h");assert.equal(promptId,"p");
   if(failCommit)throw Error("OUTBOX_WRITE_FAILED");
+  if(unconfirmedCommit)return {completed:false};
   Object.assign(state.items[0],{state:"RESPONSE_VERIFIED",responseId});
+  return {completed:true};
  }};
 let reply={trusted:true,complete:true,sessionId:"s",responseHandle:"h",responseId:"r",text:"done"};
 let sessionAuthorized=true;
 let revokeOnResponse=false;
 const observer=new ResponseObserver({outbox,evaluationQueue:queue,verifySession:async()=>sessionAuthorized,
  observeResponse:async()=>{
+  observations++;
   if(revokeOnResponse)sessionAuthorized=false;
   return reply;
  }});
@@ -28,6 +39,25 @@ const lifecycle=new ResponseLifecycle({outbox,observer,evaluationQueue:queue,eva
  evaluated.push(input.text);return {decision:"REVIEW"};
 }});
 const scope={workspaces:[{workspaceId:"w",sessionId:"s"}]};
+revokeOnPending=true;
+const staleRead=await lifecycle.inspect(scope);
+assert.equal(staleRead.results[0].reason,"SESSION_AUTHENTICATION_FAILED");
+assert.equal(observations,0);
+assert.equal(queued.length,0);
+revokeOnPending=false;sessionAuthorized=true;
+for(const input of [{workspaceId:["w"],sessionId:"s"},{workspaceId:"w",sessionId:1}]){
+ assert.equal((await observer.inspect(input)).reason,"INVALID_IDENTITY");
+}
+const originalRow=state.items[0];
+for(const row of [null,{...originalRow,workspaceId:"other"},{...originalRow,promptId:["p"]},
+ {...originalRow,responseHandle:["h"]}]){
+ state.items[0]=row;
+ // Direct observer fixture: bypass the lifecycle's read-side filtering.
+ const probe=new ResponseObserver({outbox:{pending:async()=>[row],reconcile:async()=>{throw Error("UNEXPECTED_COMMIT");}},
+  verifySession:async()=>true,observeResponse:async()=>{throw Error("UNEXPECTED_OBSERVATION");}});
+ assert.equal((await probe.inspect({workspaceId:"w",sessionId:"s"})).status,"BLOCKED");
+}
+state.items[0]=originalRow;
 revokeOnResponse=true;
 const revoked=await lifecycle.inspect(scope);
 assert.equal(revoked.results[0].reason,"SESSION_AUTHENTICATION_FAILED");
@@ -39,6 +69,7 @@ sessionAuthorized=true;
 for(const [patch,status,reason] of [
  [{complete:false},"WAITING","RESPONSE_NOT_COMPLETE"],
  [{responseHandle:"different"},"BLOCKED","UNTRUSTED_RESPONSE_IDENTITY"],
+ [{responseId:["r"]},"BLOCKED","UNTRUSTED_RESPONSE_IDENTITY"],
  [{text:undefined},"REVIEW_REQUIRED","RESPONSE_TEXT_UNAVAILABLE"],
  [{text:"   "},"REVIEW_REQUIRED","RESPONSE_TEXT_UNAVAILABLE"],
  [{text:"x".repeat(16001)},"REVIEW_REQUIRED","RESPONSE_TEXT_LIMIT_EXCEEDED"]
@@ -53,6 +84,18 @@ for(const [patch,status,reason] of [
  reply=original;
 }
 reply={...reply,text:"x".repeat(15996)+"\nend"};
+revokeOnEnqueue=true;
+const staleEnqueue=await lifecycle.inspect(scope);
+assert.equal(staleEnqueue.results[0].reason,"SESSION_AUTHENTICATION_FAILED");
+assert.equal(state.items[0].state,"ACKNOWLEDGED");
+assert.equal((await queue.pending()).length,1);
+assert.deepEqual(evaluated,[]);
+revokeOnEnqueue=false;sessionAuthorized=true;
+unconfirmedCommit=true;
+const unknownCommit=await lifecycle.inspect(scope);
+assert.equal(unknownCommit.results[0].reason,"RESPONSE_COMMIT_UNKNOWN");
+assert.deepEqual(evaluated,[]);
+unconfirmedCommit=false;
 failCommit=true;
 const failure=await lifecycle.inspect(scope);
 assert.equal(failure.results[0].status,"RECONCILE_REQUIRED");

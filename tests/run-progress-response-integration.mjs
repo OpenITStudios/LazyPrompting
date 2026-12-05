@@ -8,7 +8,7 @@ try{
  let state="ACKNOWLEDGED";
  const outbox={read:async()=>({items:[{workspaceId:"w",sessionId:"s",promptId:"p",responseHandle:"h",state}]}),
   pending:async()=>state==="RESPONSE_VERIFIED"?[]:[{workspaceId:"w",sessionId:"s",promptId:"p",responseHandle:"h",state}],
-  reconcile:async()=>{state="RESPONSE_VERIFIED";}};
+  reconcile:async()=>{state="RESPONSE_VERIFIED";return {completed:true};}};
  const runtime=createDurableResponseRuntime({outbox,queuePath:join(dir,"q.json"),leasePath:join(dir,"lease"),
   progressPath:join(dir,"progress.json"),verifySession:async()=>true,
   observeResponse:async()=>({trusted:true,complete:true,sessionId:"s",responseHandle:"h",responseId:"r",text:"done"}),
