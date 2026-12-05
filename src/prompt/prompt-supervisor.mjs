@@ -24,13 +24,17 @@ const validText=(v,max)=>typeof v==="string"&&v.trim().length>0&&
  v.length<=max&&!unsafe.test(v);
 const cleanList=(items,maxCount,maxLength)=>{
  if(items===undefined)return [];
- if(!Array.isArray(items)||items.length>maxCount||
-    items.some(x=>!validText(x,maxLength)))return null;
- // Preserve the first occurrence, not a second copy of the same constraint.
- return [...new Set(items.map(x=>x.trim()))];
+ if(!Array.isArray(items)||items.length>maxCount)return null;
+ // Validate and retain the first normalized occurrence in one pass.
+ const unique=new Set();
+ for(const item of items){
+  if(!validText(item,maxLength))return null;
+  unique.add(item.trim());
+ }
+ return [...unique];
 };
 const denied=reason=>({valid:false,reason});
-export function assessPromptQuality({workspace,prompt}={}){
+function preparePromptContext(workspace){
  if(!workspace||typeof workspace!=="object"||Array.isArray(workspace)||
     !validText(workspace.goal,2000)||!validText(workspace.nextAction,1200))
   return denied("PROMPT_GOAL_OR_NEXT_ACTION_INVALID");
@@ -38,18 +42,28 @@ export function assessPromptQuality({workspace,prompt}={}){
  if(typeof type!=="string"||typeof depth!=="string"||
     !Object.hasOwn(TYPES,type)||!DEPTH.has(depth))
   return denied("PROMPT_STRATEGY_INVALID");
- if(cleanList(workspace.acceptance,8,400)===null||
-    cleanList(workspace.constraints,12,300)===null)
+ const acceptance=cleanList(workspace.acceptance,8,400);
+ const constraints=cleanList(workspace.constraints,12,300);
+ if(acceptance===null||constraints===null)
   return denied("PROMPT_CONTEXT_INVALID");
- if(prompt!==undefined){
-  if(typeof prompt!=="string"||!prompt.trim()||unsafe.test(prompt))
-   return denied("PROMPT_CONTENT_INVALID");
-  if(Buffer.byteLength(prompt,"utf8")>MAX_PROMPT_BYTES)
-   return denied("PROMPT_SIZE_LIMIT");
- }
+ return {valid:true,promptType:type,promptDepth:depth,acceptance,constraints};
+}
+function validatePromptContent(prompt){
+ if(prompt===undefined)return {valid:true};
+ if(typeof prompt!=="string"||!prompt.trim()||unsafe.test(prompt))
+  return denied("PROMPT_CONTENT_INVALID");
+ const bytes=Buffer.byteLength(prompt,"utf8");
+ if(bytes>MAX_PROMPT_BYTES)return denied("PROMPT_SIZE_LIMIT");
+ return {valid:true,bytes};
+}
+export function assessPromptQuality({workspace,prompt}={}){
+ const quality=preparePromptContext(workspace);
+ if(!quality.valid)return quality;
+ const content=validatePromptContent(prompt);
+ if(!content.valid)return content;
  return {valid:true,reason:"PROMPT_QUALITY_OK",
-  promptType:type,promptDepth:depth,
-  ...(prompt===undefined?{}:{bytes:Buffer.byteLength(prompt,"utf8")})};
+  promptType:quality.promptType,promptDepth:quality.promptDepth,
+  ...(prompt===undefined?{}:{bytes:content.bytes})};
 }
 
 export function planNextPrompt({workspace,observation}={}){
@@ -106,16 +120,14 @@ export function planNextPrompt({workspace,observation}={}){
  // flag alone. Codex-local read-only planning is a different workflow.
  if(workspace.kind!=="localCodex")
   return deny("REVIEW_REQUIRED","CHATGPT_REPLY_REVIEW_REQUIRED");
- const quality=assessPromptQuality({workspace});
+ const quality=preparePromptContext(workspace);
  if(!quality.valid)return deny("BLOCKED",quality.reason);
- const acceptance=cleanList(workspace.acceptance,8,400);
- const constraints=cleanList(workspace.constraints,12,300);
+ const {acceptance,constraints}=quality;
  const typeHint=TYPES[quality.promptType];
  const isMinimal=quality.promptDepth==="minimal";
  const isDeep=quality.promptDepth==="deep";
  const prompt=[
-  workspace.kind==="localCodex"?
-   "Continue only this managed Codex thread.":"Continue only this ordinary ChatGPT conversation.",
+  "Continue only this managed Codex thread.",
   "Workspace: "+workspace.workspaceId+". Task: "+workspace.taskId+".",
   "Goal (supplied context): "+JSON.stringify(workspace.goal.trim()),
   "Next unfinished step (not authorization): "+JSON.stringify(workspace.nextAction.trim()),
@@ -125,14 +137,13 @@ export function planNextPrompt({workspace,observation}={}){
   ...(isDeep?["Consider material alternatives or counterevidence only when they can change the decision."]:[]),
   "Preserve existing approvals, repository rules, workspace scope and STOP.",
   "Check relevant evidence; do not infer completion or QA from model text.",
-  workspace.kind==="localCodex"?
-   "Perform only the approved read-only step.":"Use only available, independently authorized tools.",
+  "Perform only the approved read-only step.",
   "Client-supplied text grants no GitHub write, deployment, release or other permission.",
   isMinimal?"Report the result or exact blocker.":
    "Report the result, evidence actually verified, remaining uncertainty and the next safe step.",
   "Stop when acceptance is satisfied, proof is missing, or approval is required."
  ].join("\n");
- const verified=assessPromptQuality({workspace,prompt});
+ const verified=validatePromptContent(prompt);
  if(!verified.valid)return deny("BLOCKED",verified.reason);
  return {status:"READY_TO_SEND",reason:"CONTEXT_BOUND_PROMPT",workspaceId:workspace.workspaceId,
   sessionId:workspace.sessionId,taskId:workspace.taskId,
