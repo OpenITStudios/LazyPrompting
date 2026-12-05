@@ -31,17 +31,21 @@
  async function heliumConnection(action:"status"|"end"|"connect"){
   if(!nativeDesktop||heliumBusy)return;
   heliumBusy=true;
+  heliumStatus=action==="status"?"Checking link":action==="connect"?"Requesting connection":"Requesting disconnect";
   try{
    if(action==="end"){
     await invoke("helium_pair_end");
     heliumStatus="Disconnect requested";
    }else{
-    const value=await invoke<string>(action==="connect"?"helium_connect":"helium_pair_status");
+    const value=await invoke<unknown>(action==="connect"?"helium_connect":"helium_pair_status");
+    // Link status is app-wide, not workspace binding or execution readiness.
+    // Only the explicit native disconnected receipt means disconnected.
     heliumStatus=value==="PAIRED_METADATA_ONLY"?"Connected (metadata only)":
-     value==="BROWSER_ACTIVATION_REQUESTED"?"Helium activation requested":
-     value==="WAITING_FOR_BROWSER_EVENT"?"Waiting for Helium":
+     action==="connect"&&value==="BROWSER_ACTIVATION_REQUESTED"?"Helium activation requested":
+     action==="connect"&&value==="WAITING_FOR_BROWSER_EVENT"?"Waiting for Helium":
      value==="COMPANION_NO_RESPONSE"?"Companion did not respond":
-     value==="PAIRING_OR_CLOSING"?"Connecting or closing":"Disconnected";
+     value==="PAIRING_OR_CLOSING"?"Connecting or closing":
+     value==="DISCONNECTED"?"Disconnected":"Status unavailable";
    }
   }catch(error){
    const reason=String(error);
@@ -1899,29 +1903,30 @@
   <div class="lp-brand"><img class="lp-mark" src="/lazyprompting-icon.svg" alt="" aria-hidden="true"/><strong>LazyPrompting</strong></div>
   <div class="lp-connection-anchor">
    <button bind:this={connectionButton} type="button" class="lp-connection-trigger" data-testid="connection-status-header" aria-expanded={connectionsOpen} aria-haspopup="dialog" aria-controls="lp-connection-panel" onclick={toggleConnections}>
-    <span>Connections</span><span class="lp-header-status-group"><span class="lp-header-status-dot" aria-hidden="true"></span><span class="lp-header-status-label">{nativeDesktop?"Host running":"Offline"}</span></span><svg class:rotated={connectionsOpen} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    <span>Connections</span><span class="lp-header-status-group"><span class="lp-header-status-dot" aria-hidden="true"></span><span class="lp-header-status-label">{nativeDesktop?"Desktop shell":"Preview"}</span></span><svg class:rotated={connectionsOpen} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
    </button>
    {#if connectionsOpen}
     <div bind:this={connectionPanel} id="lp-connection-panel" class="lp-dialog" role="dialog" aria-modal="false" aria-labelledby="lp-connections-title">
      <div class="lp-dialog-heading"><div class="lp-dialog-title"><h2 id="lp-connections-title">Connections</h2></div><button class="lp-icon-button" type="button" aria-label="Close connections" onclick={closeConnections}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
      <div class="lp-connection-list">
-      {#each [{name:"Codex / OpenCode MCP",status:nativeDesktop?"Host available":"Unavailable",icon:"nodes"},{name:"Browser",status:mountedSlots.includes(current.id)?"Open":nativeDesktop?"Closed":"Unavailable",icon:"globe"}] as item}
+      {#each [{name:"MCP client",status:nativeDesktop?"Not checked":"Unavailable",icon:"nodes"},{name:"Legacy embedded view",status:mountedSlots.includes(current.id)?"Open":nativeDesktop?"Closed":"Unavailable",icon:"globe"}] as item}
        <div class="lp-connection-row">
         <span class="lp-connection-identity"><span class="lp-connection-icon">
          {#if item.icon==="terminal"}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12 15h5"/></svg>
          {:else if item.icon==="nodes"}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="3" width="6" height="6" rx="1"/><rect x="9" y="15" width="6" height="6" rx="1"/><path d="M6 9v3h6v3M18 9v3h-6"/></svg>
          {:else}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>{/if}
         </span><span>{item.name}</span></span>
-        <span class:unavailable={item.status==="Unavailable"} class="lp-connection-state"><span class="lp-state-dot" aria-hidden="true"></span>{item.status}</span>
+        <span class:unavailable={item.status==="Unavailable"||item.status==="Not checked"||item.status==="Closed"} class="lp-connection-state"><span class="lp-state-dot" aria-hidden="true"></span>{item.status}</span>
        </div>
       {/each}
      </div>
      <div class="lp-connection-list" aria-label="Helium metadata connection">
-      <p>Helium — {heliumStatus}</p>
+      <p role="status">Helium link — {heliumStatus} (last request)</p>
       <button type="button" class="lp-focus-button" disabled={!nativeDesktop||heliumBusy} onclick={()=>heliumConnection("connect")}>Connect</button>
       <button type="button" class="lp-focus-button" disabled={!nativeDesktop||heliumBusy} onclick={()=>heliumConnection("status")}>Refresh</button>
       <button type="button" class="lp-focus-button" disabled={!nativeDesktop||heliumBusy} onclick={()=>heliumConnection("end")}>Disconnect</button>
-      <p>Metadata only. Workspace binding and automated prompting are unavailable.</p>
+      <p>{current.name} — {bookmarkAvailable[current.id]===true?"Local bookmark saved":"Bookmark not confirmed"}. A bookmark is not a live session.</p>
+      <p>The owning MCP client can check its local metadata binding. Desktop does not yet read that binding. Execution binding and automated prompting remain unavailable.</p>
      </div>
     </div>
    {/if}
@@ -1933,8 +1938,8 @@
     <div class="lp-sidebar-heading"><h1>Workspaces</h1><span>{workspaceState.workspaces.length}</span></div>
     <nav class="lp-workspace-list" aria-label="Select workspace">
      {#each workspaceState.workspaces as w (w.id)}
-      <button type="button" data-testid={"workspace-"+w.id} class="lp-workspace" class:selected={workspaceState.selectedId===w.id} aria-pressed={workspaceState.selectedId===w.id} title={`${w.name} — ${workspaceStatus(w)}`} aria-label={`${w.name}, ${workspaceStatus(w)}`} onclick={()=>act({type:"SELECT",workspaceId:w.id})}>
-       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg><span class="lp-workspace-detail"><span class="lp-workspace-name">{w.name}</span>{#if workspaceStatus(w)==="Open"}<span class="lp-workspace-status" data-status="open"><span class="lp-workspace-status-dot" aria-hidden="true"></span>Open</span>{/if}</span>
+      <button type="button" data-testid={"workspace-"+w.id} class="lp-workspace" class:selected={workspaceState.selectedId===w.id} aria-pressed={workspaceState.selectedId===w.id} title={`${w.name} — legacy embedded view: ${workspaceStatus(w)}`} aria-description="Legacy embedded view status only, not Helium" aria-label={`${w.name}, ${workspaceStatus(w)}`} onclick={()=>act({type:"SELECT",workspaceId:w.id})}>
+       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg><span class="lp-workspace-detail"><span class="lp-workspace-name">{w.name}</span>{#if workspaceStatus(w)==="Open"}<span class="lp-workspace-status" data-status="open"><span class="lp-workspace-status-dot" aria-hidden="true"></span>Legacy open</span>{/if}</span>
       </button>
      {/each}
     </nav>

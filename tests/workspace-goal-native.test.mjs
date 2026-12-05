@@ -372,3 +372,27 @@ test("saved rollover diagnostics reuse the MCP projection and cannot authorize l
  assert.match(live,/checkRollover\(r,id\)/);
  assert.doesNotMatch(live,/savedOnly/);
 });
+
+test("desktop connection status separates shell, metadata link, bookmark and execution",async()=>{
+ const ui=await readFile(new URL("../apps/desktop/src/App.svelte",import.meta.url),"utf8");
+ const owner=await readFile(new URL("../apps/desktop/src-tauri/src/helium_native_message.rs",import.meta.url),"utf8");
+ const start=ui.indexOf("async function heliumConnection(");
+ const end=ui.indexOf("type BrowserPanel=",start);
+ assert.ok(start>=0&&end>start);
+ const link=ui.slice(start,end);
+ assert.match(link,/invoke<unknown>\(action==="connect"\?"helium_connect":"helium_pair_status"\)/);
+ assert.match(link,/value==="DISCONNECTED"\?"Disconnected":"Status unavailable"/);
+ assert.match(link,/action==="connect"&&value==="BROWSER_ACTIVATION_REQUESTED"/);
+ assert.match(link,/action==="connect"&&value==="WAITING_FOR_BROWSER_EVENT"/);
+ assert.match(link,/heliumStatus="Disconnect requested"/);
+ assert.doesNotMatch(link,/ensure_workspace|observe_workspace|workspace_browser\.open|setInterval|setTimeout/);
+ assert.ok(ui.includes('name:"MCP client",status:nativeDesktop?"Not checked":"Unavailable"'));
+ assert.ok(ui.includes('name:"Legacy embedded view"'));
+ assert.ok(ui.includes('Legacy embedded view status only, not Helium'));
+ assert.ok(ui.includes('Local bookmark saved":"Bookmark not confirmed"'));
+ assert.ok(ui.includes('Desktop does not yet read that binding.'));
+ assert.ok(ui.includes('Execution binding and automated prompting remain unavailable.'));
+ const nativeStatus=owner.slice(owner.indexOf("pub(crate) fn helium_pair_status("),owner.indexOf("pub(crate) fn helium_pair_end("));
+ assert.match(nativeStatus,/state\.status\(\)/);
+ assert.doesNotMatch(nativeStatus,/ensure_workspace|observe_workspace/);
+});
