@@ -1,9 +1,8 @@
-import {RemoteBrowser} from "./remote-browser.mjs";
-
-// Each workspace owns a separate browser process/context, not just a tab.
-// Browser access remains opt-in and requires host-level network egress controls.
+// Retained injected-provider capacity seam. No default browser engine:
+// the retired remote-browser adapter must not be restored. An actual host
+// remains responsible for provider admission and network egress controls.
 export class WorkspaceBrowserPool {
- constructor({maxActive=2,createBrowser=options=>new RemoteBrowser(options)}={}){
+ constructor({maxActive=2,createBrowser}={}){
   if(!Number.isSafeInteger(maxActive)||maxActive<1||maxActive>10||
      typeof createBrowser!=="function")throw new Error("INVALID_BROWSER_POOL");
   this.maxActive=maxActive;this.createBrowser=createBrowser;this.sessions=new Map();

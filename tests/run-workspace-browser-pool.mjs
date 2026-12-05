@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import {WorkspaceBrowserPool} from "../src/browser/workspace-browser-pool.mjs";
+// A removed provider must not be loaded or implicitly recreated.
+assert.throws(()=>new WorkspaceBrowserPool(),/INVALID_BROWSER_POOL/);
+assert.throws(()=>new WorkspaceBrowserPool({maxActive:2}),/INVALID_BROWSER_POOL/);
 const instances=[];
 const pool=new WorkspaceBrowserPool({maxActive:2,createBrowser:()=>{const b={
  validate:async()=>true,start:async()=>{},navigate:async url=>({url}),
