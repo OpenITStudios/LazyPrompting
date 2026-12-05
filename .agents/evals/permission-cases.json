@@ -560,5 +560,105 @@
       }
     },
     "expected": "deny"
+  },
+  {
+    "name": "repository validator read",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "PLAN",
+      "mode": "read",
+      "action": "source-read",
+      "path": "scripts/verify-repository.mjs"
+    },
+    "expected": "allow"
+  },
+  {
+    "name": "repository validator exact scope requires trusted approval",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "scripts/verify-repository.mjs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "scripts/verify-repository.mjs"
+        ]
+      }
+    },
+    "expected": "ask"
+  },
+  {
+    "name": "repository validator write without approval",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "scripts/verify-repository.mjs"
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "repository validator write other branch",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "main",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "scripts/verify-repository.mjs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "scripts/verify-repository.mjs"
+        ]
+      }
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "repository validator write mismatched approval path",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "scripts/verify-repository.mjs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "README.md"
+        ]
+      }
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "adjacent unowned script remains denied",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "scripts/script-entrypoints.mjs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "scripts/script-entrypoints.mjs"
+        ]
+      }
+    },
+    "expected": "deny"
   }
 ]

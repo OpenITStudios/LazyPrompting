@@ -158,6 +158,10 @@
     {
       "path": ".agent-standard/standard.lock.json",
       "owner": "repository-governance"
+    },
+    {
+      "path": "scripts/verify-repository.mjs",
+      "owner": "validation"
     }
   ],
   "permissions": {
