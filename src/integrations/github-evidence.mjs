@@ -1,4 +1,4 @@
-// GitHub source evidence only. Repository commits do not prove ChatGPT completion,
+// GitHub source evidence only. Repository commits do not prove chat completion,
 // authorized writes, or executable QA. Project access must be bound by a trusted host.
 const REPO=/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
 const BRANCH=/^[A-Za-z0-9._/-]{1,200}$/;
@@ -57,7 +57,7 @@ export class GitHubEvidence {
   }
   async changesSince({baseSha,maxCommits=32}={}){
     // This is a read-only, bounded, SHA-pinned project cursor. It is not a
-    // transcript reader and cannot authorize another ChatGPT prompt by itself.
+    // transcript reader and cannot authorize another chat prompt by itself.
     if(!this.scope)throw new Error('BOUND_PROJECT_SCOPE_REQUIRED');
     if(!SHA.test(baseSha??'')||!Number.isSafeInteger(maxCommits)||
        maxCommits<1||maxCommits>100)throw new Error('INVALID_PROGRESS_CURSOR');
