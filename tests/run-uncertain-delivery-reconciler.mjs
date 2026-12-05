@@ -3,7 +3,7 @@ import {UncertainDeliveryReconciler} from "../src/prompt/uncertain-delivery-reco
 let state="RESERVED",lookups=0,acks=0;
 const outbox={pending:async()=>[{workspaceId:"w",sessionId:"s",promptId:"p",state,
  ...(state==="ACKNOWLEDGED"?{responseHandle:"h"}:{})}],
- ack:async()=>{acks++;state="ACKNOWLEDGED";}};
+ ack:async()=>{acks++;state="ACKNOWLEDGED";return {acknowledged:true};}};
 const make=lookupDelivery=>new UncertainDeliveryReconciler({outbox,verifySession:async()=>true,lookupDelivery});
 const unknown=await make(async()=>({trusted:true,sessionId:"s",idempotencyKey:"p",status:"NOT_FOUND"})).inspect({workspaceId:"w",sessionId:"s"});
 assert.equal(unknown.status,"RECONCILE_REQUIRED");assert.equal(acks,0);
@@ -51,4 +51,10 @@ const invalidHandle=await fixture(async()=>[reservedRow],async()=>true,
  async()=>({trusted:true,sessionId:"s",idempotencyKey:"p",status:"ACCEPTED",responseHandle:["h"]})).inspect(scope);
 assert.equal(invalidHandle.status,"RECONCILE_REQUIRED");
 assert.equal(unexpectedLookup,0);assert.equal(unexpectedAck,0);
+const unknownAck=await new UncertainDeliveryReconciler({
+ outbox:{pending:async()=>[reservedRow],ack:async()=>undefined},
+ verifySession:async()=>true,
+ lookupDelivery:async()=>({trusted:true,sessionId:"s",idempotencyKey:"p",status:"ACCEPTED",responseHandle:"h"})
+}).inspect(scope);
+assert.equal(unknownAck.reason,"ACK_PERSISTENCE_UNKNOWN");
 console.log("Uncertain delivery reconciliation passed with an injected host.");

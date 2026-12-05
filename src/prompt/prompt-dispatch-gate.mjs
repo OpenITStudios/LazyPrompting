@@ -1,5 +1,7 @@
 // Host-supplied send/observe callbacks; never assumes access to the selected chat website UI.
 // The caller must persist a pending prompt before sending and reconcile uncertain delivery.
+const ID=/^[A-Za-z0-9:_-]{1,128}$/;
+const validId=value=>typeof value==="string"&&ID.test(value);
 export class PromptDispatchGate {
  constructor({store,sendPrompt,verifySession,policy=null,singleDispatchPerTask=false}={}){
   if(!store||typeof store.reserve!=="function"||typeof store.ack!=="function"||
@@ -9,15 +11,20 @@ export class PromptDispatchGate {
   this.singleDispatchPerTask=singleDispatchPerTask;
  }
  async send(plan,{hostIdentity,promptLimit,maxConcurrent=2}={}){
-  if(plan?.status!=="READY_TO_SEND"||typeof plan.prompt!=="string"||
-     !/^[A-Za-z0-9:_-]{1,128}$/.test(plan.workspaceId??"")||
-     !/^[A-Za-z0-9:_-]{1,128}$/.test(plan.sessionId??""))
+  if(plan?.status!=="READY_TO_SEND")
    return {status:"NOT_SENT",reason:"INVALID_PROMPT_PLAN"};
-  const policyScope={hostIdentity,workspaceId:plan.workspaceId,sessionId:plan.sessionId,
-   contextRevision:plan.contextRevision};
-  const sessionScope={...policyScope,taskId:plan.taskId};
-  if((await this.verifySession(sessionScope))!==true)
-   return {status:"NOT_SENT",reason:"SESSION_AUTHENTICATION_FAILED"};
+  // Capture the exact reservation/send inputs before awaiting the host.
+  const {workspaceId,sessionId,taskId,contextRevision,prompt}=plan;
+  if(![workspaceId,sessionId,taskId].every(validId)||
+     !Number.isSafeInteger(contextRevision)||contextRevision<0||
+     typeof prompt!=="string"||!prompt.trim()||Buffer.byteLength(prompt,"utf8")>12000)
+   return {status:"NOT_SENT",reason:"INVALID_PROMPT_PLAN"};
+  const policyScope={hostIdentity,workspaceId,sessionId,contextRevision};
+  const sessionScope={...policyScope,taskId};
+  try{
+   if((await this.verifySession(sessionScope))!==true)
+    return {status:"NOT_SENT",reason:"SESSION_AUTHENTICATION_FAILED"};
+  }catch{return {status:"NOT_SENT",reason:"SESSION_AUTHENTICATION_UNAVAILABLE"};}
   if(this.policy){
    let resolved;
    try{resolved=await this.policy.resolve(policyScope);}
@@ -27,15 +34,17 @@ export class PromptDispatchGate {
   }
   let reservation;
   try{reservation=await this.store.reserve({
-   workspaceId:plan.workspaceId,sessionId:plan.sessionId,taskId:plan.taskId,
-   contextRevision:plan.contextRevision,prompt:plan.prompt,promptLimit,maxConcurrent,
+   workspaceId,sessionId,taskId,contextRevision,prompt,promptLimit,maxConcurrent,
    singleDispatchPerTask:this.singleDispatchPerTask
   });}catch{return {status:"RECONCILE_REQUIRED",reason:"PROMPT_RESERVATION_UNKNOWN"};}
-  if(!reservation||reservation.reserved!==true)return {status:"NOT_SENT",reason:reservation?.reason??"PROMPT_NOT_RESERVED"};
+  if(reservation?.reserved===false)return {status:"NOT_SENT",reason:reservation.reason??"PROMPT_NOT_RESERVED"};
+  if(reservation?.reserved!==true||!validId(reservation.promptId))
+   return {status:"RECONCILE_REQUIRED",reason:"PROMPT_RESERVATION_UNKNOWN"};
+  const promptId=reservation.promptId;
   // The durable reservation can wait on disk while the operator stops the
   // workspace or its session changes. Retain the reservation when admission
   // is lost so a restarted caller cannot silently send it.
-  const held=reason=>({status:"RECONCILE_REQUIRED",reason,promptId:reservation.promptId});
+  const held=reason=>({status:"RECONCILE_REQUIRED",reason,promptId});
   try{
    if(this.policy){
     const current=await this.policy.resolve(policyScope);
@@ -47,15 +56,20 @@ export class PromptDispatchGate {
     return held("SESSION_CHANGED_BEFORE_SEND");
   }catch{return held("SEND_ADMISSION_UNAVAILABLE");}
   try{
-   const result=await this.sendPrompt({sessionId:plan.sessionId,prompt:plan.prompt,
-     idempotencyKey:reservation.promptId});
-   if(!result||result.accepted!==true||!result.receipt?.responseHandle)throw new Error("DELIVERY_UNCONFIRMED");
-   await this.store.ack({workspaceId:plan.workspaceId,promptId:reservation.promptId,
-     hostReceipt:result.receipt});
-   return {status:"SENT",promptId:reservation.promptId};
+   const result=await this.sendPrompt({sessionId,prompt,idempotencyKey:promptId});
+   if(result?.accepted!==true||!validId(result.receipt?.responseHandle))
+    return held("PROMPT_DELIVERY_UNKNOWN");
+   const responseHandle=result.receipt.responseHandle;
+   // A late receipt from a revoked session must not settle a reservation.
+   if((await this.verifySession(sessionScope))!==true)
+    return held("SESSION_CHANGED_AFTER_SEND");
+   const ack=await this.store.ack({workspaceId,promptId,expectedSessionId:sessionId,
+     hostReceipt:{responseHandle}});
+   if(ack?.acknowledged!==true)return held("ACK_PERSISTENCE_UNKNOWN");
+   return {status:"SENT",promptId};
   }catch{
    // Never resend automatically after uncertain delivery.
-   return {status:"RECONCILE_REQUIRED",reason:"PROMPT_DELIVERY_UNKNOWN",promptId:reservation.promptId};
+   return held("PROMPT_DELIVERY_UNKNOWN");
   }
  }
 }

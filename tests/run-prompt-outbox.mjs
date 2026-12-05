@@ -65,7 +65,11 @@ try{
  }),{bound:false,reason:"CHAT_PLUGIN_BIND_UNAVAILABLE",resultVerified:false,nextPromptAllowed:false});
  await assert.rejects(()=>stat(deniedBindFile),{code:"ENOENT"});
  assert.equal((await outbox.pending("ws1")).length,1);
- await outbox.ack({workspaceId:"ws1",promptId:first.promptId,hostReceipt:{responseHandle:"handle1"}});
+ for(const change of [{workspaceId:["ws1"]},{sessionId:["chat1"]},{taskId:["t1"]}])
+  await assert.rejects(()=>outbox.reserve({...req,...change}),/INVALID_PROMPT_RESERVATION/);
+ await assert.rejects(()=>outbox.ack({workspaceId:"ws1",promptId:first.promptId,hostReceipt:{responseHandle:["handle1"]}}),/INVALID_PROMPT_ACK/);
+ assert.deepEqual(await outbox.ack({workspaceId:"ws1",promptId:first.promptId,hostReceipt:{responseHandle:"handle1"}}),{acknowledged:true});
+ await assert.rejects(()=>outbox.reconcile({workspaceId:"ws1",promptId:first.promptId,responseId:["response1"],verified:true}),/TRUSTED_RESPONSE_REQUIRED/);
  for(const [expectedSessionId,expectedResponseHandle] of [["different-chat","handle1"],["chat1","different-handle"]]){
   await assert.rejects(()=>outbox.reconcile({workspaceId:"ws1",promptId:first.promptId,
    responseId:"response1",verified:true,expectedSessionId,expectedResponseHandle}),/RESPONSE_STATE_MISMATCH/);
@@ -122,6 +126,10 @@ try{
  assert.deepEqual(afterUpgrade.items[0],legacyItem);
 
  const corruptExamples=[
+  [{...pending,workspaceId:["ws1"]}],
+  [{...pending,sessionId:["chat1"]}],
+  [{...pending,taskId:["t1"]}],
+  [{...pending,promptId:[pending.promptId]}],
   [drop(originalVerified,"responseHandle")],
   [drop(originalVerified,"responseId")],
   [{...originalVerified,responseId:"not a valid ID"}],

@@ -42,4 +42,45 @@ for(const reason of ["host policy", "session identity"]){
  assert.equal(sends,0);
  assert.equal(acks,0);
 }
+// Injected callbacks only. A confirmed receipt is required on both sides
+// of the same reservation; mutation of the caller's plan cannot change it.
+const originalPlan={...args,status:"READY_TO_SEND",taskId:"t1",contextRevision:3,prompt:"Continue"};
+for(const mode of ["valid","invalid reservation","unknown reservation","invalid handle","revoked after send","unknown ack","mutated plan"]){
+ let sent=0,acked=0,authorized=true;
+ const plan={...originalPlan};
+ const gate=new PromptDispatchGate({
+  store:{
+   reserve:async input=>{
+    assert.equal(input.workspaceId,"w1");assert.equal(input.prompt,"Continue");
+    if(mode==="invalid reservation")return {reserved:true,promptId:["p1"]};
+    if(mode==="unknown reservation")return undefined;
+    if(mode==="mutated plan"){plan.workspaceId="other";plan.sessionId="other";plan.prompt="changed";}
+    return {reserved:true,promptId:"p1"};
+   },
+   ack:async input=>{
+    acked++;
+    assert.deepEqual(input,{workspaceId:"w1",promptId:"p1",expectedSessionId:"s1",hostReceipt:{responseHandle:"h1"}});
+    return mode==="unknown ack"?undefined:{acknowledged:true};
+   }
+  },
+  verifySession:async()=>authorized,
+  sendPrompt:async input=>{
+   sent++;assert.deepEqual(input,{sessionId:"s1",prompt:"Continue",idempotencyKey:"p1"});
+   if(mode==="revoked after send")authorized=false;
+   return {accepted:true,receipt:{responseHandle:mode==="invalid handle"?["h1"]:"h1"}};
+  }
+ });
+ const result=await gate.send(plan,{hostIdentity:"trusted",promptLimit:4});
+ assert.equal(result.status,["valid","mutated plan"].includes(mode)?"SENT":"RECONCILE_REQUIRED",mode);
+ assert.equal(sent,["invalid reservation","unknown reservation"].includes(mode)?0:1,mode);
+ assert.equal(acked,["valid","mutated plan","unknown ack"].includes(mode)?1:0,mode);
+}
+for(const invalid of [{workspaceId:["w1"]},{taskId:1},{contextRevision:-1},{prompt:" "},{prompt:"界".repeat(4001)}]){
+ const denied=new PromptDispatchGate({
+  store:{reserve:async()=>{throw Error("UNEXPECTED_RESERVATION");},ack:async()=>{throw Error("UNEXPECTED_ACK");}},
+  verifySession:async()=>{throw Error("UNEXPECTED_VERIFICATION");},
+  sendPrompt:async()=>{throw Error("UNEXPECTED_SEND");}
+ });
+ assert.equal((await denied.send({...originalPlan,...invalid})).reason,"INVALID_PROMPT_PLAN");
+}
 console.log("Prompt recovery and pre-send authorization checks passed.");

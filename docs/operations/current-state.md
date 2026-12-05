@@ -2,10 +2,12 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** system-integration — INT-04 evaluation lifecycle and replay; INT-01/02/03 scoped source closures retained.
+**Work:** system-integration — INT-04 prompt dispatch receipt consistency; INT-01/02/03 scoped source closures retained.
 **State:** source integration active; previous terminology and optimization source phases remain closed at their recorded proof levels.
 
 ## System integration — current increment
+
+- **INT-04 prompt dispatch receipt consistency:** Existing gate captures immutable primitive plan scope and bounded prompt before callbacks; requires explicit reservation and valid prompt ID, rechecks session after send, scopes ACK to expected session, and reports SENT only on acknowledged:true. Uncertain delivery recovery requires the same ACK receipt. Canonical prompt row, reserve, ACK, reconcile and scoped reads now reject coercible/non-string IDs, preventing malformed prompt rows from disappearing from exact-workspace recovery reads. Original outbox schema, limits, locks and no-resend behavior preserved; injected and disk regression fixtures authored, NOT_EXECUTED. No new engine, state owner, grant or live transport. No atomic provider/disk admission or exactly-once proof. Next: review existing supervisor/checkpoint composition and progress ordering; live transport and PC-local validation remain held.
 
 - **INT-04 evaluation lifecycle and replay:** ResponseObserver requires the canonical enqueue receipt (new or existing PENDING; EVALUATED reuse held). ResponseLifecycle validates unique selected workspace/session scopes, basic outbox and backlog identities, exact observed workspace/response and text; durable evaluation uses the existing trusted session verifier before evaluation and queue completion, including replay. Exactly one committed response identity is required for replay; explicit completed:true required before EVALUATED. Optional progress write rechecks the session. Existing queue schema and lease remain unchanged; fixtures updated for duplicate/invalid scopes, revoked replay, ambiguous committed identity, unconfirmed completion and evaluated response reuse. NOT_EXECUTED. Evaluator must be idempotent; no exactly-once or atomic cross-file proof, no live transport or QA grant. Historical progress ordering and dispatch admission still need review. Next: inspect dispatch receipt consistency and checkpoint composition. PC-local validation and production transport remain held.
 

@@ -42,8 +42,11 @@ export class UncertainDeliveryReconciler {
   try{verified=await this.verifySession({workspaceId,sessionId,hostIdentity});}
   catch{return {status:"RECONCILE_REQUIRED",reason:"SESSION_VERIFICATION_UNAVAILABLE"};}
   if(verified!==true)return {status:"BLOCKED",reason:"SESSION_UNVERIFIED"};
-  try{await this.outbox.ack({workspaceId,promptId:item.promptId,
-    expectedSessionId:sessionId,hostReceipt:{responseHandle:result.responseHandle}});}
+  try{
+   const ack=await this.outbox.ack({workspaceId,promptId:item.promptId,
+    expectedSessionId:sessionId,hostReceipt:{responseHandle:result.responseHandle}});
+   if(ack?.acknowledged!==true)return {status:"RECONCILE_REQUIRED",reason:"ACK_PERSISTENCE_UNKNOWN"};
+  }
   catch(error){return {status:"RECONCILE_REQUIRED",reason:error?.message==="PROMPT_ACK_HANDLE_REUSED"
     ?"PREVIOUS_RESPONSE_HANDLE":"ACK_PERSISTENCE_UNKNOWN"};}
   return {status:"ACKNOWLEDGED",promptId:item.promptId};

@@ -28,6 +28,7 @@ async function readBoundedOutbox(path){
  }finally{await fd.close();}
 }
 const ID=/^[A-Za-z0-9:_-]{1,128}$/;
+const validId=value=>typeof value==="string"&&ID.test(value);
 const AGENT_PROFILE=/^[a-z][a-z0-9._-]{1,63}$/;
 const SHA256=/^[a-f0-9]{64}$/;
 const SOURCE_SHA=/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
@@ -194,9 +195,9 @@ const validAgentIntent=x=>{
 // derived indexes between transactions. Historical rows retain their rules.
 const promptPending=x=>x.state!=="RESPONSE_VERIFIED";
 function validPromptRow(x){
- return x&&typeof x==="object"&&ID.test(x.workspaceId??"")&&
-  (x.state==="SESSION_PENDING"?x.sessionId===undefined&&x.agentIntent!==undefined:ID.test(x.sessionId??""))&&
-  ID.test(x.taskId??"")&&ID.test(x.promptId??"")&&
+ return x&&typeof x==="object"&&!Array.isArray(x)&&validId(x.workspaceId)&&
+  (x.state==="SESSION_PENDING"?x.sessionId===undefined&&x.agentIntent!==undefined:validId(x.sessionId))&&
+  validId(x.taskId)&&validId(x.promptId)&&
   ["SESSION_PENDING","RESERVED","ACKNOWLEDGED","RECONCILE_REQUIRED","RESPONSE_VERIFIED"].includes(x.state)&&
   (x.agentIntent===undefined||validAgentIntent(x.agentIntent))&&validPromptReceipt(x);
 }
@@ -222,7 +223,7 @@ export class PromptOutbox {
  // prompt queue. Snapshot only: the native caller must also hold its lease
  // and must not infer that a later effect cannot be reserved concurrently.
  async unresolvedWorkspaceEffects({workspaceId}={}){
-  if(!ID.test(workspaceId??""))throw Error("INVALID_EFFECT_SCOPE");
+  if(!validId(workspaceId))throw Error("INVALID_EFFECT_SCOPE");
   const s=await this.read();
   return {workspaceId,unresolved:
    s.items.some(x=>x.workspaceId===workspaceId&&x.state!=="RESPONSE_VERIFIED")||
@@ -330,7 +331,7 @@ export class PromptOutbox {
   }
  }
  async reserve({workspaceId,sessionId,taskId,contextRevision,prompt,promptLimit,maxConcurrent=2,singleDispatchPerTask=false}={}){
-  if(![workspaceId,sessionId,taskId].every(x=>ID.test(x??""))||API_WS.test(workspaceId)||
+  if(![workspaceId,sessionId,taskId].every(validId)||API_WS.test(workspaceId)||
      !Number.isSafeInteger(contextRevision)||contextRevision<0||
      typeof prompt!=="string"||!prompt||prompt.length>12000||
      !Number.isSafeInteger(promptLimit)||promptLimit<1||promptLimit>1000||
@@ -399,26 +400,27 @@ export class PromptOutbox {
   });
  }
  async ack({workspaceId,promptId,hostReceipt,expectedSessionId}={}){
-  if(!ID.test(workspaceId??"")||!ID.test(promptId??"")||
-     !hostReceipt||typeof hostReceipt!=="object"||
-     (expectedSessionId!==undefined&&(typeof expectedSessionId!=="string"||!ID.test(expectedSessionId)))||
-     !ID.test(hostReceipt.responseHandle??""))throw new Error("INVALID_PROMPT_ACK");
+  if(!validId(workspaceId)||!validId(promptId)||
+     !hostReceipt||typeof hostReceipt!=="object"||Array.isArray(hostReceipt)||
+     (expectedSessionId!==undefined&&!validId(expectedSessionId))||
+     !validId(hostReceipt.responseHandle))throw new Error("INVALID_PROMPT_ACK");
+  const {responseHandle}=hostReceipt;
   return this.transaction(state=>{
    const item=state.items.find(x=>x.workspaceId===workspaceId&&x.promptId===promptId);
    if(!item||(expectedSessionId!==undefined&&item.sessionId!==expectedSessionId)||
       (item.state!=="RESERVED"&&!(item.state==="RECONCILE_REQUIRED"&&expectedSessionId!==undefined)))
     throw new Error("PROMPT_ACK_STATE_MISMATCH");
    if(state.items.some(x=>x!==item&&x.workspaceId===workspaceId&&x.sessionId===item.sessionId&&
-      x.responseHandle===hostReceipt.responseHandle))throw new Error("PROMPT_ACK_HANDLE_REUSED");
-   item.state="ACKNOWLEDGED";item.responseHandle=hostReceipt.responseHandle;
+      x.responseHandle===responseHandle))throw new Error("PROMPT_ACK_HANDLE_REUSED");
+   item.state="ACKNOWLEDGED";item.responseHandle=responseHandle;
    return {acknowledged:true};
   });
  }
  async reconcile({workspaceId,promptId,responseId,verified,expectedSessionId,expectedResponseHandle}={}){
-  if(!ID.test(workspaceId??"")||!ID.test(promptId??"")||!ID.test(responseId??"")||verified!==true)
+  if(![workspaceId,promptId,responseId].every(validId)||verified!==true)
    throw new Error("TRUSTED_RESPONSE_REQUIRED");
   const scoped=expectedSessionId!==undefined||expectedResponseHandle!==undefined;
-  if(scoped&&(!ID.test(expectedSessionId??"")||!ID.test(expectedResponseHandle??"")))
+  if(scoped&&(!validId(expectedSessionId)||!validId(expectedResponseHandle)))
    throw Error("TRUSTED_RESPONSE_REQUIRED");
   return this.transaction(state=>{
    const item=state.items.find(x=>x.workspaceId===workspaceId&&x.promptId===promptId);
@@ -732,7 +734,7 @@ export class PromptOutbox {
    }))??[];
  }
  async pending(workspaceId){
-  if(!ID.test(workspaceId??""))throw new Error("INVALID_WORKSPACE_ID");
+  if(!validId(workspaceId))throw new Error("INVALID_WORKSPACE_ID");
   // Compatibility: prompt-only consumers rely on this method even in a
   // catch/failure path. Browser holds use pendingPreviewActions(), and
   // all reserve methods independently refuse overlapping new work.
