@@ -43,6 +43,17 @@ fn native_request_may_have_effect(value: &Value) -> bool {
     if let Some(action) = value["chatRolloverAction"].as_str() {
         return action != "status";
     }
+    // Compact Helium observation now reads an existing owned metadata
+    // binding. Unlike the retired one-shot WebView capture, it consumes
+    // no grant and performs no browser effect. Only the exact read
+    // request qualifies; mixed/unknown shapes remain conservative.
+    if value.as_object().is_some_and(|object|
+        object.keys().all(|key| matches!(key.as_str(),"action" | "workspaceId" | "mode"))
+        && value["action"] == "observe"
+        && value["workspaceId"].as_str().is_some_and(crate::workspace_id::is_valid)
+        && object.get("mode").is_none_or(|mode| mode.as_str() == Some("compact"))) {
+        return false;
+    }
     value["action"] != "location"
 }
 
@@ -1118,7 +1129,11 @@ mod multi_client_tests {
             json!({"manualChatAction":"prepare_handoff"}),
             json!({"action":"open","workspaceId":"workspace-01"}),
             json!({"action":"navigate","workspaceId":"workspace-01"}),
-            json!({"action":"observe","workspaceId":"workspace-01"}),
+            json!({"action":"observe","workspaceId":"workspace-01","mode":"delta"}),
+            json!({"action":"observe","workspaceId":"workspace-01","mode":null}),
+            json!({"action":"observe","workspaceId":"workspace-11"}),
+            json!({"action":"observe","workspaceId":"workspace-01","address":"https://example.org/"}),
+            json!({"action":"observe","workspaceId":"workspace-01","heliumEnsure":true}),
             json!({"action":"release","workspaceId":"workspace-01"}),
             json!({"goalAction":"future-unrecognized"}),
             json!({}),
@@ -1134,6 +1149,8 @@ mod multi_client_tests {
             json!({"agentRunAction":"status"}),
             json!({"codeModeAction":"catalog"}),
             json!({"action":"location","workspaceId":"workspace-01"}),
+            json!({"action":"observe","workspaceId":"workspace-01"}),
+            json!({"action":"observe","workspaceId":"workspace-01","mode":"compact"}),
         ] {
             assert!(!native_request_may_have_effect(&request), "{request}");
         }
