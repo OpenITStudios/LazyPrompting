@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {mkdtemp,rm} from "node:fs/promises";
+import {mkdtemp,rm,readFile,writeFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {DurableProgressReview} from "../src/prompt/durable-progress-review.mjs";
@@ -11,5 +11,12 @@ try{
  assert.equal((await store.snapshot())[0].noProgressCycles,3);
  await assert.rejects(store.record({workspaceId:"w",sessionId:"s",responseId:"r4",verified:false,progressMade:true}));
  assert.equal((await store.record({workspaceId:"w",sessionId:"s",responseId:"r4",verified:true,progressMade:true})).noProgressCycles,0);
+ await assert.rejects(store.record({workspaceId:["w"],sessionId:"s",responseId:"r5",verified:true,progressMade:false}),/UNVERIFIED_PROGRESS_EVENT/);
+ const path=join(dir,"progress.json"),original=await readFile(path,"utf8"),row=JSON.parse(original).items[0];
+ for(const items of [[null],[{...row,workspaceId:["w"]}],[row,{...row,sessionId:"other"}]]){
+  await writeFile(path,JSON.stringify({schemaVersion:1,items}));
+  await assert.rejects(store.snapshot(),/CORRUPT_PROGRESS_REVIEW/);
+ }
+ await writeFile(path,original);
 }finally{await rm(dir,{recursive:true,force:true});}
 console.log("Durable progress review scenarios authored, NOT_EXECUTED");

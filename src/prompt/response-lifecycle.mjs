@@ -51,21 +51,9 @@ export class ResponseLifecycle {
    }
    return {workspaceId,status:"EVALUATED",responseId,evaluation,...(recovered?{recovered:true}:{})};
   };
-  for(const [workspaceId,sessionId] of selected){
-   const active=items.filter(x=>x.workspaceId===workspaceId&&x.state!=="RESPONSE_VERIFIED");
-   if(active.length!==1||active[0].sessionId!==sessionId||active[0].state!=="ACKNOWLEDGED")continue;
-   let observed;
-   try{observed=await this.observer.inspect({workspaceId,sessionId,hostIdentity});}
-   catch{observed={status:"RECONCILE_REQUIRED",reason:"OBSERVATION_OUTCOME_UNKNOWN"};}
-   if(observed?.status!=="OBSERVED"){results.push({workspaceId,status:observed?.status??"BLOCKED",reason:observed?.reason});continue;}
-   if(observed.workspaceId!==workspaceId||!validId(observed.responseId)||
-      typeof observed.responseText!=="string"||!observed.responseText.trim()||
-      observed.responseText.length>MAX_RESPONSE_TEXT){
-    results.push({workspaceId,status:"RECONCILE_REQUIRED",reason:"INVALID_OBSERVATION_RECEIPT"});continue;
-   }
-   results.push(await evaluateOne({workspaceId,sessionId,responseId:observed.responseId,text:observed.responseText}));
-  }
-  // Replay durable evaluations after restart; never fabricate response text.
+  // Recover committed pending evaluations in outbox reservation order.
+  // A failed older evaluation must not be overtaken by a newer response.
+  const heldWorkspaces=new Set();
   if(this.evaluationQueue){
    let backlog;
    try{backlog=await this.evaluationQueue.pending();}
@@ -80,17 +68,59 @@ export class ResponseLifecycle {
     if(ids.has(item.responseId))return {status:"RECONCILE_REQUIRED",reason:"INVALID_EVALUATION_BACKLOG",results};
     ids.add(item.responseId);seen.set(item.workspaceId,ids);
    }
-   for(const item of backlog){
-    if(selected.get(item.workspaceId)!==item.sessionId)continue;
-    if(results.some(r=>r.workspaceId===item.workspaceId&&r.responseId===item.responseId))continue;
-    // A queue entry is not a delivery receipt. Require one exact completed
-    // identity from the initial outbox snapshot, never a reused response ID.
-    const matches=items.filter(row=>row.state==="RESPONSE_VERIFIED"&&
-     row.workspaceId===item.workspaceId&&row.responseId===item.responseId);
-    if(matches.length!==1||matches[0].sessionId!==item.sessionId)continue;
-    results.push(await evaluateOne({workspaceId:item.workspaceId,sessionId:item.sessionId,
-     responseId:item.responseId,text:null,recovery:true},true));
+   for(const [workspaceId,sessionId] of selected){
+    const pending=backlog.filter(item=>item.workspaceId===workspaceId&&item.sessionId===sessionId);
+    const ordered=[];
+    let unmatched=0;
+    for(const item of pending){
+     const matches=[];
+     for(let index=0;index<items.length;index++){
+      const row=items[index];
+      if(row.state==="RESPONSE_VERIFIED"&&row.workspaceId===workspaceId&&row.responseId===item.responseId)
+       matches.push(index);
+     }
+     if(matches.length===1&&items[matches[0]].sessionId===sessionId)
+      ordered.push({item,index:matches[0]});
+     else if(matches.length===0)unmatched++;
+     else heldWorkspaces.add(workspaceId);
+    }
+    // A single queue-only identity can be the enqueue-before-commit
+    // recovery case. It may be recovered by observing the existing ACK,
+    // never by replaying an uncommitted response or sending another prompt.
+    const active=items.filter(row=>row.workspaceId===workspaceId&&row.state!=="RESPONSE_VERIFIED");
+    if(unmatched>0&&(unmatched!==1||active.length!==1||
+       active[0].sessionId!==sessionId||active[0].state!=="ACKNOWLEDGED"))
+     heldWorkspaces.add(workspaceId);
+    if(heldWorkspaces.has(workspaceId)){
+     results.push({workspaceId,status:"RECONCILE_REQUIRED",reason:"AMBIGUOUS_EVALUATION_HISTORY"});
+     continue;
+    }
+    ordered.sort((a,b)=>a.index-b.index);
+    for(const {item} of ordered){
+     const outcome=await evaluateOne({workspaceId,sessionId,
+      responseId:item.responseId,text:null,recovery:true},true);
+     results.push(outcome);
+     if(outcome.status!=="EVALUATED"){
+      heldWorkspaces.add(workspaceId);
+      break;
+     }
+    }
    }
+  }
+  for(const [workspaceId,sessionId] of selected){
+   if(heldWorkspaces.has(workspaceId))continue;
+   const active=items.filter(x=>x.workspaceId===workspaceId&&x.state!=="RESPONSE_VERIFIED");
+   if(active.length!==1||active[0].sessionId!==sessionId||active[0].state!=="ACKNOWLEDGED")continue;
+   let observed;
+   try{observed=await this.observer.inspect({workspaceId,sessionId,hostIdentity});}
+   catch{observed={status:"RECONCILE_REQUIRED",reason:"OBSERVATION_OUTCOME_UNKNOWN"};}
+   if(observed?.status!=="OBSERVED"){results.push({workspaceId,status:observed?.status??"BLOCKED",reason:observed?.reason});continue;}
+   if(observed.workspaceId!==workspaceId||!validId(observed.responseId)||
+      typeof observed.responseText!=="string"||!observed.responseText.trim()||
+      observed.responseText.length>MAX_RESPONSE_TEXT){
+    results.push({workspaceId,status:"RECONCILE_REQUIRED",reason:"INVALID_OBSERVATION_RECEIPT"});continue;
+   }
+   results.push(await evaluateOne({workspaceId,sessionId,responseId:observed.responseId,text:observed.responseText}));
   }
   return {status:"INSPECTION_COMPLETE",results};
  }

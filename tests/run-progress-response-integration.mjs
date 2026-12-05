@@ -1,20 +1,53 @@
 import assert from "node:assert/strict";
 import {mkdtemp,rm} from "node:fs/promises";
+import {DurableEvaluationQueue} from "../src/prompt/durable-evaluation-queue.mjs";
+import {DurableProgressReview} from "../src/prompt/durable-progress-review.mjs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {createDurableResponseRuntime} from "../src/prompt/durable-response-runtime.mjs";
 const dir=await mkdtemp(join(tmpdir(),"lazy-progress-runtime-"));
 try{
- let state="ACKNOWLEDGED";
- const outbox={read:async()=>({items:[{workspaceId:"w",sessionId:"s",promptId:"p",responseHandle:"h",state}]}),
-  pending:async()=>state==="RESPONSE_VERIFIED"?[]:[{workspaceId:"w",sessionId:"s",promptId:"p",responseHandle:"h",state}],
-  reconcile:async()=>{state="RESPONSE_VERIFIED";return {completed:true};}};
+ const older={workspaceId:"w",sessionId:"s",promptId:"p0",responseHandle:"h0",state:"RESPONSE_VERIFIED",responseId:"r0"};
+ const newer={workspaceId:"w",sessionId:"s",promptId:"p",responseHandle:"h",state:"ACKNOWLEDGED"};
+ const rows=[older,newer];
+ const outbox={read:async()=>({items:structuredClone(rows)}),
+  pending:async()=>rows.filter(row=>row.state!=="RESPONSE_VERIFIED"),
+  reconcile:async({responseId})=>{Object.assign(newer,{state:"RESPONSE_VERIFIED",responseId});return {completed:true};}};
+ const queue=new DurableEvaluationQueue(join(dir,"q.json"));
+ await queue.enqueue({workspaceId:"w",sessionId:"s",responseId:"r0"});
+ let failOlder=true,observations=0;
+ const evaluated=[];
  const runtime=createDurableResponseRuntime({outbox,queuePath:join(dir,"q.json"),leasePath:join(dir,"lease"),
   progressPath:join(dir,"progress.json"),verifySession:async()=>true,
-  observeResponse:async()=>({trusted:true,complete:true,sessionId:"s",responseHandle:"h",responseId:"r",text:"done"}),
-  evaluate:async()=>({verified:true,progressMade:false})});
- const result=await runtime.inspect({workspaces:[{workspaceId:"w",sessionId:"s"}]});
- assert.equal(result.results[0].status,"EVALUATED");
- assert.equal((await runtime.progressSnapshot())[0].noProgressCycles,1);
+  observeResponse:async()=>{observations++;return {trusted:true,complete:true,sessionId:"s",responseHandle:"h",responseId:"r",text:"done"};},
+  evaluate:async({responseId})=>{
+   evaluated.push(responseId);
+   if(responseId==="r0"&&failOlder)throw Error("TEMPORARY_EVALUATION_FAILURE");
+   return {verified:true,progressMade:false};
+  }});
+ const scope={workspaces:[{workspaceId:"w",sessionId:"s"}]};
+ const held=await runtime.inspect(scope);
+ assert.equal(held.results[0].status,"EVALUATION_REQUIRED");
+ assert.equal(observations,0,"new observation must not overtake old evaluation");
+ assert.equal(newer.state,"ACKNOWLEDGED");
+ failOlder=false;
+ const result=await runtime.inspect(scope);
+ assert.deepEqual(result.results.map(x=>x.responseId),["r0","r"]);
+ assert.ok(result.results.every(x=>x.status==="EVALUATED"));
+ assert.deepEqual(evaluated,["r0","r0","r"]);
+ assert.equal((await runtime.progressSnapshot())[0].noProgressCycles,2);
+ // Historical cursor already ahead of pending work: do not replay the
+ // old response into the counter. Use a separate queue, same existing state.
+ const historicalQueue=new DurableEvaluationQueue(join(dir,"historical.json"));
+ await historicalQueue.enqueue({workspaceId:"w",sessionId:"s",responseId:"r0"});
+ const historical=createDurableResponseRuntime({outbox,queuePath:join(dir,"historical.json"),leasePath:join(dir,"lease"),
+  progressPath:join(dir,"progress.json"),verifySession:async()=>true,
+  observeResponse:async()=>{throw Error("UNEXPECTED_OBSERVATION");},
+  evaluate:async()=>{throw Error("UNEXPECTED_OLD_EVALUATION");}});
+ const stale=await historical.inspect(scope);
+ assert.equal(stale.results[0].status,"EVALUATION_REQUIRED");
+ assert.equal((await historical.pendingEvaluations()).length,1);
+ assert.equal((await historical.progressSnapshot())[0].noProgressCycles,2);
+ assert.equal((await new DurableProgressReview(join(dir,"progress.json")).read()).items[0].responseId,"r");
 }finally{await rm(dir,{recursive:true,force:true});}
 console.log("Progress response integration source tests authored, NOT_EXECUTED");

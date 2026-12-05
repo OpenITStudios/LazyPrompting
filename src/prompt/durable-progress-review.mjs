@@ -3,20 +3,26 @@ import {mkdir,open,readFile,rm} from "node:fs/promises";
 import {dirname,resolve} from "node:path";
 import {randomUUID} from "node:crypto";
 const ID=/^[A-Za-z0-9:_-]{1,128}$/;
+const validId=value=>typeof value==="string"&&ID.test(value);
 // Only host-verified progress evidence may change counters. No transcript content stored.
 export class DurableProgressReview {
  constructor(path){if(typeof path!=="string"||!path.trim())throw Error("PROGRESS_PATH_REQUIRED");this.path=resolve(path);this.lock=this.path+".lock";}
  async read(){
   try{const x=JSON.parse(await readFile(this.path,"utf8"));
-   if(x?.schemaVersion!==1||!Array.isArray(x.items)||x.items.length>10||
-      x.items.some(i=>![i.workspaceId,i.sessionId,i.responseId].every(v=>ID.test(v??""))||
-      !Number.isSafeInteger(i.noProgressCycles)||i.noProgressCycles<0||i.noProgressCycles>3))
+   if(x?.schemaVersion!==1||!Array.isArray(x.items)||x.items.length>10)
     throw Error("CORRUPT_PROGRESS_REVIEW");
+   const workspaces=new Set();
+   for(const i of x.items){
+    if(!i||![i.workspaceId,i.sessionId,i.responseId].every(validId)||
+       workspaces.has(i.workspaceId)||!Number.isSafeInteger(i.noProgressCycles)||
+       i.noProgressCycles<0||i.noProgressCycles>3)throw Error("CORRUPT_PROGRESS_REVIEW");
+    workspaces.add(i.workspaceId);
+   }
    return x;
   }catch(e){if(e.code==="ENOENT")return {schemaVersion:1,items:[]};throw e;}
  }
  async record({workspaceId,sessionId,responseId,verified,progressMade}={}){
-  if(![workspaceId,sessionId,responseId].every(x=>ID.test(x??""))||
+  if(![workspaceId,sessionId,responseId].every(validId)||
      verified!==true||typeof progressMade!=="boolean")throw Error("UNVERIFIED_PROGRESS_EVENT");
   await mkdir(dirname(this.path),{recursive:true,mode:0o700});await mkdir(this.lock);
   try{

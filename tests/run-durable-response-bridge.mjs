@@ -123,7 +123,7 @@ assert.deepEqual(evaluated,[reply.text]);
 assert.equal(queued[0].state,"PENDING");
 sessionAuthorized=true;
 state.items.push({...state.items[0],promptId:"other"});
-assert.equal((await lifecycle.inspect(scope)).results.length,0);
+assert.equal((await lifecycle.inspect(scope)).results[0].reason,"AMBIGUOUS_EVALUATION_HISTORY");
 state.items.pop();
 failEvaluationCommit=true;
 const unknownEvaluation=await lifecycle.inspect(scope);
