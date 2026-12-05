@@ -2,10 +2,12 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** system-integration — INT-03 workspace status presentation; INT-01/02 scoped source closures retained.
+**Work:** system-integration — INT-03 workspace binding diagnostics; INT-01/02 scoped source closures retained.
 **State:** source integration active; previous terminology and optimization source phases remain closed at their recorded proof levels.
 
 ## System integration — current increment
+
+- **INT-03 workspace binding diagnostics:** Operator authorized exact registration of `helium_native_message.rs` and bounded main-window read-only status. Existing helium_pair_status accepts optional workspaceId, retaining the no-argument string receipt. Native samples the existing active link and shared exact-lease observation check, redacts all route/URL/revision/advisory details, returns six fields and false automation/nextPrompt flags. Desktop refresh validates the scope and shape, displays the last binding status only for the selected workspace, clears it on workspace selection/connection actions; no new polling, owner state, public MCP tool or runtime grant. Rust/structural fixtures and 108 permission cases authored, NOT_EXECUTED. Workspace status is complete at this reviewed source scope only; receipt is not atomic, provider session or admission proof. Next: review remaining browser controls and legacy consumer removal against the existing inventory. Rollover mutations, held-send settlement, incompatible legacy removal, live transport and PC-local acceptance remain held.
 
 - **INT-03 workspace status presentation:** Connections and sidebar now distinguish Tauri shell availability, unverified MCP client status, legacy embedded view, last Helium link request and local bookmark. Explicit DISCONNECTED is the only receipt displayed as disconnected; unknown/malformed results remain unavailable, connect-only activation/wait receipts cannot masquerade as passive status, and disconnect remains a request. No UI layout redesign, new native API, polling, state owner, engine or permission. Structural regression authored; NOT_EXECUTED. Desktop cannot yet show selected workspace metadata binding without an explicit read-only native projection; existing MCP observe is lease-scoped. The exact owner path `apps/desktop/src-tauri/src/helium_native_message.rs` remains unregistered. Next: authorize exact path registration and a bounded main-window-only diagnostic projection using existing native link/binding state, without claiming leases, disclosing route data or changing execution/recovery admission. Rollover mutations, held-send settlement, legacy removal, live transport and PC-local acceptance remain held.
 

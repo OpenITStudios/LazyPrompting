@@ -1703,5 +1703,86 @@
       }
     },
     "expected": "deny"
+  },
+  {
+    "name": "native Helium status owner source read",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "PLAN",
+      "mode": "read",
+      "action": "source-read",
+      "path": "apps/desktop/src-tauri/src/helium_native_message.rs"
+    },
+    "expected": "allow"
+  },
+  {
+    "name": "native Helium status source write requires trusted exact approval",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/src-tauri/src/helium_native_message.rs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "apps/desktop/src-tauri/src/helium_native_message.rs"
+        ]
+      }
+    },
+    "expected": "ask"
+  },
+  {
+    "name": "native Helium status source write without approval",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/src-tauri/src/helium_native_message.rs"
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "native Helium status source write other branch",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "main",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/src-tauri/src/helium_native_message.rs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "apps/desktop/src-tauri/src/helium_native_message.rs"
+        ]
+      }
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "native Helium status source wrong approval path",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/src-tauri/src/helium_native_message.rs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "apps/desktop/src/App.svelte"
+        ]
+      }
+    },
+    "expected": "deny"
   }
 ]

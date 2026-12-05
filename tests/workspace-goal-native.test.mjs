@@ -380,7 +380,8 @@ test("desktop connection status separates shell, metadata link, bookmark and exe
  const end=ui.indexOf("type BrowserPanel=",start);
  assert.ok(start>=0&&end>start);
  const link=ui.slice(start,end);
- assert.match(link,/invoke<unknown>\(action==="connect"\?"helium_connect":"helium_pair_status"\)/);
+ assert.match(link,/invoke<HeliumWorkspaceStatus>\("helium_pair_status",\{workspaceId:id\}\)/);
+ assert.match(link,/invoke<unknown>\("helium_connect"\)/);
  assert.match(link,/value==="DISCONNECTED"\?"Disconnected":"Status unavailable"/);
  assert.match(link,/action==="connect"&&value==="BROWSER_ACTIVATION_REQUESTED"/);
  assert.match(link,/action==="connect"&&value==="WAITING_FOR_BROWSER_EVENT"/);
@@ -390,9 +391,20 @@ test("desktop connection status separates shell, metadata link, bookmark and exe
  assert.ok(ui.includes('name:"Legacy embedded view"'));
  assert.ok(ui.includes('Legacy embedded view status only, not Helium'));
  assert.ok(ui.includes('Local bookmark saved":"Bookmark not confirmed"'));
- assert.ok(ui.includes('Desktop does not yet read that binding.'));
+ assert.ok(ui.includes('Local binding —'));
+ assert.match(link,/r\.workspaceId!==id/);
+ assert.match(link,/r\.automationEnabled!==false\|\|r\.nextPromptAllowed!==false/);
+ assert.match(link,/workspaceState\.selectedId===id/);
  assert.ok(ui.includes('Execution binding and automated prompting remain unavailable.'));
  const nativeStatus=owner.slice(owner.indexOf("pub(crate) fn helium_pair_status("),owner.indexOf("pub(crate) fn helium_pair_end("));
  assert.match(nativeStatus,/state\.status\(\)/);
- assert.doesNotMatch(nativeStatus,/ensure_workspace|observe_workspace/);
+ assert.match(nativeStatus,/Some\(workspace\) => state\.workspace_status\(workspace\)/);
+ assert.match(nativeStatus,/webview\.label\(\) != "main"/);
+ assert.doesNotMatch(nativeStatus,/ensure_workspace|observe_workspace|claim_owned/);
+ const diagnostic=owner.slice(owner.indexOf("fn workspace_status(&self, workspace: &str)"),
+  owner.indexOf("fn active_status(",owner.indexOf("fn workspace_status(&self, workspace: &str)")));
+ assert.match(diagnostic,/Self::observe_workspace_at\(active, workspace\)/);
+ assert.match(diagnostic,/Err\("GOAL_LEASE_REQUIRED" \| "WORKSPACE_OWNED_BY_OTHER_CLIENT"\) => "STALE"/);
+ assert.match(diagnostic,/"automationEnabled":false,"nextPromptAllowed":false/);
+ assert.doesNotMatch(diagnostic,/claim_owned|ensure_workspace|localBindingRevision|last_hint|chat_digest/);
 });

@@ -28,16 +28,37 @@
  let connectionsOpen=$state(false);
  let heliumStatus=$state("Not checked");
  let heliumBusy=$state(false);
+ let heliumBinding=$state<{workspaceId:string;label:string}|null>(null);
+ type HeliumWorkspaceStatus={
+  source:"NATIVE_HELIUM_METADATA_STATUS";workspaceId:string;linkStatus:string;
+  bindingStatus:string;automationEnabled:false;nextPromptAllowed:false
+ };
  async function heliumConnection(action:"status"|"end"|"connect"){
   if(!nativeDesktop||heliumBusy)return;
   heliumBusy=true;
+  heliumBinding=null;
+  const id=workspaceState.selectedId;
   heliumStatus=action==="status"?"Checking link":action==="connect"?"Requesting connection":"Requesting disconnect";
   try{
    if(action==="end"){
     await invoke("helium_pair_end");
     heliumStatus="Disconnect requested";
    }else{
-    const value=await invoke<unknown>(action==="connect"?"helium_connect":"helium_pair_status");
+    let value:unknown;
+    if(action==="status"){
+     const r=await invoke<HeliumWorkspaceStatus>("helium_pair_status",{workspaceId:id});
+     if(r?.source!=="NATIVE_HELIUM_METADATA_STATUS"||r.workspaceId!==id||
+        Object.keys(r).length!==6||r.automationEnabled!==false||r.nextPromptAllowed!==false||
+        !["PAIRED_METADATA_ONLY","PAIRING_OR_CLOSING","DISCONNECTED","COMPANION_NO_RESPONSE"].includes(r.linkStatus)||
+        !["BOUND_METADATA_ONLY","UNBOUND","STALE","LINK_UNAVAILABLE","UNAVAILABLE"].includes(r.bindingStatus)||
+        (r.linkStatus!=="PAIRED_METADATA_ONLY"&&r.bindingStatus!=="LINK_UNAVAILABLE"))
+      throw Error("INVALID_HELIUM_WORKSPACE_STATUS");
+     value=r.linkStatus;
+     if(workspaceState.selectedId===id)heliumBinding={workspaceId:id,
+      label:r.bindingStatus==="BOUND_METADATA_ONLY"?"Bound (metadata only)":
+       r.bindingStatus==="UNBOUND"?"Not bound":r.bindingStatus==="STALE"?"Lease no longer current":
+       r.bindingStatus==="LINK_UNAVAILABLE"?"Link unavailable":"Status unavailable"};
+    }else value=await invoke<unknown>("helium_connect");
     // Link status is app-wide, not workspace binding or execution readiness.
     // Only the explicit native disconnected receipt means disconnected.
     heliumStatus=value==="PAIRED_METADATA_ONLY"?"Connected (metadata only)":
@@ -1669,6 +1690,7 @@
   if(result.status!=="APPLIED")return;
   workspaceState=result.state;
   if(action.type==="SELECT"){
+   heliumBinding=null;
    browserPanel[workspaceState.selectedId]=manualDrafts[workspaceState.selectedId]?"activity":null;
    showBrowserControls=false;
    showDiagnostics=false;
@@ -1926,7 +1948,8 @@
       <button type="button" class="lp-focus-button" disabled={!nativeDesktop||heliumBusy} onclick={()=>heliumConnection("status")}>Refresh</button>
       <button type="button" class="lp-focus-button" disabled={!nativeDesktop||heliumBusy} onclick={()=>heliumConnection("end")}>Disconnect</button>
       <p>{current.name} — {bookmarkAvailable[current.id]===true?"Local bookmark saved":"Bookmark not confirmed"}. A bookmark is not a live session.</p>
-      <p>The owning MCP client can check its local metadata binding. Desktop does not yet read that binding. Execution binding and automated prompting remain unavailable.</p>
+      <p role="status">Local binding — {heliumBinding?.workspaceId===current.id?heliumBinding.label:"Not checked"} (last refresh)</p>
+      <p>Local metadata only; no MCP ownership or provider session proof. Execution binding and automated prompting remain unavailable.</p>
      </div>
     </div>
    {/if}

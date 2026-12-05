@@ -1127,7 +1127,14 @@ impl ActiveLink {
 impl HeliumLink {
     pub(crate) fn observe_workspace(&self, workspace: &str) -> Result<serde_json::Value, &'static str> {
         let state = self.state.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
-        let link = state.active.as_ref()
+        Self::observe_workspace_at(state.active.as_ref(), workspace)
+    }
+
+    // Shared read-side lease check. The desktop projection must not invent
+    // another route registry or acquire an MCP caller's workspace lease.
+    fn observe_workspace_at(active: Option<&ActiveLink>, workspace: &str)
+        -> Result<serde_json::Value, &'static str> {
+        let link = active
             .filter(|link| Self::active_status(Some(link)) == "PAIRED_METADATA_ONLY")
             .ok_or("HELIUM_LINK_UNAVAILABLE")?;
         let observations = link.observations.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
@@ -1145,13 +1152,46 @@ impl HeliumLink {
     // No registration, credential, route identity or provider authority.
     pub(crate) fn status(&self) -> Result<&'static str, &'static str> {
         let state = self.state.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
-        if state.active.as_ref().is_some_and(|link| {
+        Ok(Self::status_at(state.active.as_ref()))
+    }
+
+    fn status_at(active: Option<&ActiveLink>) -> &'static str {
+        if active.is_some_and(|link| {
             !link.closing && link.task.is_finished()
                 && link.companion_timed_out.load(std::sync::atomic::Ordering::Acquire)
         }) {
-            return Ok("COMPANION_NO_RESPONSE");
+            return "COMPANION_NO_RESPONSE";
         }
-        Ok(Self::active_status(state.active.as_ref()))
+        Self::active_status(active)
+    }
+
+    // Main-window diagnostic only. Link and route are sampled under the
+    // same active-link lock, but the result is not a durable or atomic
+    // session/admission receipt. Redact the revision, route and advisory.
+    fn workspace_status(&self, workspace: &str) -> Result<serde_json::Value, &'static str> {
+        if !crate::workspace_id::is_valid(workspace) {
+            return Err("INVALID_WORKSPACE");
+        }
+        let state = self.state.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
+        let active = state.active.as_ref();
+        let link_status = Self::status_at(active);
+        let binding_status = if link_status != "PAIRED_METADATA_ONLY" {
+            "LINK_UNAVAILABLE"
+        } else {
+            match Self::observe_workspace_at(active, workspace) {
+                Ok(_) => "BOUND_METADATA_ONLY",
+                Err("HELIUM_ROUTE_UNBOUND") => "UNBOUND",
+                Err("GOAL_LEASE_REQUIRED" | "WORKSPACE_OWNED_BY_OTHER_CLIENT") => "STALE",
+                Err("HELIUM_LINK_UNAVAILABLE") => "LINK_UNAVAILABLE",
+                Err(_) => "UNAVAILABLE",
+            }
+        };
+        Ok(serde_json::json!({
+            "source":"NATIVE_HELIUM_METADATA_STATUS",
+            "workspaceId":workspace,"linkStatus":link_status,
+            "bindingStatus":binding_status,
+            "automationEnabled":false,"nextPromptAllowed":false
+        }))
     }
 
     fn active_status(link: Option<&ActiveLink>) -> &'static str {
@@ -1422,11 +1462,15 @@ pub(crate) async fn helium_pair_begin(
 #[tauri::command]
 pub(crate) fn helium_pair_status(
     webview: tauri::WebviewWindow, state: tauri::State<'_, HeliumLink>,
-) -> Result<&'static str, String> {
+    workspace_id: Option<String>,
+) -> Result<serde_json::Value, String> {
     if webview.label() != "main" {
         return Err("HELIUM_MAIN_WINDOW_REQUIRED".into());
     }
-    state.status().map_err(str::to_owned)
+    match workspace_id.as_deref() {
+        Some(workspace) => state.workspace_status(workspace).map_err(str::to_owned),
+        None => state.status().map(|status| serde_json::json!(status)).map_err(str::to_owned),
+    }
 }
 
 #[cfg(windows)]
@@ -2000,10 +2044,19 @@ mod tests {
             "advisory":"switch","automationEnabled":false
         }));
         assert_eq!(host.observe_workspace("workspace-02"), Err("HELIUM_ROUTE_UNBOUND"));
+        assert_eq!(host.workspace_status("workspace-01").unwrap(),serde_json::json!({
+            "source":"NATIVE_HELIUM_METADATA_STATUS","workspaceId":"workspace-01",
+            "linkStatus":"PAIRED_METADATA_ONLY","bindingStatus":"BOUND_METADATA_ONLY",
+            "automationEnabled":false,"nextPromptAllowed":false
+        }));
+        assert_eq!(host.workspace_status("workspace-02").unwrap()["bindingStatus"],"UNBOUND");
+        assert!(host.workspace_status("workspace-11").is_err());
         owned.store(false, Ordering::Release);
         assert_eq!(host.observe_workspace("workspace-01"), Err("GOAL_LEASE_REQUIRED"));
+        assert_eq!(host.workspace_status("workspace-01").unwrap()["bindingStatus"],"STALE");
         host.stop().unwrap();
         assert_eq!(host.observe_workspace("workspace-01"), Err("HELIUM_LINK_UNAVAILABLE"));
+        assert_eq!(host.workspace_status("workspace-01").unwrap()["bindingStatus"],"LINK_UNAVAILABLE");
     }
 
     #[cfg(windows)]
