@@ -5,6 +5,11 @@ import {randomUUID,randomBytes,createHash} from "node:crypto";
 // The canonical durable outbox contains only bounded metadata/receipts.
 // Check before reading or replacing; corrupt/oversized state is never reset.
 const MAX_OUTBOX_BYTES=16*1024*1024;
+// Private no-op receipt: only explicit, non-mutating denial paths may skip
+// publication. Generic transaction callbacks retain their write semantics.
+const unchanged=Symbol("unchanged outbox");
+const noChange=result=>({[unchanged]:result});
+const denyReservation=reason=>noChange({reserved:false,reason});
 async function readBoundedOutbox(path){
  const fd=await open(path,"r");
  try{
@@ -318,6 +323,7 @@ export class PromptOutbox {
    const state=await this.read();
    if(state.browserActions===undefined)state.browserActions=[];
    const result=change(state);
+   if(result?.[unchanged])return result[unchanged];
    const encoded=JSON.stringify(state)+"\n";
    if(Buffer.byteLength(encoded,"utf8")>MAX_OUTBOX_BYTES)
     throw Error("OUTBOX_SIZE_LIMIT");
@@ -345,19 +351,19 @@ export class PromptOutbox {
    // actions. Never run an unacknowledged browser mutation concurrently
    // with a prompt in the same workspace.
    if((state.browserActions??[]).some(x=>x.workspaceId===workspaceId&&browserPending(x)))
-    return {reserved:false,reason:"WORKSPACE_BROWSER_ACTION_PENDING"};
+    return denyReservation("WORKSPACE_BROWSER_ACTION_PENDING");
    if((state.chatPluginIntents??[]).some(x=>x.workspaceId===workspaceId&&pluginPending(x)))
-    return {reserved:false,reason:"WORKSPACE_CHAT_PLUGIN_PENDING"};
+    return denyReservation("WORKSPACE_CHAT_PLUGIN_PENDING");
    if((state.operatorChatAttempts??[]).some(x=>x.workspaceId===workspaceId&&operatorChatPending(x)))
-    return {reserved:false,reason:"WORKSPACE_OPERATOR_CHAT_PENDING"};
+    return denyReservation("WORKSPACE_OPERATOR_CHAT_PENDING");
    if(state.items.some(x=>x.workspaceId===workspaceId&&x.state!=="RESPONSE_VERIFIED"))
-    return {reserved:false,reason:"WORKSPACE_PROMPT_PENDING"};
+    return denyReservation("WORKSPACE_PROMPT_PENDING");
    if(singleDispatchPerTask===true&&state.items.some(x=>x.workspaceId===workspaceId&&x.taskId===taskId))
-    return {reserved:false,reason:"TASK_ALREADY_DISPATCHED"};
+    return denyReservation("TASK_ALREADY_DISPATCHED");
    if(state.items.filter(x=>x.workspaceId===workspaceId).length>=promptLimit)
-    return {reserved:false,reason:"PROMPT_BUDGET_EXHAUSTED"};
+    return denyReservation("PROMPT_BUDGET_EXHAUSTED");
    if(new Set(state.items.filter(activePrompt).map(x=>x.workspaceId)).size>=maxConcurrent)
-    return {reserved:false,reason:"GLOBAL_CAPACITY_REACHED"};
+    return denyReservation("GLOBAL_CAPACITY_REACHED");
    if(state.items.length>=1000)throw new Error("OUTBOX_CAPACITY");
    const promptId=randomUUID(),promptHash=hash(prompt);
    state.items.push({workspaceId,sessionId,taskId,contextRevision,promptId,promptHash,state:"RESERVED"});
@@ -382,19 +388,19 @@ export class PromptOutbox {
    // actions. Never run an unacknowledged browser mutation concurrently
    // with a prompt in the same workspace.
    if((state.browserActions??[]).some(x=>x.workspaceId===workspaceId&&browserPending(x)))
-    return {reserved:false,reason:"WORKSPACE_BROWSER_ACTION_PENDING"};
+    return denyReservation("WORKSPACE_BROWSER_ACTION_PENDING");
    if((state.chatPluginIntents??[]).some(x=>x.workspaceId===workspaceId&&pluginPending(x)))
-    return {reserved:false,reason:"WORKSPACE_CHAT_PLUGIN_PENDING"};
+    return denyReservation("WORKSPACE_CHAT_PLUGIN_PENDING");
    if((state.operatorChatAttempts??[]).some(x=>x.workspaceId===workspaceId&&operatorChatPending(x)))
-    return {reserved:false,reason:"WORKSPACE_OPERATOR_CHAT_PENDING"};
+    return denyReservation("WORKSPACE_OPERATOR_CHAT_PENDING");
    if(state.items.some(x=>x.workspaceId===workspaceId&&x.state!=="RESPONSE_VERIFIED"))
-    return {reserved:false,reason:"WORKSPACE_PROMPT_PENDING"};
+    return denyReservation("WORKSPACE_PROMPT_PENDING");
    if(state.items.some(x=>x.workspaceId===workspaceId&&x.taskId===taskId))
-    return {reserved:false,reason:"TASK_ALREADY_DISPATCHED"};
+    return denyReservation("TASK_ALREADY_DISPATCHED");
    if(state.items.filter(x=>x.workspaceId===workspaceId).length>=promptLimit)
-    return {reserved:false,reason:"PROMPT_BUDGET_EXHAUSTED"};
+    return denyReservation("PROMPT_BUDGET_EXHAUSTED");
    if(new Set(state.items.filter(activePrompt).map(x=>x.workspaceId)).size>=maxConcurrent)
-    return {reserved:false,reason:"GLOBAL_CAPACITY_REACHED"};
+    return denyReservation("GLOBAL_CAPACITY_REACHED");
    if(state.items.length>=1000)throw new Error("OUTBOX_CAPACITY");
    const promptId=randomUUID(),promptHash=hash(prompt);
    state.items.push({workspaceId,taskId,contextRevision,promptId,promptHash,
@@ -446,13 +452,13 @@ export class PromptOutbox {
    throw Error("CHAT_PLUGIN_INVALID_INTENT");
   return this.transaction(state=>{
    if(state.items.some(x=>x.workspaceId===workspaceId&&x.state!=="RESPONSE_VERIFIED"))
-    return {reserved:false,reason:"WORKSPACE_PROMPT_PENDING"};
+    return denyReservation("WORKSPACE_PROMPT_PENDING");
    if((state.browserActions??[]).some(x=>x.workspaceId===workspaceId&&browserPending(x)))
-    return {reserved:false,reason:"WORKSPACE_BROWSER_ACTION_PENDING"};
+    return denyReservation("WORKSPACE_BROWSER_ACTION_PENDING");
    if((state.operatorChatAttempts??[]).some(x=>x.workspaceId===workspaceId&&operatorChatPending(x)))
-    return {reserved:false,reason:"WORKSPACE_OPERATOR_CHAT_PENDING"};
+    return denyReservation("WORKSPACE_OPERATOR_CHAT_PENDING");
    if((state.chatPluginIntents??[]).some(x=>x.workspaceId===workspaceId&&pluginPending(x)))
-    return {reserved:false,reason:"WORKSPACE_CHAT_PLUGIN_PENDING"};
+    return denyReservation("WORKSPACE_CHAT_PLUGIN_PENDING");
    if((state.chatPluginIntents??[]).length>=1000)throw Error("OUTBOX_CAPACITY");
    const turnId=randomUUID(),bind=randomBytes(24).toString("hex"),
     claim=randomBytes(24).toString("hex"),receipt=randomBytes(24).toString("hex");
@@ -491,8 +497,8 @@ export class PromptOutbox {
       rows[0].conversationDigest!==input.conversationDigest||
       !Number.isSafeInteger(rows[0].expiresAt)||
       now<rows[0].issuedAt||now>=rows[0].expiresAt)
-    return {bound:false,reason:"CHAT_PLUGIN_BIND_UNAVAILABLE",
-     resultVerified:false,nextPromptAllowed:false};
+    return noChange({bound:false,reason:"CHAT_PLUGIN_BIND_UNAVAILABLE",
+     resultVerified:false,nextPromptAllowed:false});
    const row=rows[0];
    row.state="IDENTITY_BOUND_UNVERIFIED";
    row.principalTag=input.principalTag;
@@ -549,18 +555,18 @@ export class PromptOutbox {
   return this.transaction(state=>{
    if(state.items.some(x=>x.workspaceId===workspaceId&&
       x.state!=="RESPONSE_VERIFIED"))
-    return {reserved:false,reason:"WORKSPACE_PROMPT_PENDING"};
+    return denyReservation("WORKSPACE_PROMPT_PENDING");
    if(state.browserActions.some(x=>x.workspaceId===workspaceId&&
       browserPending(x)))
-    return {reserved:false,reason:"WORKSPACE_BROWSER_ACTION_PENDING"};
+    return denyReservation("WORKSPACE_BROWSER_ACTION_PENDING");
    if((state.chatPluginIntents??[]).some(x=>x.workspaceId===workspaceId&&pluginPending(x)))
-    return {reserved:false,reason:"WORKSPACE_CHAT_PLUGIN_PENDING"};
+    return denyReservation("WORKSPACE_CHAT_PLUGIN_PENDING");
    const attempts=state.operatorChatAttempts??[];
    const active=attempts.filter(x=>x.workspaceId===workspaceId&&operatorChatPending(x));
    const same={workspaceId,conversationDigest,promptDigest};
    if(active.some(x=>operatorChatKey(x)===operatorChatKey(same)))
-    return {reserved:false,reason:"OPERATOR_PROMPT_ALREADY_ATTEMPTED"};
-   if(active.length)return {reserved:false,reason:"WORKSPACE_OPERATOR_CHAT_PENDING"};
+    return denyReservation("OPERATOR_PROMPT_ALREADY_ATTEMPTED");
+   if(active.length)return denyReservation("WORKSPACE_OPERATOR_CHAT_PENDING");
    if(attempts.length>=1000)throw Error("OUTBOX_CAPACITY");
    const attemptId=randomUUID();
    state.operatorChatAttempts=[...attempts,{attemptId,workspaceId,
@@ -587,8 +593,8 @@ export class PromptOutbox {
    const pending=(state.operatorChatAttempts??[]).filter(x=>
     x.workspaceId===workspaceId&&operatorChatPending(x));
    if(!pending.length)
-    return {reviewed:false,reason:"NO_OPERATOR_CHAT_ATTEMPT",
-     resultVerified:false,nextPromptAllowed:false};
+    return noChange({reviewed:false,reason:"NO_OPERATOR_CHAT_ATTEMPT",
+     resultVerified:false,nextPromptAllowed:false});
    if(pending.length!==1)throw Error("OPERATOR_CHAT_PENDING_AMBIGUOUS");
    const attempt=pending[0];
    if(attempt.conversationDigest!==conversationDigest||
@@ -637,14 +643,14 @@ export class PromptOutbox {
   return this.transaction(state=>{
    if(state.items.some(x=>x.workspaceId===workspaceId&&
       x.state!=="RESPONSE_VERIFIED"))
-    return {reserved:false,reason:"WORKSPACE_PROMPT_PENDING"};
+    return denyReservation("WORKSPACE_PROMPT_PENDING");
    if((state.browserActions??[]).some(x=>x.workspaceId===workspaceId&&
       browserPending(x)))
-    return {reserved:false,reason:"WORKSPACE_BROWSER_ACTION_PENDING"};
+    return denyReservation("WORKSPACE_BROWSER_ACTION_PENDING");
    if((state.chatPluginIntents??[]).some(x=>x.workspaceId===workspaceId&&pluginPending(x)))
-    return {reserved:false,reason:"WORKSPACE_CHAT_PLUGIN_PENDING"};
+    return denyReservation("WORKSPACE_CHAT_PLUGIN_PENDING");
    if((state.operatorChatAttempts??[]).some(x=>x.workspaceId===workspaceId&&operatorChatPending(x)))
-    return {reserved:false,reason:"WORKSPACE_OPERATOR_CHAT_PENDING"};
+    return denyReservation("WORKSPACE_OPERATOR_CHAT_PENDING");
    if(state.browserActions.length>=1000)
     throw Error("OUTBOX_CAPACITY");
    const actionId=randomUUID(),reservationNonce=randomBytes(16).toString("hex");

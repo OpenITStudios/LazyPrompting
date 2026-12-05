@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {mkdtemp,readFile,rm,writeFile,mkdir,truncate,stat} from "node:fs/promises";
+import {mkdtemp,readFile,rm,writeFile,mkdir,truncate,stat,utimes} from "node:fs/promises";
 import {spawnSync} from "node:child_process";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
@@ -30,7 +30,40 @@ try{
  const first=await outbox.reserve(req);
  assert.equal(first.reserved,true);
  const reopened=new PromptOutbox(join(root,"outbox.json"));
- assert.equal((await reopened.reserve(req)).reason,"WORKSPACE_PROMPT_PENDING");
+ const promptFile=join(root,"outbox.json");
+ const mark=async file=>{
+  await utimes(file,new Date("2001-01-01T00:00:00Z"),new Date("2001-01-01T00:00:00Z"));
+  return {bytes:await readFile(file,"utf8"),mtime:(await stat(file)).mtimeMs};
+ };
+ const assertUnchanged=async(file,before)=>{
+  assert.equal(await readFile(file,"utf8"),before.bytes);
+  assert.equal((await stat(file)).mtimeMs,before.mtime);
+ };
+ const firstState=await mark(promptFile);
+ assert.deepEqual(await reopened.reserve(req),{reserved:false,reason:"WORKSPACE_PROMPT_PENDING"});
+ await assertUnchanged(promptFile,firstState);
+ // Generic trusted transactions may return a denial-shaped receipt and
+ // still mutate state; only the private no-op receipt bypasses publication.
+ const genericFile=join(root,"generic-outbox.json");
+ const generic=new PromptOutbox(genericFile);
+ assert.deepEqual(await generic.transaction(state=>{
+  state.fixtureMarker=true;
+  return {reserved:false,reason:"FIXTURE"};
+ }),{reserved:false,reason:"FIXTURE"});
+ assert.equal((await generic.read()).fixtureMarker,true);
+ const emptyReviewFile=join(root,"empty-review.json");
+ const emptyReview=new PromptOutbox(emptyReviewFile);
+ assert.deepEqual(await emptyReview.reviewOperatorChatAttempt({
+  workspaceId:"workspace-01",conversationDigest:"a".repeat(64),promptDigest:"b".repeat(64)
+ }),{reviewed:false,reason:"NO_OPERATOR_CHAT_ATTEMPT",resultVerified:false,nextPromptAllowed:false});
+ await assert.rejects(()=>stat(emptyReviewFile),{code:"ENOENT"});
+ const deniedBindFile=join(root,"denied-bind.json");
+ const deniedBind=new PromptOutbox(deniedBindFile);
+ assert.deepEqual(await deniedBind.bindChatPluginIdentity({
+  bind:"a".repeat(48),workspaceId:"workspace-01",goalDigest:"a".repeat(64),
+  conversationDigest:"b".repeat(64),principalTag:"c".repeat(64)
+ }),{bound:false,reason:"CHAT_PLUGIN_BIND_UNAVAILABLE",resultVerified:false,nextPromptAllowed:false});
+ await assert.rejects(()=>stat(deniedBindFile),{code:"ENOENT"});
  assert.equal((await outbox.pending("ws1")).length,1);
  await outbox.ack({workspaceId:"ws1",promptId:first.promptId,hostReceipt:{responseHandle:"handle1"}});
  for(const [expectedSessionId,expectedResponseHandle] of [["different-chat","handle1"],["chat1","different-handle"]]){
@@ -111,7 +144,9 @@ try{
  await writeFile(damaged,JSON.stringify({schemaVersion:1,items:[
   {...pending,state:"RECONCILE_REQUIRED"}
  ]}));
+ const legacyDenied=await mark(damaged);
  assert.equal((await damagedBox.reserve(req)).reason,"WORKSPACE_PROMPT_PENDING");
+ await assertUnchanged(damaged,legacyDenied);
  await writeFile(damaged,JSON.stringify({schemaVersion:1,items:[originalVerified]}));
  assert.equal((await damagedBox.reserve(req)).reserved,true);
 
@@ -128,9 +163,11 @@ try{
  assert.equal(attempt.nextPromptAllowed,false);
  assert.match(attempt.attemptId,/^[a-f0-9-]{36}$/);
  const afterCrash=new PromptOutbox(operatorFile);
+ const operatorState=await mark(operatorFile);
  assert.deepEqual(await afterCrash.reserveOperatorChatAttempt(input),{
   reserved:false,reason:"OPERATOR_PROMPT_ALREADY_ATTEMPTED"
  });
+ await assertUnchanged(operatorFile,operatorState);
  const raw=await readFile(operatorFile,"utf8");
  assert.equal(raw.includes("https://chatgpt.com"),false);
  assert.equal(raw.includes("Secret prompt"),false);
