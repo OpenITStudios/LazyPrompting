@@ -182,6 +182,10 @@
     {
       "path": "apps/desktop/src/App.svelte",
       "owner": "desktop-controller"
+    },
+    {
+      "path": "scripts/stage-gateway-resources.mjs",
+      "owner": "gateway-packaging"
     }
   ],
   "permissions": {

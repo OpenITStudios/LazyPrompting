@@ -1160,5 +1160,105 @@
       }
     },
     "expected": "deny"
+  },
+  {
+    "name": "gateway staging read",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "PLAN",
+      "mode": "read",
+      "action": "source-read",
+      "path": "scripts/stage-gateway-resources.mjs"
+    },
+    "expected": "allow"
+  },
+  {
+    "name": "gateway staging write requires trusted exact approval",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "scripts/stage-gateway-resources.mjs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "scripts/stage-gateway-resources.mjs"
+        ]
+      }
+    },
+    "expected": "ask"
+  },
+  {
+    "name": "gateway staging write without approval",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "scripts/stage-gateway-resources.mjs"
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "gateway staging write other branch",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "main",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "scripts/stage-gateway-resources.mjs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "scripts/stage-gateway-resources.mjs"
+        ]
+      }
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "gateway staging wrong approval path",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "scripts/stage-gateway-resources.mjs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "scripts/package-helium-companion.mjs"
+        ]
+      }
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "adjacent Helium packager remains unowned",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "scripts/package-helium-companion.mjs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "scripts/package-helium-companion.mjs"
+        ]
+      }
+    },
+    "expected": "deny"
   }
 ]
