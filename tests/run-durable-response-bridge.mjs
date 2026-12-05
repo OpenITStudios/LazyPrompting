@@ -5,14 +5,21 @@ const state={items:[{workspaceId:"w",sessionId:"s",promptId:"p",responseHandle:"
 const queued=[];
 const queue={
  enqueue:async x=>{
-  if(!queued.some(y=>y.responseId===x.responseId))queued.push({...x,state:"PENDING"});
+  const prior=queued.find(y=>y.responseId===x.responseId);
+  if(!prior)queued.push({...x,state:"PENDING"});
   if(revokeOnEnqueue)sessionAuthorized=false;
+  return prior?{enqueued:false,state:prior.state}:{enqueued:true};
  },
  pending:async()=>queued.filter(x=>x.state==="PENDING"),
- complete:async x=>{const item=queued.find(y=>y.responseId===x.responseId);assert.equal(x.verified,true);item.state="EVALUATED";}
+ complete:async x=>{
+  const item=queued.find(y=>y.responseId===x.responseId);
+  assert.equal(x.verified,true);
+  if(failEvaluationCommit)return {completed:false};
+  item.state="EVALUATED";return {completed:true};
+ }
 };
 let failCommit=false,unconfirmedCommit=false,revokeOnPending=false,revokeOnEnqueue=false;
-let observations=0;
+let observations=0,failEvaluationCommit=false;
 const outbox={read:async()=>structuredClone(state),pending:async()=>{
   if(revokeOnPending)sessionAuthorized=false;
   return state.items.filter(x=>x.state!=="RESPONSE_VERIFIED");
@@ -35,7 +42,8 @@ const observer=new ResponseObserver({outbox,evaluationQueue:queue,verifySession:
   return reply;
  }});
 let evaluated=[];
-const lifecycle=new ResponseLifecycle({outbox,observer,evaluationQueue:queue,evaluate:async input=>{
+const lifecycle=new ResponseLifecycle({outbox,observer,evaluationQueue:queue,
+ verifySession:async()=>sessionAuthorized,evaluate:async input=>{
  evaluated.push(input.text);return {decision:"REVIEW"};
 }});
 const scope={workspaces:[{workspaceId:"w",sessionId:"s"}]};
@@ -108,7 +116,26 @@ assert.equal(result.results[0].status,"EVALUATED");
 assert.equal((await queue.pending()).length,0);
 // A restart after the outbox commit may resume the queued evaluation.
 queued[0].state="PENDING";
+sessionAuthorized=false;
+const deniedReplay=await lifecycle.inspect(scope);
+assert.equal(deniedReplay.results[0].reason,"SESSION_AUTHENTICATION_FAILED");
+assert.deepEqual(evaluated,[reply.text]);
+assert.equal(queued[0].state,"PENDING");
+sessionAuthorized=true;
+state.items.push({...state.items[0],promptId:"other"});
+assert.equal((await lifecycle.inspect(scope)).results.length,0);
+state.items.pop();
+failEvaluationCommit=true;
+const unknownEvaluation=await lifecycle.inspect(scope);
+assert.equal(unknownEvaluation.results[0].status,"EVALUATION_COMMIT_REQUIRED");
+assert.equal(queued[0].state,"PENDING");
+failEvaluationCommit=false;
 const replay=await lifecycle.inspect(scope);
 assert.equal(replay.results[0].recovered,true);
-assert.deepEqual(evaluated,[reply.text,null]);
+assert.deepEqual(evaluated,[reply.text,null,null]);
+assert.equal(queued[0].state,"EVALUATED");
+state.items[0].state="ACKNOWLEDGED";
+const reused=await lifecycle.inspect(scope);
+assert.equal(reused.results[0].reason,"RESPONSE_ID_ALREADY_EVALUATED");
+assert.equal(state.items[0].state,"ACKNOWLEDGED");
 console.log("Durable response bridge scenarios passed with an injected host");

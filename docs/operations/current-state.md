@@ -2,10 +2,12 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** system-integration — INT-04 response observation and commit consistency; INT-01/02/03 scoped source closures retained.
+**Work:** system-integration — INT-04 evaluation lifecycle and replay; INT-01/02/03 scoped source closures retained.
 **State:** source integration active; previous terminology and optimization source phases remain closed at their recorded proof levels.
 
 ## System integration — current increment
+
+- **INT-04 evaluation lifecycle and replay:** ResponseObserver requires the canonical enqueue receipt (new or existing PENDING; EVALUATED reuse held). ResponseLifecycle validates unique selected workspace/session scopes, basic outbox and backlog identities, exact observed workspace/response and text; durable evaluation uses the existing trusted session verifier before evaluation and queue completion, including replay. Exactly one committed response identity is required for replay; explicit completed:true required before EVALUATED. Optional progress write rechecks the session. Existing queue schema and lease remain unchanged; fixtures updated for duplicate/invalid scopes, revoked replay, ambiguous committed identity, unconfirmed completion and evaluated response reuse. NOT_EXECUTED. Evaluator must be idempotent; no exactly-once or atomic cross-file proof, no live transport or QA grant. Historical progress ordering and dispatch admission still need review. Next: inspect dispatch receipt consistency and checkpoint composition. PC-local validation and production transport remain held.
 
 - **INT-04 response observation and commit consistency:** Existing ResponseObserver now rejects malformed primitive IDs or wrong workspace/session pending rows before observation; rechecks the trusted session after the outbox read, after response and after durable queue enqueue; snapshots exact prompt/response identities; requires canonical completed:true outbox receipt before OBSERVED/evaluation. A failed or unknown commit remains held and a queued identity cannot replay before matching committed outbox evidence. Existing injected-runtime fixtures aligned to the actual outbox receipt; added scope/revocation/unconfirmed-commit regressions. NOT_EXECUTED. No new engine, state, provider, permission or transport. Sequential checks are not atomic with storage writes. Next: review ResponseLifecycle evaluation/replay and durable queue contract, then dispatch receipt consistency and checkpoint composition. Live provider transport, atomic admission and PC-local validation remain held.
 

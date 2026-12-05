@@ -13,17 +13,19 @@ export function createDurableResponseRuntime({outbox,queuePath,leasePath,progres
  const withLease=createSchedulerFileLease(leasePath);
  const observer=new ResponseObserver({outbox,observeResponse,verifySession,evaluationQueue:queue});
  const progress=progressPath===null?null:new DurableProgressReview(progressPath);
- const verifiedEvaluate=async input=>{
+ const verifiedEvaluate=async (input,hostIdentity)=>{
   const result=await evaluate(input);
   if(progress){
    if(result?.verified!==true||typeof result.progressMade!=="boolean")
     throw Error("VERIFIED_PROGRESS_EVIDENCE_REQUIRED");
+   if((await verifySession({workspaceId:input.workspaceId,sessionId:input.sessionId,hostIdentity}))!==true)
+    throw Error("PROGRESS_SESSION_UNVERIFIED");
    await progress.record({workspaceId:input.workspaceId,sessionId:input.sessionId,
     responseId:input.responseId,verified:true,progressMade:result.progressMade});
   }
   return result;
  };
- const lifecycle=new ResponseLifecycle({outbox,observer,evaluate:verifiedEvaluate,evaluationQueue:queue});
+ const lifecycle=new ResponseLifecycle({outbox,observer,evaluate:verifiedEvaluate,evaluationQueue:queue,verifySession});
  return Object.freeze({
   inspect:async options=>{
    try{return await withLease(()=>lifecycle.inspect(options));}

@@ -56,8 +56,13 @@ export class ResponseObserver {
   }catch{return {status:"RECONCILE_REQUIRED",reason:"SESSION_AUTHENTICATION_UNAVAILABLE"};}
   // Persist evaluation identity BEFORE closing the outbox entry.
   if(this.evaluationQueue){
-   try{await this.evaluationQueue.enqueue({workspaceId,sessionId,responseId});}
-   catch{return {status:"RECONCILE_REQUIRED",reason:"EVALUATION_ENQUEUE_FAILED"};}
+   try{
+    const receipt=await this.evaluationQueue.enqueue({workspaceId,sessionId,responseId});
+    if(receipt?.enqueued===false&&receipt.state==="EVALUATED")
+     return {status:"RECONCILE_REQUIRED",reason:"RESPONSE_ID_ALREADY_EVALUATED"};
+    if(receipt?.enqueued!==true&&!(receipt?.enqueued===false&&receipt.state==="PENDING"))
+     return {status:"RECONCILE_REQUIRED",reason:"EVALUATION_ENQUEUE_UNCONFIRMED"};
+   }catch{return {status:"RECONCILE_REQUIRED",reason:"EVALUATION_ENQUEUE_FAILED"};}
    // A durable queue write can also outlive the session. Its orphaned
    // identity is not replayable until the matching outbox row is committed.
    try{
