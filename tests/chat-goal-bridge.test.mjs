@@ -234,7 +234,7 @@ test("wrong principal/scope/approval/STOP/malformed native admission denies ever
   assert.equal(parseNativeChatGoalAdmission(scope,{...principal,subjectId:"forged"},"goal.bind"),null);
 });
 
-test("unbound ChatGPT conversation cannot claim, report or deliver", async () => {
+test("unbound conversation cannot claim, report or deliver", async () => {
   let called=0;
   const authorize=async ({principal:p})=>hostApproval(p,{chatBound:false});
   const invoke=async()=>{called++;return {state:"CLAIMED",prompt:"hello",delivery:token("d")}};
@@ -320,7 +320,7 @@ test("all plugin boundaries refuse coercible JSON arrays, boxed strings and trai
 });
 
 
-test("ChatGPT to Codex is one small native-bound review proposal, never execution",async()=>{
+test("Chat host to Codex is one small native-bound review proposal, never execution",async()=>{
  const receipt=token("d");
  const report={receipt,outcome:"CONTINUE",summary:"Read-only source reviewed",
   nextAction:"Inspect the failing test and propose one repair",

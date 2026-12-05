@@ -60,7 +60,7 @@ export function registerChatGoalTools(server, {bridge, widgetHtml} = {}) {
   // Deliberately no widget template: status retrieval must not remount UI.
   // The authenticated native adapter (not this registration) supplies data.
   server.registerTool("goal.status", {
-    description: "Check the currently connected, approved Codex goal progress and blocker. Read-only: never starts Codex, sends ChatGPT messages, or verifies QA. No workspace argument.",
+    description: "Check the currently connected, approved Codex goal progress and blocker. Read-only: never starts Codex, sends chat messages, or verifies QA. No workspace argument.",
     inputSchema: {}, outputSchema: statusOutput,
     securitySchemes: oauth, annotations: statusAnnotations,
     _meta: {securitySchemes: oauth},
@@ -68,7 +68,7 @@ export function registerChatGoalTools(server, {bridge, widgetHtml} = {}) {
 
   add("goal.bind", "Bind one native-approved goal using a single-use operator code. No browser or worker action.",
     {code: hex}, withWidget);
-  add("goal.report", "Send a concise ChatGPT proposal for Codex review; optional nextAction only for CONTINUE. Never runs Codex or verifies QA.",
+  add("goal.report", "Send a concise chat-host proposal for Codex review; optional nextAction only for CONTINUE. Never runs Codex or verifies QA.",
     {receipt: hex, outcome: z.enum(["CONTINUE", "DONE_PROPOSED", "BLOCKED", "NEEDS_REVIEW"]),
       summary: inline(600), nextAction: inline(200).optional(),
       evidenceRefs: z.array(z.object({kind: z.enum(["COMMIT", "QA_RECEIPT", "ARTIFACT", "DOCUMENT"]),

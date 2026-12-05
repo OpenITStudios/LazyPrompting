@@ -52,7 +52,7 @@ test("wrong issuer/audience/scope/time/type/identity are rejected", async () => 
     {expiresAt:"never"},{notBefore:clock+1},{notBefore:"later"},
     {scopes:[]},{scopes:["chat_goal:read"]},{scopes:"chat_goal:operate"},
     {subjectId:""},{subjectId:"another account"},{connectionId:""},
-    {chatSessionHint:"a ChatGPT URL"},
+    {chatSessionHint:"a chat URL"},
     {subjectId:["account-1"]},{connectionId:["profile-1"]},
     {chatSessionHint:["host-session-1"]},
     {subjectId:"account-1\n"},{connectionId:"profile-1\r"},
