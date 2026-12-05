@@ -22,14 +22,16 @@ An autonomous **continuation supervisor**, not a replacement coding agent or a b
 10. **Audit/Checkpoint** — records concise decisions and exact evidentiary references; no duplicate live state authority.
 
 ## Data flow
-Operator goal → any admitted MCP client → native scope/lease → ordinary selected chat service workspace (manual/in-thread now) → authenticated evidence/QA → deterministic next-prompt proposal → operator continuation. Optional approved agent worktrees are separate; automatic selected chat service submit/observe must remain disabled until a supported host transport is verified.
+**Target:** Operator goal → admitted MCP client → native scope/lease → verified ordinary persistent chat → correlated result/evidence/QA → deterministic next action or STOP.
+
+**Current source:** MCP → native scope/lease and recovery preflight → Helium metadata binding or operator-reviewed draft. Independent source/QA review and the separate limited Codex V1 path remain distinct. The in-thread plugin is source-only; no production same-chat send/observe or automatic continuation is connected. Do not conflate metadata, an operator report, or a completed worker turn with verified provider delivery.
 
 Product requirements and acceptance are in [Universal selected chat service workflow](extension-workflow.md) and [Universal selected chat service gates](../validation/extension-acceptance.md); legacy Codex goal execution remains documented separately in [Goal Run MCP](goal-run-mcp.md).
 
 ## Important boundaries
 - selected chat service remains the operator conversation surface. A detached external agent can use official supported interfaces but does **not** magically type into or retain the exact same browser conversation.
 - GitHub remains canonical for code; the supervisor stores only a minimal cursor and observations, not a competing replica of repository truth.
-- WebView2 remains the embedded web renderer in the Tauri desktop UI. Lightpanda is the user-selected **automation browser backend**, not a replacement for the WebView. They do not implicitly share sessions, cookies, tabs, or identity. Lightpanda is not the reasoning engine or source of truth. Its installation, platform compatibility, permitted destinations and actual control remain gated by evidence.
+- Official Helium is the sole target workspace browser and owns its profile, tab lifecycle and navigation. WebView2 renders the Windows Tauri shell; still-used embedded workspace consumers remain legacy compatibility, not the MCP fallback. Lightpanda and standalone Playwright launch paths are retired from active source. No implicit session, cookie or credential migration.
 - Do not use browser UI scraping to collect chat website responses or bypass the platform's supported access mechanisms.
 - Support one bounded task at a time initially. No autonomous branch selection, multi-agent mutation or auto-merging.
 
@@ -42,7 +44,24 @@ Stale output, duplicate send, partial streaming, contradictory status, invalid s
 ## Recovery principles
 Idempotent task IDs; exact-result checks; exponential backoff for retriable transport faults; no retry on permissions; evidence-before-success; STOP on repeated stagnation. Never fabricate a missing result.
 
+## Current source ownership and integration boundaries
+
+| Responsibility | Existing owner | Boundary |
+| --- | --- | --- |
+| Public installed MCP and internal gateway | `mcp_stdio_host.rs`, `mcp_capabilities.rs`, `browser_mcp_pipe.rs`; `src/gateway/mcp-gateway.mjs` and capability registry/router | Four public tool names, distinct catalogs and trust paths. Code Mode uses bounded existing reads and scoped manual drafts, not an independent executor. |
+| Host/link/lease | Native `HeliumLink`, `McpWorkspaceLeases`, native gateway and STOP owners | Exact client lifetime and signed document metadata; no provider session or execution grant. |
+| Saved conversation / handoff | `chat_bookmarks.rs`, `PendingManualHandoffs`, `handoff-ledger.mjs` | Local URL only, volatile reviewed draft, durable handoff identity; no parallel session store. |
+| Goal and workspace | `goal-contract.mjs`, `WorkspaceRegistry`, `CheckpointStore`, `workspace_goal_native.rs` | Native-approved goal starts PAUSED / UNBOUND; state snapshots cannot authorize dispatch. |
+| Prompt delivery | `PromptDispatchGate`, `PromptOutbox`, `UncertainDeliveryReconciler` | Persist reservation first, exact scoped ACK, no blind resend; trusted callbacks only. |
+| Generic response/evaluation | `ResponseObserver`, `ResponseLifecycle`, `DurableEvaluationQueue`, `DurableProgressReview` | Exact committed identity, ordered replay, no independent QA claim. |
+| Verified goal review | `createVerifiedGoalRuntime`, `GitHubGoalReview`, `GoalReviewReconciliation` | Prepared checkpoint, source/worker evidence, native authorization and CAS. Requires an ACKNOWLEDGED prompt; cannot share settlement of that prompt with generic response runtime. |
+| Worker execution | Native Codex V1 goal owner; V2 source-only scope/STOP | Separate worker, not consumer chat or a provider substitution. |
+
+These are source responsibilities, not a single connected production loop. The generic response and goal-review compositions are injected alternatives for a prompt's settlement; a future permitted host must select one, not duplicate outbox transitions. Cross-store atomicity and live admission remain held. See [durable response runtime](durable-response-runtime.md), [browser inventory](browser-and-mcp-implementation.md) and [current state](../operations/current-state.md).
+
 ## Native host ↔ MCP gateway transport contract (design and acceptance lock)
+
+**Historical design record — superseded browser selection.** The following original Lightpanda/preview design and numbered gates are retained for provenance, not active implementation instructions. Do not restore its adapter, grants, capability names or transport as an alternative to Helium. Current native/gateway contracts are routed by [MCP architecture](../../mcp/ARCHITECTURE.md) and [MCP UI control](mcp-ui-control-contract.md); current acceptance by the [active Windows checklist](../validation/windows-localtest-scenarios-2026-11-19.md#checklist-aktif--5-desember-2026). Preserve authentication, consent, STOP, exact scope and fail-closed principles.
 
 ### Ownership and trust boundary
 - **Tauri native host** owns operator consent, active process identity, grant store, stop/revoke and the local browser policy. Renderer state and MCP tool arguments are untrusted. Never expose a renderer command that issues grants or toggles `transport_verified` / `operator_approved`.

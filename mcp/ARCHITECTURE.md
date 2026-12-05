@@ -15,7 +15,13 @@ plugin status `NO_PENDING` is not permission to send.
 Unknown/error receipts fail closed and native STOP remains authoritative.
 
 The Work projection remains a local advisory UI readback, distinct
-from the authenticated Helium metadata link described below. The
+from the authenticated Helium metadata link described below.
+Connections uses the existing main-window status command to read the selected
+workspace's link and lease-checked local binding status. It returns neither
+the route nor a provider session receipt and cannot acquire the MCP lease.
+Closed-workspace Recovery tools reuses native draft/status/lock-repair and
+saved rollover diagnostics; initial bookmark registration is operator-confirmed.
+Legacy held-send review, replacement and support controls remain view-dependent. The
 installed MCP and chat-hosted plugin contracts remain separate;
 neither advisory status nor a signed local link establishes live
 OAuth, provider session identity or task authority.
@@ -48,6 +54,8 @@ native authorization owners are proven. See the
 [consumer migration inventory](../docs/architecture/browser-and-mcp-implementation.md#active-migration--int-03-consumer-inventory-6-december-2026).
 
 ## Four distinct surfaces
+
+The installed native catalog declares 25 entries, including migration-unavailable compatibility names. The internal gateway catalog is separate; its synthetic fixtures do not restore the retired native fixture routes. The four top-level public tools are unchanged. See the [system ownership map](../docs/architecture/system-contract.md#current-source-ownership-and-integration-boundaries) for response and checkpoint settlement boundaries.
 
 | Surface | Entrypoint / owner | Intended caller | Scope |
 | --- | --- | --- | --- |

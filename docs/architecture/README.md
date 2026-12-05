@@ -17,7 +17,7 @@ Start with the smallest boundary that owns the question. Proposed designs and pr
 | Multi-session Codex runs and worktrees | [Goal-run MCP](goal-run-mcp.md) |
 | **Worker feedback: source, attestation, result and QA separation** | [Trusted worker feedback boundary](worker-feedback-trust-boundary.md) — source-only gate; never chat website extraction |
 | Continuation decisions and stop logic | [Supervisor state machine](supervisor-state-machine.md) |
-| Prompt and checkpoint composition | [Continuation protocol](continuation-protocol.md) |
+| Prompt and checkpoint composition | [Continuation protocol](continuation-protocol.md) and [durable response runtime](durable-response-runtime.md) — separate generic/goal-specific settlement boundaries |
 | Ten desktop workspaces | [Desktop product](desktop-multi-browser-product.md) and [multi-workspace isolation](multi-workspace-isolation.md) |
 | WebView2 versus browser automation | [Browser provider selection](browser-provider-selection.md) and [shared native profile](shared-profile-native-contract.md) |
 | UX source/design contracts | [Desktop UI design system](desktop-ui-design-system.md) |
