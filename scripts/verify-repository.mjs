@@ -94,6 +94,7 @@ for (const [name, command] of Object.entries(scripts)) {
 }
 
 const publicTools = ['status', 'search_capabilities', 'describe_capability', 'invoke_capability'];
+const node = read('src/gateway/mcp-gateway.mjs');
 const rust = read('apps/desktop/src-tauri/src/mcp_stdio_host.rs');
 const nativeCatalog = read('apps/desktop/src-tauri/src/mcp_capabilities.rs');
 const rustMain = read('apps/desktop/src-tauri/src/main.rs');
@@ -105,7 +106,6 @@ const gatewayStdio = read('apps/desktop/src-tauri/src/gateway_stdio.rs');
 const nativeIpcPipe = read('apps/desktop/src-tauri/src/native_ipc_pipe.rs');
 const gatewayResult = read('apps/desktop/src-tauri/src/gateway_result.rs');
 const goalStorage = read('apps/desktop/src-tauri/src/goal_run_storage.rs');
-const nativeGoal = read('apps/desktop/src-tauri/src/goal_runs.rs');
 const durableOutbox = read('src/prompt/prompt-outbox.mjs');
 const workspaceGoal = read('apps/desktop/src-tauri/src/workspace_goal_native.rs');
 const nativeWorkspaceGoal = read('src/prompt/native-workspace-goal.mjs');
@@ -118,7 +118,7 @@ check(rustMain.includes('mod workspace_goal_native;') &&
   nativeWorkspaceGoal.includes('checkpointVersion:checkpoint.version'),
   'Approved workspace goal path is not bound through canonical native/gateway owners');
 check(rustMain.includes('mod goal_run_storage;') &&
-  nativeGoal.includes('use crate::goal_run_storage::') &&
+  goalRun.includes('use crate::goal_run_storage::') &&
   goalStorage.includes('pub(crate) fn read_bounded('),
   'Native goal bounded state reads are not connected');
 check(gatewaySession.includes('require_callback_budget(deadline)?;') &&
@@ -144,7 +144,6 @@ check(gatewaySession.includes('fn request_private_object(') &&
   gatewaySession.includes('take_code_mode_content(reply)') &&
   gatewayResult.includes('pub(crate) fn take_code_mode_content('),
   'Native private RPC and Code Mode result handling are not integrated');
-const node = read('src/gateway/mcp-gateway.mjs');
 for (const name of publicTools) {
   check(rust.includes('"name":"' + name + '"'), 'Desktop MCP tool missing: ' + name);
   check(node.includes('name:"' + name + '"'), 'Node gateway MCP tool missing: ' + name);
