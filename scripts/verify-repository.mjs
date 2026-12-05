@@ -31,7 +31,7 @@ const required = [
   'apps/desktop/src-tauri/src/workspace_goal_native.rs',
   'src/prompt/native-workspace-goal.mjs',
   'src/gateway/mcp-gateway.mjs', 'src/gateway/capability-registry.mjs',
-  'src/mcp/server.mjs', 'src/mcp/chatgpt-probe.mjs',
+  'src/mcp/server.mjs', 'src/mcp/host-probe.mjs',
   'src/runtime/backend-lifecycle.mjs', 'src/gateway/backend-lifecycle.mjs',
   'mcp/AGENTS.md', 'mcp/README.md', 'mcp/ARCHITECTURE.md',
   'docs/README.md', 'docs/architecture/README.md',
@@ -76,8 +76,8 @@ check(scripts['start:mcp:gateway'] === scripts['start:mcp'],
   'Node gateway alias must resolve to canonical gateway');
 check(scripts['start:mcp:legacy'] === 'node src/mcp/server.mjs',
   'Legacy MCP must remain separately named');
-check(scripts['start:mcp:probe'] === 'node src/mcp/chatgpt-probe.mjs',
-  'Opt-in ChatGPT probe entrypoint changed');
+check(scripts['start:mcp:probe'] === 'node src/mcp/host-probe.mjs',
+  'Opt-in host probe entrypoint changed');
 check(scripts['test:repository'] === 'node scripts/verify-repository.mjs',
   'Repository check command mismatch');
 for (const [name, command] of Object.entries(scripts)) {

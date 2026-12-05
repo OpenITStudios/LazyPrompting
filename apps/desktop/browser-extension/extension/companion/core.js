@@ -1,5 +1,5 @@
-/* Original LazyPrompting Companion utilities. Structural navigation only.
- * No ChatGPT API, fetch interception, response text, cookies, or credentials. */
+/* Original LazyPrompting Extension utilities. Structural navigation only.
+ * No provider API, fetch interception, response text, cookies, or credentials. */
 (() => {
   "use strict";
   if (globalThis.__lpCompanionCore) return;

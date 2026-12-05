@@ -12,7 +12,7 @@
     "test:chat-companion": "node tests/run-chat-companion.mjs",
     "start:mcp": "node src/gateway/mcp-gateway.mjs",
     "start:mcp:gateway": "node src/gateway/mcp-gateway.mjs",
-    "start:mcp:probe": "node src/mcp/chatgpt-probe.mjs",
+    "start:mcp:probe": "node src/mcp/host-probe.mjs",
     "test:repository": "node scripts/verify-repository.mjs",
     "test:script-entrypoints": "node tests/run-script-entrypoints.mjs",
     "test:permission": "node .agents/evals/run-permission-cases.mjs",

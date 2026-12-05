@@ -27,7 +27,7 @@ app.ontoolresult = async ({ _meta }) => {
     outcome = sent?.isError ? "rejected" : "accepted";
     status.textContent = sent?.isError
       ? "Host rejected the message. The probe will not resend."
-      : "Probe prompt requested. Waiting for ChatGPT.";
+      : "Probe prompt requested. Waiting for the host response.";
   } catch {
     status.textContent = "Delivery uncertain. The probe will not resend.";
   } finally {
@@ -42,5 +42,5 @@ app.ontoolresult = async ({ _meta }) => {
 };
 
 app.connect().catch(() => {
-  status.textContent = "Could not initialize the ChatGPT widget.";
+  status.textContent = "Could not initialize the host probe widget.";
 });

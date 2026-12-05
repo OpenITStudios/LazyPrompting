@@ -6,7 +6,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
 async function openProbe(t, adaptive) {
-  const child = spawn(process.execPath, ["src/mcp/chatgpt-probe.mjs"], {
+  const child = spawn(process.execPath, ["src/mcp/host-probe.mjs"], {
     env: { ...process.env, LAZY_CHAT_PROBE_PORT: "0", LAZY_CHAT_PROBE_ADAPTIVE: adaptive ? "1" : "0" },
     stdio: ["ignore", "pipe", "inherit"],
   });

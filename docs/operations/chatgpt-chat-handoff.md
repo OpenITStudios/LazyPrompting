@@ -1,14 +1,14 @@
 # Serah terima LazyPrompting untuk ChatGPT biasa
 
-**Checkpoint 11 November 2026 WIB.** Branch pengembangan adalah `Local`. Basis saat uji awal adalah `40299513c4a7259bd84e1296f3bd73c13ace1e3a` dengan perubahan working tree Windows. Snapshot handoff mencakup kode, dependensi terkunci, tes, dan hasil angka yang dapat dibagikan. Lihat [checkpoint kanonis](current-state.md) untuk status terbaru.
+**Checkpoint 11 November 2026 WIB.** Branch pengembangan adalah `Local`. Basis saat uji awal adalah `40299513c4a7259bd84e1296f3bd73c13ace1e3a` dengan perubahan working tree Windows. Snapshot handoff mencakup kode, dependensi terkunci, tes, dan hasil angka yang dapat dibagikan. Lihat [checkpoint kanonis](current-state.md) untuk status terbaru. Catatan ini adalah bukti historis; nama path probe source dan tes disesuaikan dengan rename internal 5 Desember 2026. Perintah historis bukan instruksi untuk menjalankan pengujian atau membuka transport yang masih ditahan.
 
-## Serah terima aktif — 19 November 2026 WIB
+## Serah terima historis — 19 November 2026 WIB
 
 Target produk adalah aplikasi Windows dengan **10 browser workspace** untuk percakapan ChatGPT biasa. Pengguna menentukan goal dan kondisi berhenti. LazyPrompting mengirim prompt, menerima progres dari ChatGPT, lalu menyusun prompt berikutnya sesuai jawaban dan konteks proyek di GitHub. Lanjutkan pengembangan dari satu browser dahulu. Gunakan akun ChatGPT yang sudah login dan kuota langganan Codex untuk penalaran bila jalurnya sudah tersambung, tanpa API model berbayar. [Kontrak produk](../architecture/universal-chatgpt-workflow.md)
 
 - **Terbukti di Browser 01.** Di WebView2 Windows, satu pesan awal dan satu `Allow once` mengikat plugin. Setelah itu widget mengirim dua prompt dalam chat biasa yang sama. ChatGPT memilih `2` dan melaporkannya lewat MCP. Server memilih prompt untuk menggandakan `2`, menerima callback `4`, lalu berhenti. Log menunjukkan dua pengiriman diterima dan dua callback cocok. Computer Use dipakai untuk pemasangan dan memulai uji. Siklus dua putaran berjalan lewat plugin tanpa input UI tambahan. Tunnel HTTPS sementara sudah dihentikan.
 - **Belum teruji.** Callback sintetis hanya membawa angka. Codex belum menerima balasan pekerjaan nyata, memulihkan konteks repo dari GitHub, menilai progres, atau menentukan bahwa goal nyata sudah tercapai. Uji ini juga belum membuktikan operasi 10 browser serentak. Probe adalah jalur uji terpisah dari Codex Goal Run.
-- **Mulai dari source yang sama.** Di Windows, jalankan `npm ci`, `node --test tests/chatgpt-probe.test.mjs`, lalu `$env:LAZY_CHAT_PROBE_ADAPTIVE='1'; npm run start:mcp:probe` di PowerShell. Gunakan koneksi MCP yang diizinkan dan hanya contoh sintetis untuk endpoint sementara. Ikuti langkah setup Browser 01 di bawah. Run berikutnya membutuhkan koneksi aktif dan kode baru. Simpan log runtime, kode, dan URL sementara di luar commit.
+- **Mulai dari source yang sama.** Di Windows, jalankan `npm ci`, `node --test tests/host-probe.test.mjs`, lalu `$env:LAZY_CHAT_PROBE_ADAPTIVE='1'; npm run start:mcp:probe` di PowerShell. Gunakan koneksi MCP yang diizinkan dan hanya contoh sintetis untuk endpoint sementara. Ikuti langkah setup Browser 01 di bawah. Run berikutnya membutuhkan koneksi aktif dan kode baru. Simpan log runtime, kode, dan URL sementara di luar commit.
 - **Kriteria uji pekerjaan nyata.** Di satu chat, tetapkan repo/ref, goal, dan kondisi berhenti. Buktikan Codex membaca catatan proyek yang sesuai dari GitHub dan memakai progres resmi dari plugin untuk memilih prompt lanjutan yang relevan. Verifikasi hasil terhadap goal sebelum STOP. Gunakan koneksi terautentikasi sebelum mengirim konteks nyata.
 
 Bagian berikut merekam desain dan hasil historis 11 November 2026.
@@ -29,9 +29,9 @@ Pengguna memberi satu goal dari percakapan pengarah ini, misalnya URL repo, peke
 |---|---|
 | Browser desktop | Tauri/WebView2 menampilkan halaman sungguhan di panel workspace. [Panduan desktop Windows](../../apps/desktop/README.md) |
 | MCP lokal untuk Codex | `lazyprompting-desktop.exe mcp` memakai stdio dan pipe Windows. Kontrol saat ini meliputi `open`, `navigate`, `location`, `back`, `forward`, dan `reload` dengan ID workspace. Akses pipe dibatasi ke sesi logon dan identitas executable. [Kontrak MCP](../../mcp/README.md) |
-| Server probe ChatGPT | [chatgpt-probe.mjs](../../src/mcp/chatgpt-probe.mjs) melayani MCP Streamable HTTP pada loopback, mencetak lima kode pengikatan, memvalidasi klaim dan receipt sekali pakai, serta mencatat peristiwa dan jawaban angka. Ini proses uji terpisah dari gateway desktop. |
-| Widget ChatGPT | [chatgpt-probe-widget.mjs](../../src/mcp/chatgpt-probe-widget.mjs) menerima token klaim dari metadata widget, memesan satu prompt, lalu memakai `ui/message` di percakapan yang menampung widget. |
-| Tes protokol | [chatgpt-probe.test.mjs](../../tests/chatgpt-probe.test.mjs) menguji lima sesi serentak, jawaban yang sesuai workspace, serta penolakan pengikatan, klaim, laporan pengiriman, dan receipt berulang. |
+| Server probe ChatGPT | [host-probe.mjs](../../src/mcp/host-probe.mjs) melayani MCP Streamable HTTP pada loopback, mencetak lima kode pengikatan, memvalidasi klaim dan receipt sekali pakai, serta mencatat peristiwa dan jawaban angka. Ini proses uji terpisah dari gateway desktop. |
+| Widget ChatGPT | [host-probe-widget.mjs](../../src/mcp/host-probe-widget.mjs) menerima token klaim dari metadata widget, memesan satu prompt, lalu memakai `ui/message` di percakapan yang menampung widget. |
+| Tes protokol | [host-probe.test.mjs](../../tests/host-probe.test.mjs) menguji lima sesi serentak, jawaban yang sesuai workspace, serta penolakan pengikatan, klaim, laporan pengiriman, dan receipt berulang. |
 | Codex | CLI sebelumnya melaporkan login melalui ChatGPT. Jalur penalaran untuk goal nyata dan pengembalian hasil ke percakapan pengarah masih perlu disambungkan. |
 
 Lightpanda adalah backend otomasi/preview yang terpisah. Browser yang tampil dan menyimpan login adalah WebView2. Jangan mengasumsikan keduanya berbagi tab, cookie, atau sesi. Jalur Goal Run Codex lokal dan bukti lima thread Codex tercatat di repo sebagai pekerjaan lain.
@@ -56,9 +56,9 @@ Bukti callback tersedia di [hasil uji awal](../validation/chatgpt-probe-evidence
 
    ```powershell
    npm ci
-   node --test tests/chatgpt-probe.test.mjs
+   node --test tests/host-probe.test.mjs
    New-Item -ItemType Directory -Force artifacts/runtime/chatgpt-probe | Out-Null
-   node src/mcp/chatgpt-probe.mjs 2> artifacts/runtime/chatgpt-probe/classic-events.ndjson
+   node src/mcp/host-probe.mjs 2> artifacts/runtime/chatgpt-probe/classic-events.ndjson
    ```
 
 3. Siapkan koneksi HTTPS yang diizinkan untuk workspace. ChatGPT web memerlukan endpoint HTTPS yang dapat dijangkau atau Secure MCP Tunnel. Untuk tunnel HTTPS pengembangan yang diizinkan, teruskan origin ke `127.0.0.1:38764` dan pertahankan path acak lengkap dari output probe. Endpoint sementara tanpa autentikasi hanya untuk soal sintetis. Gunakan koneksi privat atau autentikasi terverifikasi sebelum membawa konteks nyata.
@@ -89,7 +89,7 @@ Endpoint dan kode pengikatan tersimpan di `artifacts/runtime/chatgpt-probe/setup
 
 ```powershell
 $dir = "artifacts/runtime/chatgpt-probe"
-Start-Process node -ArgumentList "src/mcp/chatgpt-probe.mjs" -RedirectStandardOutput "$dir/probe-new.json" -RedirectStandardError "$dir/probe-new.err" -WindowStyle Hidden
+Start-Process node -ArgumentList "src/mcp/host-probe.mjs" -RedirectStandardOutput "$dir/probe-new.json" -RedirectStandardError "$dir/probe-new.err" -WindowStyle Hidden
 Start-Process "$dir/cloudflared-windows-amd64.exe" -ArgumentList "tunnel","--url","http://127.0.0.1:38764","--no-autoupdate" -RedirectStandardError "$dir/tunnel-new.err" -WindowStyle Hidden
 Start-Sleep -Seconds 15
 Get-Content "$dir/probe-new.json"

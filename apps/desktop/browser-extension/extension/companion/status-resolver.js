@@ -1,5 +1,5 @@
 /* One pure status decision for both Helium and WebView2.
- * No DOM, ChatGPT transport, timers, extra UI or message contents.
+ * No DOM, chat transport, timers, extra UI or message contents.
  */
 (() => {
   "use strict";
@@ -15,17 +15,17 @@
     // possible limit > context thresholds > normal.
     if(meterLimit===true)
       return status("limit","Limit hit","limit",
-        "Limit hit reported by the separate Usage Meter; confirm in ChatGPT.");
+        "Limit hit reported by the separate Usage Meter; confirm in the chat page.");
     if(responseError===true||notice==="RESPONSE_ERROR_POSSIBLE")
       return status("error","Error","error",
-        "ChatGPT response error. Retry uses the original Regenerate control.",
+        "Chat response error. Retry uses the original Regenerate control.",
         retryAvailable===true&&notice!=="USAGE_CAP_POSSIBLE"&&notice!=="CHAT_LENGTH_POSSIBLE");
     if(notice==="USAGE_CAP_POSSIBLE")
       return status("possible-usage","Possible limit","advisory",
-        "Unverified usage-limit notice. Check the ChatGPT page.");
+        "Unverified usage-limit notice. Check the chat page.");
     if(notice==="CHAT_LENGTH_POSSIBLE")
       return status("possible-chat","Possible limit","advisory",
-        "Unverified chat-length notice. Check the ChatGPT page.");
+        "Unverified chat-length notice. Check the chat page.");
     // Action failure uses this same slot; never overwrite its DOM directly.
     if(newChatUnavailable===true)
       return status("newchat-error","New Chat unavailable","advisory",

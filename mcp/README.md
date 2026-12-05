@@ -7,8 +7,8 @@ The installed Windows client MCP and the packaged Node gateway are **two differe
 | Local control of installed desktop from any conforming MCP client | `lazyprompting-desktop.exe mcp` (Rust) | Native, host-mediated capabilities |
 | Desktop internal supervisor transport | `npm run start:mcp:gateway` / packaged `src/gateway/mcp-gateway.mjs` | Internal Node gateway; requires trusted native channel for privileged operations |
 | Old standalone Node surface | `npm run start:mcp:legacy` | Compatibility/debug only; not a production facade |
-| Synthetic ChatGPT transport experiment | `npm run start:mcp:probe` | Opt-in, arithmetic-only; never a production automation path |
-| ChatGPT goal-bound plugin contract (source-only) | `src/mcp/chat-goal/` | Not exposed as an HTTP endpoint; requires OAuth and authenticated native host adapter |
+| Synthetic chat host transport experiment | `npm run start:mcp:probe` | Opt-in, arithmetic-only; never a production automation path |
+| chat host goal-bound plugin contract (source-only) | `src/mcp/chat-goal/` | Not exposed as an HTTP endpoint; requires OAuth and authenticated native host adapter |
 
 Register the installed executable as a stdio MCP in Codex as shown in [Windows setup](../apps/desktop/README.md#control-that-browser-from-codex). The desktop facade offers `workspace_browser.*` (open/navigate/location/back/forward/reload/release), Codex v1 `goal_run.*` (start/status/report/control/turn_receipt) and v2 source-only `agent_run.*` (prepare/status/stop) via `status`, `search_capabilities`, `describe_capability`, and `invoke_capability`. Actual capability admission remains owned by the native host. MCP is the primary controller; optional UI controls use the same native core. The installed `status` reports `targetBackend: HELIUM` and `heliumLink` (native metadata-only status or UNKNOWN if unavailable), without launching the desktop. The backend and targetBackend fields now identify HELIUM; legacyDesktopWorkspaceViews is MIGRATION_PENDING. The regular workspace_browser MCP/CLI path never falls back to embedded views. `open` with workspaceId only returns the same native metadata-only binding result as helium_connection.ensure; inspect status, not merely RPC success. `release` releases the caller lease without closing the tab. Other former browser operations (including address-bearing open) return HELIUM_LEGACY_BROWSER_UNAVAILABLE without dispatch. `workspace_chat.rollover_status` reports only the saved bookmark state, with sendBlocked true and no current browser proof. The installed native debug fixture capabilities and isolated debug-profile loader are retired; manual desktop views remain migration-pending. Offline synthetic fixtures remain test-only. Workspace binding and automation are false; no credential, URL or chat data is returned. Source integration, not runtime evidence.
 
@@ -36,7 +36,7 @@ The existing host may start on demand. No credential is accepted or returned. Re
 {"name":"invoke_capability","arguments":{"name":"helium_connection.ensure","arguments":{"workspaceId":"workspace-01"}}}
 ```
 
-The host uses the existing native workspace lease and canonical bookmark, reads the existing pending draft/outbox and workspace-goal state before activation (up to 30 seconds), requests the configured wake page once, and awaits a signed attachment result for up to 30 seconds. It does not create or navigate a ChatGPT tab. Missing bookmark/configuration, no matching tab, duplicate tabs, timeout or lost link return BLOCKED. BOUND_METADATA_ONLY confirms a local metadata binding and includes localBindingRevision. Pending drafts, unresolved effects/tasks, reconciliation-required or STOPPED goals, unavailable recovery state and timeout block the operation. The recovery snapshot is not atomic and no outbox/checkpoint state is changed. workspaceBindingAvailable and automationEnabled are still false: execution admission and STOP remain separate. Optional Tauri Connect calls the same native core. Code Mode cannot invoke the connection effect from interpreted code. For one explicitly scoped native preflight and read-only composition, first hold the workspace lease through the existing native MCP path, then call `code_mode.execute` with `heliumWorkspaceId` and `code` (optional same `goalWorkspaceId`). For example:
+The host uses the existing native workspace lease and canonical bookmark, reads the existing pending draft/outbox and workspace-goal state before activation (up to 30 seconds), requests the configured wake page once, and awaits a signed attachment result for up to 30 seconds. It does not create or navigate a chat host tab. Missing bookmark/configuration, no matching tab, duplicate tabs, timeout or lost link return BLOCKED. BOUND_METADATA_ONLY confirms a local metadata binding and includes localBindingRevision. Pending drafts, unresolved effects/tasks, reconciliation-required or STOPPED goals, unavailable recovery state and timeout block the operation. The recovery snapshot is not atomic and no outbox/checkpoint state is changed. workspaceBindingAvailable and automationEnabled are still false: execution admission and STOP remain separate. Optional Tauri Connect calls the same native core. Code Mode cannot invoke the connection effect from interpreted code. For one explicitly scoped native preflight and read-only composition, first hold the workspace lease through the existing native MCP path, then call `code_mode.execute` with `heliumWorkspaceId` and `code` (optional same `goalWorkspaceId`). For example:
 
 ```json
 {"name":"invoke_capability","arguments":{"name":"code_mode.execute","arguments":{"heliumWorkspaceId":"workspace-01","code":"return await tools.helium.binding();"}}}
@@ -65,7 +65,7 @@ grant permission to execute the discovered capability.
 optional `runId` alongside `code` on `code_mode.execute`, but only if the
 same authenticated MCP client already owns the corresponding approved Codex V1
 goal lease. The program can then call `tools.goal.status()` without arguments.
-The returned status is sanitized native data, not a new dispatch, QA or ChatGPT
+The returned status is sanitized native data, not a new dispatch, QA or chat host
 transport capability. Node's standalone public Code Mode never accepts this
 `runId` field. No lease is created by Code Mode. See
 [Code Mode runtime](../docs/architecture/code-mode-runtime.md).
@@ -87,7 +87,7 @@ reconciliation indicators but always `executionReady:false`,
 distinct. `tools.checkpoint.summary()` derives only state/version/pending
 presence from the existing configured CheckpointStore, never the raw
 checkpoint; unconfigured storage is unavailable. Neither feature
-starts/resumes workers, writes files or sends a ChatGPT message.
+starts/resumes workers, writes files or sends a chat host message.
 
 **Unified native discovery and deterministic CLI read (source-only):**
 `tools.capabilities.native({query,limit})` searches the actual installed
@@ -129,18 +129,18 @@ one `return await tools.handoff.prepare({goal,acceptance,...})`. Rust checks
 the original caller/lease, validates the bounded request, and stages the
 draft through the existing native pending inbox. Code Mode returns only
 a fingerprint and `sent:false`; the operator still reviews/copies the draft.
-No ChatGPT send/response access, arbitrary shell, worker dispatch or
+No chat host send/response access, arbitrary shell, worker dispatch or
 browser navigation is granted. Uncertain outcomes require inbox
 reconciliation, never automatic replay.
 
 **Read-only contextual review (source only):** The same native-lease
 bound Code Mode now exposes `tools.handoff.review({previousFingerprint,
 context,assessment})`. Codex, acting as the already connected MCP
-client, can interpret an **operator-pasted, unverified** ChatGPT response
+client, can interpret an **operator-pasted, unverified** chat host response
 and supply a typed assessment of its relevance to the original goal.
 This builtin checks the actual native pending draft fingerprint,
 workspace, scoped conversation/turn metadata and proposal consistency;
-it does not itself run Codex, retrieve ChatGPT text, or approve work.
+it does not itself run Codex, retrieve chat host text, or approve work.
 
 Valid input returns `REVIEW_CANDIDATE` with an operator-reviewable
 `nextStep` of at most 800 UTF-8 bytes. A hold, stale draft, foreign
@@ -150,7 +150,7 @@ Code Mode run, `handoff.continue` may stage only the exact reviewed
 `nextStep` as a terminal manual-draft effect. A different post-review
 instruction is rejected before native IPC; the operator's original
 review, STOP and outbox remain authoritative. The builtin is not a
-fifth public MCP tool or automatic consumer-ChatGPT integration.
+fifth public MCP tool or automatic consumer chat integration.
 See [contextual Code Mode review](../docs/architecture/code-mode-runtime.md#contextual-reply-review--existing-leased-code-mode-only-source-only).
 
 **Decision quality and identity (source only):** A reviewed Codex
@@ -160,13 +160,13 @@ judgments, not proof of acceptance. CRITICAL issues hold, minor-only
 revisions are denied, and proposed design fit is not implementation
 approval. If compact native goal status is supplied, its goal ID,
 revision, workspace and admitted phase must match the review input;
-the status projection does not verify actual goal text or ChatGPT output.
+the status projection does not verify actual goal text or chat host output.
 Code Mode matches **both** the original pasted reply and reviewed
 nextStep before calling the existing terminal native manual-draft
 effect. An explicit context truncation flag holds review; a
 same-program review cannot be diverted to a fresh `handoff.prepare`. Pasted reply over 3000 UTF-8 bytes or suggestion over 800
 bytes is held for manual review. No additional model process or
-automatic ChatGPT delivery is started.
+automatic chat host delivery is started.
 
 **Reconcile manual draft:** Using the same already-owned
 `handoffWorkspaceId`, call
@@ -181,7 +181,7 @@ does not establish that a lost operation was never applied. A durable
 reservation ledger for other native effects remains **not implemented**.
 Unknown tools, OS globals, imports, browser/worker/file effects and recursive
 Code Mode calls are denied. The single native manual-draft effect is explicitly
-scoped; it never sends content to ChatGPT. The Node gateway's private Code Mode RPC is
+scoped; it never sends content to chat host. The Node gateway's private Code Mode RPC is
 native-host-only, not a fifth public MCP tool or permission grant.
 This is **SOURCE_COMMITTED / NOT_EXECUTED** on the current branch,
 not current Windows installed acceptance. See the
@@ -275,34 +275,34 @@ Existing Codex `goal_run.*` v1 files and approvals remain unchanged. v2 request 
 
 See [Native v2 approval source contract](../docs/architecture/agent-v2-native-authority.md).
 
-## Codex / OpenCode → ordinary ChatGPT manual handoff
+## Codex / OpenCode → ordinary chat host manual handoff
 
 The installed **same four MCP tools** now advertise `workspace_chat.prepare_handoff`, a safe read-only capability for **both Codex and OpenCode** as MCP clients. Discover with `search_capabilities` (query `chat handoff`), inspect `describe_capability`, then invoke it with `workspaceId`, `goal`, `acceptance` and optional client-supplied `repository` (owner/repo), `branch`, `baseSha`, `nextStep`.
 
-The native host validates the entire request first, then checks the stdio client's executable identity and holds the existing **workspace client lease** before returning a bounded draft; a second live MCP client cannot seize that workspace. The receipt is **`DRAFT_ONLY`**, with `delivery=MANUAL_COPY_PASTE`, `sent=false`, `sessionVerified=false`, `resultVerified=false`, `qa=NOT_EXECUTED`. The operator reviews the prompt in the existing desktop inbox or the Helium Companion popup, then manually pastes, edits and sends it into the desired **ordinary ChatGPT Chat**. After staging a draft, use link-only `helium_connection.ensure` (empty arguments) if the Companion link is needed; do not call workspace binding preflight with a pending draft. The popup operator selects the workspace and loads the draft; no new MCP tool or automatic transfer to the ChatGPT composer. The draft remains in the same native inbox until explicit desktop dismissal/review. This capability neither creates a chat nor contacts ChatGPT, reads replies, records a worker receipt, alters a Git repository, or constitutes scope approval. A client-supplied base SHA is explicitly *unverified*.
+The native host validates the entire request first, then checks the stdio client's executable identity and holds the existing **workspace client lease** before returning a bounded draft; a second live MCP client cannot seize that workspace. The receipt is **`DRAFT_ONLY`**, with `delivery=MANUAL_COPY_PASTE`, `sent=false`, `sessionVerified=false`, `resultVerified=false`, `qa=NOT_EXECUTED`. The operator reviews the prompt in the existing desktop inbox or the Helium Companion popup, then manually pastes, edits and sends it into the desired **ordinary chat host Chat**. After staging a draft, use link-only `helium_connection.ensure` (empty arguments) if the Companion link is needed; do not call workspace binding preflight with a pending draft. The popup operator selects the workspace and loads the draft; no new MCP tool or automatic transfer to the chat host composer. The draft remains in the same native inbox until explicit desktop dismissal/review. This capability neither creates a chat nor contacts chat host, reads replies, records a worker receipt, alters a Git repository, or constitutes scope approval. A client-supplied base SHA is explicitly *unverified*.
 
-The current `workspace_browser.open` requests binding of one saved existing Helium tab (metadata only); it cannot prove provider/account access or navigate a chat. The ChatGPT consumer auto-send/result transport remains disabled; Codex V1 `goal_run.*` continues to run only its separately approved coding worktrees; the OpenCode execution-worker V2 remains source-only. Native Rust tests and latest Windows installed acceptance must be executed on the new SHA.
+The current `workspace_browser.open` requests binding of one saved existing Helium tab (metadata only); it cannot prove provider/account access or navigate a chat. The chat host consumer auto-send/result transport remains disabled; Codex V1 `goal_run.*` continues to run only its separately approved coding worktrees; the OpenCode execution-worker V2 remains source-only. Native Rust tests and latest Windows installed acceptance must be executed on the new SHA.
 
-The desktop UI also supplies **Save chat link / Reopen saved / Forget link** controls. These operate on a validated URL of an ordinary ChatGPT conversation **only after a user click**. They are not MCP operations, do not capture account sessions or replies, and never send prompts. [Desktop recovery guide](../apps/desktop/README.md#remember-or-reopen-an-existing-chatgpt-conversation).
+The desktop UI also supplies **Save chat link / Reopen saved / Forget link** controls. These operate on a validated URL of an ordinary chat host conversation **only after a user click**. They are not MCP operations, do not capture account sessions or replies, and never send prompts. [Desktop recovery guide](../apps/desktop/README.md#remember-or-reopen-an-existing-chatgpt-conversation).
 
-## ChatGPT web probe
+## Host probe
 
-Run `npm ci` at the repo root, then `node src/mcp/chatgpt-probe.mjs`. The probe prints a loopback MCP URL and five one-time binding codes. Use a private Secure MCP Tunnel if available. For disposable arithmetic only, a temporary HTTPS development tunnel can forward to `127.0.0.1:38764`. Keep the randomly generated MCP path when replacing the URL origin with the tunnel origin.
+Run `npm ci` at the repo root, then `node src/mcp/host-probe.mjs`. The probe prints a loopback MCP URL and five one-time binding codes. Use a private Secure MCP Tunnel if available. For disposable arithmetic only, a temporary HTTPS development tunnel can forward to `127.0.0.1:38764`. Keep the randomly generated MCP path when replacing the URL origin with the tunnel origin.
 
-In ChatGPT, add the endpoint as a custom MCP plugin. Start a fresh Work conversation in Browser 01, select the probe plugin using `@`, and ask it to call `bind_probe` with Browser 01's code. The widget requests the first message, then requests the second after the model reports the correct first answer through MCP. Verify both turns in that conversation and compare with the numeric results written to server stderr. Repeat with the other codes after the first chat works. Classic Chat did not consistently retain the reporting tool on widget-originated turns.
+In the selected chat host, add the endpoint as a custom MCP plugin. Start a fresh Work conversation in Browser 01, select the probe plugin using `@`, and ask it to call `bind_probe` with Browser 01's code. The widget requests the first message, then requests the second after the model reports the correct first answer through MCP. Verify both turns in that conversation and compare with the numeric results written to server stderr. Repeat with the other codes after the first chat works. Classic Chat did not consistently retain the reporting tool on widget-originated turns.
 
 This experimental server accepts synthetic arithmetic only. It keeps probe state in memory for 30 minutes. After a claimed send, it waits for that turn's receipt and does not replay the message. Restart invalidates all codes and normally rotates the URL. For repeat tests with the same plugin registration, `LAZY_CHAT_PROBE_ENDPOINT_KEY` can reuse the private 48-character endpoint path segment. Stop the probe and its tunnel after testing.
 
-Run `node --test tests/chatgpt-probe.test.mjs` for the local MCP protocol check. Live ChatGPT widget delivery and background tab behavior require a separate browser check.
+Run `node --test tests/host-probe.test.mjs` for the local MCP protocol check. Live chat host widget delivery and background tab behavior require a separate browser check.
 
-For a single Browser 01 test, set `LAZY_CHAT_PROBE_ADAPTIVE=1` before launching the probe. ChatGPT's first tool callback reports its choice of `2` or `3`. The server uses that choice to send a different second prompt via the widget and stops after the result. Live acceptance requires both callbacks in the same ordinary ChatGPT chat after a single bind. The probe uses synthetic numbers only.
+For a single Browser 01 test, set `LAZY_CHAT_PROBE_ADAPTIVE=1` before launching the probe. The host's first tool callback reports its choice of `2` or `3`. The server uses that choice to send a different second prompt via the widget and stops after the result. Live acceptance requires both callbacks in the same ordinary chat host chat after a single bind. The probe uses synthetic numbers only.
 
 For a Chat-mode retest, follow the same setup in a fresh Chat conversation and select the plugin only for the initial binding. A successful run records two `answer` events for the same workspace. The `claimed` and `host_send_response` events distinguish widget reservation from the host's response to the send request. An accepted send request alone is not evidence of an answer. If an answer is missing, keep the conversation as evidence instead of resending the probe prompt.
 
-## ChatGPT goal plugin — current source-only contract
+## chat host goal plugin — current source-only contract
 
 **Status:** Not deployed. No production OAuth endpoint, authenticated
-native `authorize/invoke`, supported consumer ChatGPT final-turn
+native `authorize/invoke`, supported consumer chat final-turn
 receipt or autonomous Codex handoff exists. The synthetic arithmetic
 probe above is separate. The installed desktop still uses its
 unchanged four-tool MCP facade.
@@ -311,7 +311,7 @@ unchanged four-tool MCP facade.
 | --- | --- | --- |
 | `src/mcp/chat-goal/tools.mjs` | Data-only `goal.status`, hosted `goal.bind`/`goal.report`, app-only `turn.claim`/`turn.delivery` | A running external MCP server |
 | `contract.mjs`, `oauth-authenticator.mjs`, `host-admission.mjs` | Strict types, separately verified OAuth principal and native approval projection | Signed-in WebView account, real host permission, QA |
-| `bridge.mjs` | One auth → native admission → one host invocation | A Codex dispatch or verified ChatGPT reply |
+| `bridge.mjs` | One auth → native admission → one host invocation | A Codex dispatch or verified chat host reply |
 | `codex-review-brief.mjs` | Bounded untrusted progress proposal | A worker command or authoritative receipt |
 | `widget.mjs` | One host-claimed follow-up request and delivery diagnostic | Cross-chat access or verified delivery |
 | Canonical `PromptOutbox` | One-use 10-minute bind, digest-only codes, durable holds | Automatic release or a replay grant |
@@ -371,14 +371,14 @@ receiver yet**.
 
 Real authorization still requires an independently trusted
 OAuth resource server, native goal/STOP and operator consent,
-exact ChatGPT hosting-chat correlation, verified one-use
+exact chat host hosting-chat correlation, verified one-use
 receipt and approved Codex run/lease. The private gateway
 `lazyprompting/chatPluginIntent` exposes only native
 `reserve`, `bind`, `hold` and read-only `pending`.
 An expired, legacy, clock-uncertain or interrupted reservation
 remains held. No replay or auto-release is permitted.
 
-The desktop's `Check ChatGPT plugin scope` and
+The desktop's `Check chat host plugin scope` and
 `Check plugin hold` are read-only; the latter is available
 with WebView closed. Neither sends messages or enables Codex.
 
@@ -387,7 +387,7 @@ Existing source tests (authored, **NOT_EXECUTED**):
 `npm run test:chat-goal-oauth`,
 `npm run test:chat-goal-host-intent`, and
 `npm run test:chat-plugin-native-preflight-source`.
-Windows, OAuth/live ChatGPT, native Codex integration
+Windows, OAuth/live chat host, native Codex integration
 and ten-workspace acceptance remain `NOT_EXECUTED`.
 
 See [the trust-layer map](ARCHITECTURE.md) and
@@ -400,7 +400,7 @@ See [the trust-layer map](ARCHITECTURE.md) and
 `inspect_chat_plugin_codex_review` function for a future authenticated
 host callback. It cross-checks the bounded proposal's exact shape,
 native Codex V1 read-only `REVIEW_COMPLETE` source and current clean
-repo SHA, saved/live ChatGPT URL digest, trusted host epoch, and
+repo SHA, saved/live chat host URL digest, trusted host epoch, and
 cross-language canonical content fingerprint. It projects only
 `REVIEW_REQUIRED` plus the explicitly **untrusted** report; every
 dispatch, final-turn, receipt, QA and next-prompt permission stays

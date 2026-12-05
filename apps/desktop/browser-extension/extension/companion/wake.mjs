@@ -9,7 +9,7 @@ try{
   "Connected locally (metadata only).":result?.status==="PAIRING"?
   "Connection in progress.":"Connection unavailable. Check LazyPrompting.";
  // Close only this exact extension page, and only if another tab exists
- // in its window. Never close the last tab or any ChatGPT page.
+ // in its window. Never close the last tab or any chat page.
  if(result?.status==="PAIRED_METADATA_ONLY"&&
     (result.selection===undefined||result.selection==="BOUND_METADATA_ONLY")){
   const own=await chrome.tabs.getCurrent();

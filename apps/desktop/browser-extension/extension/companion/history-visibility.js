@@ -1,5 +1,5 @@
 /* Strict recent history: CSS owns visibility for verified sibling turns.
- * Never delete or reparent ChatGPT DOM. Unknown structures stay visible. */
+ * Never delete or reparent chat page DOM. Unknown structures stay visible. */
 (() => {
   "use strict";
   if(globalThis.__lpHistoryVisibility)return;

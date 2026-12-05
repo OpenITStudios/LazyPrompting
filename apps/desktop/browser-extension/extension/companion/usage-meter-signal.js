@@ -1,5 +1,5 @@
-/* Scalar UI interop with a separately installed ChatGPT Usage Meter.
- * No private ChatGPT endpoints, model text, cookies, interception or storage.
+/* Scalar UI interop with a separately installed Usage Meter.
+ * No private provider endpoints, model text, cookies, interception or storage.
  * The same source runs in Helium and native WebView2; if the meter is
  * absent, Context remains unavailable instead of fabricated. */
 (() => {

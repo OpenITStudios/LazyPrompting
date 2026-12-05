@@ -113,7 +113,7 @@ async function requestAttach(tabId,expectedDigest=null){
   throw error;
  }finally{clearTimeout(timer);}
 }
-// Authenticate the single profile link independently of any ChatGPT tab.
+// Authenticate the single profile link independently of any chat tab.
 // A route is requested separately; pairing never chooses a workspace.
 async function loadInstallationKey(){
  const response=await fetch(runtime.getURL("companion/native-install-key.bin"));

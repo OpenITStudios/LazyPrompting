@@ -8,15 +8,15 @@ The desktop **Work** panel now reads the existing native operator
 outbox, `chat_plugin_pending_status` and app-wide
 `list_goal_run_statuses` on panel open, then uses the existing
 `browser-work-summary.mjs` presentation owner. This is a
-**read-only projection**, not a new MCP operation, ChatGPT plugin
+**read-only projection**, not a new MCP operation, chat host plugin
 authorization, AI dispatch route, or replicated outbox.
-Codex V1 runs are not bound to a specific ChatGPT conversation;
+Codex V1 runs are not bound to a specific chat host conversation;
 plugin status `NO_PENDING` is not permission to send.
 Unknown/error receipts fail closed and native STOP remains authoritative.
 
 Companion extension status remains local browser observation until
 an authenticated host↔extension bridge is designed and actually
-verified. The installed MCP and ChatGPT-hosted plugin contracts are
+verified. The installed MCP and chat-hosted plugin contracts are
 still separate surfaces; do not infer live OAuth or a privileged
 browser-to-native channel from shared Work status.
 
@@ -27,7 +27,7 @@ the already-mounted protected WebView2. The host checks the exact
 native-saved conversation URL before and after reading and accepts
 only the Companion's fixed `data-status-kind` enum and Retry
 visibility. The report is `UNVERIFIED_NATIVE_COMPANION_UI`,
-never a ChatGPT delivery receipt, authentic extension message,
+never a chat host delivery receipt, authentic extension message,
 MCP authorization, STOP release or permission for the next prompt.
 Unbound/mismatched/unknown page state remains unavailable. The existing
 Work projection displays this source next to native plugin pending and
@@ -37,7 +37,7 @@ outbox, OAuth principal, browser messaging permission or MCP tool.
 Helium uses the same Companion assets but has **no native status
 readback** from its standalone process. A separately authenticated
 transport would be required before accepting commands or claims from
-either browser extension. The ChatGPT-hosted plugin bridge remains
+either browser extension. The chat-hosted plugin bridge remains
 source-only until its OAuth and native authorization owners are proven.
 
 ## Four distinct surfaces
@@ -47,9 +47,9 @@ source-only until its OAuth and native authorization owners are proven.
 | Installed desktop MCP | `apps/desktop/src-tauri/src/mcp_stdio_host.rs` + `mcp_capabilities.rs` (`lazyprompting-desktop.exe mcp`) | Any conforming stdio MCP client on the installed Windows host (Codex, Claude, OpenCode, Cursor, VS Code, …) | `workspace_browser.*`, Codex v1 `goal_run.*`, source-only `agent_run.*` via the local native host |
 | Packaged internal gateway | `src/gateway/mcp-gateway.mjs`, `src/gateway/capability-router.mjs`, `src/gateway/capability-registry.mjs` | Desktop-owned gateway child / controlled internal client | Supervisor, checkpoint and confined Code Mode |
 | Legacy Node MCP | `src/mcp/server.mjs` | Opt-in compatibility or isolated test only | Old standalone supervisor tool names; **not** the desktop public endpoint |
-| ChatGPT arithmetic probe | `src/mcp/chatgpt-probe.mjs`, `src/mcp/chatgpt-probe-widget.mjs` | Explicitly configured test plugin / isolated probe | Disposable synthetic math; not a production task transport |
+| host arithmetic probe | `src/mcp/host-probe.mjs`, `src/mcp/host-probe-widget.mjs` | Explicitly configured test plugin / isolated probe | Disposable synthetic math; not a production task transport |
 
-**Source-only planned adapter (not a fifth live surface):** `src/mcp/chat-goal/` now defines strict, four-operation ChatGPT in-thread plugin contracts, a host-injected authentication/native delegate, and widget send-request handling. It registers no actual endpoint; `ChatGPT probe` stays disposable and separate. The new module owns **no** scheduler, durable file, conversation identity or authority; host grant/STOP/PromptOutbox owners remain native. Never infer chat completion from an accepted `ui/message` request or a model-supplied `DONE_PROPOSED` report. OAuth resource-server integration and native dispatch remain unbound and blocked for live work. See [MCP entrypoints](README.md#goal-bound-chatgpt-plugin-bridge--source-only-19-november-2026).
+**Source-only planned adapter (not a fifth live surface):** `src/mcp/chat-goal/` now defines strict, four-operation chat host in-thread plugin contracts, a host-injected authentication/native delegate, and widget send-request handling. It registers no actual endpoint; `host probe` stays disposable and separate. The new module owns **no** scheduler, durable file, conversation identity or authority; host grant/STOP/PromptOutbox owners remain native. Never infer chat completion from an accepted `ui/message` request or a model-supplied `DONE_PROPOSED` report. OAuth resource-server integration and native dispatch remain unbound and blocked for live work. See [MCP entrypoints](README.md#goal-bound-chatgpt-plugin-bridge--source-only-19-november-2026).
 
 The retired Codex preview dynamic tools and Lightpanda callback channel are no longer registered. The existing authenticated native callbacks for Code Mode and Agent remain.
 
@@ -69,8 +69,8 @@ host-owned manual draft through a separately scoped native effect callback.
 
 Acorn is a parser, not a sandbox. The source interpreter has no JS eval
 or arbitrary globals. Code Mode cannot navigate a workspace browser,
-read its page contents or cookies, reach ChatGPT, dispatch Codex/agent V2
-workers, mutate checkpoints, run arbitrary commands or send ChatGPT
+read its page contents or cookies, reach chat host, dispatch Codex/agent V2
+workers, mutate checkpoints, run arbitrary commands or send chat host
 messages. The sole integrated effect is an operator-reviewed manual draft.
 The installed legacy `code_mode.execute.workspaceId` scope is retired and denied before gateway work. The former supporting-tab origin projection and private browser field are removed, including offline compatibility fixtures; use `heliumWorkspaceId` and `tools.helium.binding()` for a native metadata receipt.
 An optional native-only `code_mode.execute.runId` uses the same verified MCP
@@ -173,7 +173,7 @@ Desktop-owned, packaged internal gateway (separate session)
 
 Opt-in experiments (neither is the installed desktop MCP):
    src/mcp/server.mjs           legacy standalone MCP
-   src/mcp/chatgpt-probe.mjs    synthetic ChatGPT plugin transport probe
+   src/mcp/host-probe.mjs    synthetic chat host plugin transport probe
 ```
 
 ## Native approved goal intake — source-only, 20 Nov 2026
@@ -190,9 +190,9 @@ authenticated packaged gateway.
 The private `lazyprompting/workspaceGoal` RPC uses the existing
 `CheckpointStore` under `app-local/goal-contracts/workspace-NN/checkpoint.json`
 and the existing shared `PromptOutbox`; it does not introduce a new state
-store, schedule, browser sender, Codex worker, or private ChatGPT API.
+store, schedule, browser sender, Codex worker, or private chat host API.
 Initial goals are **PAUSED / UNBOUND** and cannot resume without a
-separately verified ChatGPT binding. Source SHA is supplied by the
+separately verified chat host binding. Source SHA is supplied by the
 client/operator and **not** independently attested at intake. The
 `WorkspaceRegistry` source-binding / chat identity admission is **not yet
 connected to this installed route**. A lost commit ACK is reconciled
@@ -207,7 +207,7 @@ prompt or return private contract text. The standalone Node Code Mode
 does not accept this binding. Code Mode use and token savings still
 require exact-source installed measurement: source fixtures are not runtime QA.
 
-## ChatGPT plugin boundary — current source only
+## chat host plugin boundary — current source only
 
 The hosted plugin now defines data-only, read-only `goal.status`,
 plus `goal.bind`, `goal.report`, app-only `turn.claim`
@@ -235,7 +235,7 @@ return `isError:true` with text only. All permission and QA
 flags remain denied.
 It has no widget template and calls the private host once;
 there is no production host callback or active MCP endpoint.
-Status does not verify a ChatGPT turn or authorize an effect.
+Status does not verify a chat host turn or authorize an effect.
 
 **Communication:** One optional `nextAction` with
 `CONTINUE` yields a bounded, untrusted
@@ -252,7 +252,7 @@ private, read-only projection that verifies the packet's schema,
 canonical cross-language fingerprint, trusted native V1 reviewed
 goal/source SHA and live saved-chat digest. Its host-supplied epoch
 must match; it never grants worker execution, validates a report
-receipt, or receives an authenticated final ChatGPT result.
+receipt, or receives an authenticated final chat host result.
 It is not a Tauri/public MCP command or a live plugin callback.
 
 **Recovery:** Native `chat_plugin_scope_preflight`
@@ -274,7 +274,7 @@ Both the installed Rust facade and the internal Node gateway expose the four **n
 - Rust desktop capabilities: `workspace_browser.open`, `navigate`, `location`, `back`, `forward`, `reload`, `release`; **read-only `workspace_chat.prepare_handoff`** (native-leased, manual draft only) and **read-only `workspace_chat.rollover_status`** (operator-reported native bookmark state, no transcript or grant); Codex v1 `goal_run.start/status/report/control/turn_receipt`; source-only v2 `agent_run.prepare/status/review_execution/stop` with no worker dispatch.
 - Node gateway capabilities: `supervisor.*`, `checkpoint.read` and confined Code Mode; standalone browser launch capabilities are retired. Registry and routing are owned by `src/gateway/`.
 - Legacy `supervisor_status`, `supervisor_evaluate`, `checkpoint_read`, and `browser_*` are compatibility-only. Never publish these alongside the canonical four-tool production facade.
-- ChatGPT probe tools are synthetic and opt-in, with separate setup, transport, ephemeral state and consent. Never infer that ChatGPT Web automation or conversation scraping is permitted.
+- host probe tools are synthetic and opt-in, with separate setup, transport, ephemeral state and consent. Never infer that chat website automation or conversation scraping is permitted.
 
 ## One owner per layer
 
@@ -321,9 +321,9 @@ is still required before claiming an absolute wall-clock bound.
 4. Legacy embedded WebView2 workspace identities are separate from the target Helium profile. The experimental probe is an unrelated transport.
 5. Static/source checks are not native or live acceptance. See [system contract](../docs/architecture/system-contract.md), [goal-run contract](../docs/architecture/goal-run-mcp.md), [security](../docs/governance/security-and-compliance.md) and [validation router](../docs/validation/README.md).
 
-## Universal MCP clients → ordinary ChatGPT target — NOT AUTOMATED
+## Universal MCP clients → ordinary chat host target — NOT AUTOMATED
 
-The operator-selected [canonical chat-first product](../docs/architecture/universal-chatgpt-workflow.md) accepts **any actually verified compatible MCP client** for an authorized goal, while the conversational destination remains **ordinary persistent ChatGPT Chat (non-temporary)**. Client, optional planner/worker, native host and ChatGPT session are separate identity and capability domains. The regular browser MCP now binds an existing saved Helium workspace; legacy embedded navigation and observation are unavailable. The installed native debug fixture capabilities and isolated debug-profile loader are retired; manual desktop views remain migration-pending. This is not a supported consumer ChatGPT send/result API. Legacy `goal_run.*` remains Codex V1; `agent_run.*` V2 is preparation/status only; planned `chat_goal.*` and `workspace_chat.submit` are **not registered**. See [universal acceptance gates](../docs/validation/universal-chatgpt-acceptance.md). No ChatGPT Web auto-loop is enabled.
+The operator-selected [canonical chat-first product](../docs/architecture/universal-chatgpt-workflow.md) accepts **any actually verified compatible MCP client** for an authorized goal, while the conversational destination remains **ordinary persistent chat (non-temporary)**. Client, optional planner/worker, native host and chat host session are separate identity and capability domains. The regular browser MCP now binds an existing saved Helium workspace; legacy embedded navigation and observation are unavailable. The installed native debug fixture capabilities and isolated debug-profile loader are retired; manual desktop views remain migration-pending. This is not a supported consumer chat send/result API. Legacy `goal_run.*` remains Codex V1; `agent_run.*` V2 is preparation/status only; planned `chat_goal.*` and `workspace_chat.submit` are **not registered**. See [universal acceptance gates](../docs/validation/universal-chatgpt-acceptance.md). No chat website auto-loop is enabled.
 
 ## Synthetic MCP-to-host fixture (source-only, not normal desktop runtime)
 
@@ -353,7 +353,7 @@ If provided by a trusted host, the read-only
 workspace/outbox and separately verified GitHub/turn/QA evidence,
 then calls the existing deterministic supervisor. It **does not**
 commit source, release a pending prompt, authorize new dispatch,
-rebind a Temporary Chat, or read consumer ChatGPT Output.
+rebind a Temporary Chat, or read consumer chat Output.
 
 This is a **different internal path** from the installed Rust stdio
 desktop MCP. No Rust desktop capability was added in this milestone.
@@ -363,7 +363,7 @@ All site-specific host/permission constraints remain in effect.
 The existing `createVerifiedGoalRuntime` composition now exposes
 `sourceProgress({workspaceId,maxCommits})` through the same leased
 `GitHubGoalReview.inspectSourceProgress` owner. It reports source changes
-without consuming the `PromptOutbox`, attesting a ChatGPT response, marking
+without consuming the `PromptOutbox`, attesting a chat host response, marking
 DONE or allowing a next prompt. It requires a separately authenticated
 host with actual source/QA callbacks; the default gateway has not injected
 that host and public UI GitHub reads are not trusted QA.
@@ -395,7 +395,7 @@ before any prepared review may advance.
 
 **No default Node gateway or installed Rust desktop MCP injects this
 composition.** Four public MCP tool names are unchanged. This work
-does not enable a consumer ChatGPT sender, output capture, automatic
+does not enable a consumer chat sender, output capture, automatic
 session rollover or production dispatch. See
 [feedback architecture](../docs/architecture/worker-feedback-trust-boundary.md)
 and [scoped tests](../docs/validation/worker-feedback-gate-2026-11-11.md).
@@ -418,7 +418,7 @@ The native `goal_run.turn_receipt` reader checks any persisted
 authenticated native host.** The existing `finalTurnHostAttested=false`,
 `qa=NOT_EXECUTED`, `acceptancePassed=false` and
 `nextPromptAllowed=false` remain unchanged. No new store, MCP public tool,
-runtime dispatch or consumer ChatGPT Web transport was added.
+runtime dispatch or consumer chat website transport was added.
 
 See [focused evidence](../docs/validation/codex-terminal-event-correlation-2026-11-11.md).
 
@@ -461,7 +461,7 @@ The **four top-level MCP tool names are unchanged**. Rust now defers desktop sta
 
 The internal Node goal gateway now admits two concurrent **read-only** approved Codex goals and rejects duplicate durable paths and simultaneous writers on the same checkout. This is not a second worker engine: OpenCode is currently a conforming MCP *client*, not a replacement goal execution backend. A future OpenCode worker needs its own host-verified permission sandbox, process/report format, recovery semantics and acceptance tests; the OpenCode default edit/shell permissions are too broad to inherit implicitly.
 
-Sources, risk boundaries, executed Node fixture proof and Windows operator gates: [12 November universal MCP evaluation](../docs/validation/universal-mcp-multi-agent-2026-11-12.md). Rust changes are **SOURCE_COMMITTED / NOT_EXECUTED** until rebuilt and tested on Windows. No production ChatGPT Web transport, remote HTTP endpoint or OpenCode Browse integration was activated.
+Sources, risk boundaries, executed Node fixture proof and Windows operator gates: [12 November universal MCP evaluation](../docs/validation/universal-mcp-multi-agent-2026-11-12.md). Rust changes are **SOURCE_COMMITTED / NOT_EXECUTED** until rebuilt and tested on Windows. No production chat website transport, remote HTTP endpoint or OpenCode Browse integration was activated.
 
 ## Proposed universal worker architecture — not implemented
 
@@ -538,7 +538,7 @@ workspace, native label, exact URL and page fingerprint, expires in
 
 Only a bounded compact/delta accessibility-label projection is returned.
 `#N` identifiers are display positions, not actionable browser refs.
-Main ChatGPT, credential/value capture and unattended ChatGPT Web
+Main chat host, credential/value capture and unattended chat website
 automation remain excluded; accessible labels may still contain private
 text and no full egress/DNS containment is claimed. Source tests are
 authored, **not run**; installed Windows native and client acceptance are
@@ -549,8 +549,8 @@ pending. See [native browser implementation](../docs/architecture/browser-and-mc
 Installed `workspace_browser.*` MCP and direct CLI commands now use
 the existing native `BrowserSupportTabs` router. `location` reads
 the selected tab. MCP/CLI `navigate/back/forward/reload` operate only
-on a selected support tab; main ChatGPT mutation is denied.
-`open` creates/opens the ordinary ChatGPT main view, while an
+on a selected support tab; main chat host mutation is denied.
+`open` creates/opens the ordinary chat host main view, while an
 external URL is held for the operator as `OPERATOR_TAB_OFFER_PENDING`.
 Native pending offers survive a late desktop UI listener and are
 resolved only by an explicit open/dismiss. No new public MCP tool,

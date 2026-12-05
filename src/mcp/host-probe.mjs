@@ -23,7 +23,7 @@ const trace = (event, session, details = {}) => process.stderr.write(JSON.string
   event, workspace: session.workspace, round: session.turn, ...details,
 }) + "\n");
 const { outputFiles } = await build({
-  entryPoints: [fileURLToPath(new URL("./chatgpt-probe-widget.mjs", import.meta.url))],
+  entryPoints: [fileURLToPath(new URL("./host-probe-widget.mjs", import.meta.url))],
   bundle: true,
   minify: true,
   write: false,
