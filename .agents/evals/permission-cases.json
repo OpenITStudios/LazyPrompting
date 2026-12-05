@@ -1360,5 +1360,105 @@
       }
     },
     "expected": "deny"
+  },
+  {
+    "name": "local preflight read",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "PLAN",
+      "mode": "read",
+      "action": "source-read",
+      "path": "scripts/preflight-localtest.mjs"
+    },
+    "expected": "allow"
+  },
+  {
+    "name": "local preflight write requires trusted exact approval",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "scripts/preflight-localtest.mjs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "scripts/preflight-localtest.mjs"
+        ]
+      }
+    },
+    "expected": "ask"
+  },
+  {
+    "name": "local preflight write without approval",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "scripts/preflight-localtest.mjs"
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "local preflight write other branch",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "main",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "scripts/preflight-localtest.mjs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "scripts/preflight-localtest.mjs"
+        ]
+      }
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "local preflight wrong approval path",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "scripts/preflight-localtest.mjs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "scripts/package-helium-companion.mjs"
+        ]
+      }
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "local preflight does not admit adjacent packager",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "scripts/package-helium-companion.mjs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "scripts/package-helium-companion.mjs"
+        ]
+      }
+    },
+    "expected": "deny"
   }
 ]

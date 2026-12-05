@@ -190,6 +190,10 @@
     {
       "path": "scripts/verify-gateway-stage.mjs",
       "owner": "gateway-packaging"
+    },
+    {
+      "path": "scripts/preflight-localtest.mjs",
+      "owner": "validation"
     }
   ],
   "permissions": {
