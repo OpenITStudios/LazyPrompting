@@ -1,5 +1,5 @@
 import {requireChatTransport} from "./chat-session-capabilities.mjs";
-// Trusted callback interface only. No built-in ChatGPT Web access.
+// Trusted callback interface only. No built-in live chat website access.
 const ID=/^[A-Za-z0-9:_-]{1,128}$/;
 export class ChatSessionHost {
  constructor({manifest,attestation,callbacks}={}){

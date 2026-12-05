@@ -1,4 +1,4 @@
-// Fixture-only DOM action. Never targets ChatGPT or claims host delivery.
+// Fixture-only DOM action. Never targets the selected chat service or claims host delivery.
 export function attemptFixtureSubmit({document,location,text}={}) {
   if(!document||!location||location.protocol!=='http:'||location.hostname!=='127.0.0.1'||
     !location.pathname?.startsWith('/fixture-chat/'))

@@ -1,4 +1,4 @@
-// Codex goal task-N IDs and ordinary ChatGPT workspace-NN IDs
+// Codex goal task-N IDs and ordinary chat workspace-NN IDs
 // are distinct trust domains, not aliases with matching suffixes.
 const TASK=/^task-[1-8]$/;
 const CHAT=/^workspace-(0[1-9]|10)$/;

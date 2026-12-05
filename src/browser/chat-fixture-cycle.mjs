@@ -1,4 +1,4 @@
-// Owned, synthetic chat fixture only. This does not control chatgpt.com.
+// Owned, synthetic chat fixture only. This does not control the selected live chat website.
 // Production outbox/session authority remains in src/prompt and the native host.
 import {createHash} from 'node:crypto';
 

@@ -1,6 +1,6 @@
 import {BackendLifecycle} from "../runtime/backend-lifecycle.mjs";
 
-// Adapter for a trusted official-agent host. It does not guess an OpenAI/Codex wire protocol.
+// Adapter for a trusted official-agent host. It does not guess a provider or Codex wire protocol.
 // The host provides documented probe/connect/disconnect callbacks and authenticated operations.
 export class ManagedAgentBackend {
  constructor({probe,connect,disconnect,clock}={}){

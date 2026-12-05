@@ -1,5 +1,5 @@
 // Test-only Codex/MCP -> trusted host -> synthetic browser adapter.
-// This class does NOT install an extension or automate a ChatGPT session.
+// This class does NOT install an extension or automate a live chat session.
 // Production outbox, native IPC credentials and permission grants remain
 // separate owners; the ephemeral state here must never be used as durable proof.
 import {ChatFixtureCycle} from './chat-fixture-cycle.mjs';
@@ -71,7 +71,7 @@ export class ChatFixtureHostBridge {
         const executed=await this.#dispatch({workspaceId,epoch,promptId,origin,text,
           viewLabel:label(workspaceId),grantId:grant.grantId});
         // This means only that the trusted fixture host accepted a UI action;
-        // NOT that ChatGPT accepted or completed a turn.
+        // NOT that the chat host accepted or completed a turn.
         return {accepted:executed?.nativeAccepted===true};
       });
       return ok({fixtureOnly:true,workspaceId,promptId,

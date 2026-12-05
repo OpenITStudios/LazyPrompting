@@ -178,7 +178,7 @@ export async function runReadOnlyGoal({
           }
           const stored=await outbox.read();
           // Never interpret a task-N goal outbox as a separately approved
-          // ordinary ChatGPT workspace-NN conversation or browser state.
+          // ordinary chat workspace-NN conversation or browser state.
           assertCodexTaskOutboxScope({state:stored,taskId:task.id});
           const {items}=stored;
           if (!task.threadId && items.length) throw Error("GOAL_RECONCILE_REQUIRED");
