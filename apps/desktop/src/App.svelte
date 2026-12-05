@@ -76,6 +76,9 @@
   estimatedTokens:number|null;estimateSource:"NONE"|"OPERATOR_REPORTED";
   chatTurnVerified:false;nextPromptAllowed:false;sendBlocked:boolean;
   rolloverPrepared:boolean;cleanupState:"NONE"|"PENDING_REVIEW"};
+ type SavedRolloverStatus=Omit<RolloverStatus,"source">&{
+  source:"NATIVE_BOOKMARK_OPERATOR_REPORT";chatIdentity:"SAVED_BOOKMARK_ONLY"|"UNBOUND";
+  sourceVerified:false;resultVerified:false;qa:"NOT_EXECUTED"};
  let rolloverStatuses=$state<Record<string,RolloverStatus>>({});
  let rolloverBusy=$state<Record<string,boolean>>({});
  let rolloverRefreshQueued=$state<Record<string,boolean>>({});
@@ -1304,16 +1307,50 @@
    continuationNotices[id]="Draft closed by operator; chat result and QA not certified.";
   }finally{continuationBusy[id]=false;}
  }
-  function checkRollover(r:RolloverStatus,id:string):boolean{
-  return r?.source==="NATIVE_OPERATOR_CHAT_ROLLOVER"&&r.workspaceId===id&&
+ function checkRolloverFields(r:RolloverStatus|SavedRolloverStatus,id:string):boolean{
+  return r?.workspaceId===id&&
    ["UNBOUND","ACTIVE","LONG_CHAT_ADVISORY","ROLLOVER_DUE","ESTIMATE_CAP_HOLD","FULL_CONFIRMED"].includes(r.state)&&
    (r.estimatedTokens===null||(Number.isSafeInteger(r.estimatedTokens)&&
     r.estimatedTokens>0&&r.estimatedTokens<=100000000))&&
    r.estimateSource===(r.estimatedTokens===null?"NONE":"OPERATOR_REPORTED")&&
    r.chatTurnVerified===false&&r.nextPromptAllowed===false&&
    typeof r.rolloverPrepared==="boolean"&&
-   ["NONE","PENDING_REVIEW"].includes(r.cleanupState)&&
+   ["NONE","PENDING_REVIEW"].includes(r.cleanupState);
+ }
+ function checkRollover(r:RolloverStatus,id:string):boolean{
+  return checkRolloverFields(r,id)&&r.source==="NATIVE_OPERATOR_CHAT_ROLLOVER"&&
    r.sendBlocked===(r.state==="FULL_CONFIRMED"||r.state==="ESTIMATE_CAP_HOLD"||r.rolloverPrepared);
+ }
+ async function refreshSavedRolloverStatus(id:string){
+  if(!nativeDesktop||mountedSlots.includes(id)||rolloverBusy[id]||bookmarkBusy)return;
+  rolloverBusy[id]=true;
+  rolloverNotices[id]="Checking saved bookmark...";
+  try{
+   const r=await invoke<SavedRolloverStatus>("chat_rollover_status",{workspaceId:id,savedOnly:true});
+   if(!checkRolloverFields(r,id)||r.source!=="NATIVE_BOOKMARK_OPERATOR_REPORT"||
+      Object.keys(r).length!==14||
+      r.chatIdentity!==(r.state==="UNBOUND"?"UNBOUND":"SAVED_BOOKMARK_ONLY")||
+      r.sendBlocked!==true||r.sourceVerified!==false||r.resultVerified!==false||
+      r.qa!=="NOT_EXECUTED"||
+      (r.state==="UNBOUND"&&(r.estimatedTokens!==null||r.rolloverPrepared||r.cleanupState!=="NONE")))
+    throw Error("INVALID_SAVED_ROLLOVER_STATUS");
+   if(mountedSlots.includes(id))return;
+   // Display only: never put a saved-only receipt in the live-view cache.
+   rolloverNotices[id]="Saved bookmark only: "+r.state+
+    (r.estimatedTokens===null?"":" · reported tokens: "+r.estimatedTokens.toLocaleString("en-US"))+
+    (r.rolloverPrepared?" · rollover prepared":"")+
+    (r.cleanupState==="PENDING_REVIEW"?" · previous chat review pending":"")+
+    ". Session and delivery not verified; no permission to send.";
+  }catch{
+   if(!mountedSlots.includes(id))
+    rolloverNotices[id]="Saved bookmark status unavailable. Keep the existing recovery holds.";
+  }finally{
+   rolloverBusy[id]=false;
+   if(rolloverRefreshQueued[id]){
+    delete rolloverRefreshQueued[id];
+    if(mountedSlots.includes(id))void refreshRolloverStatus(id);
+   }
+  }
  }
  async function refreshRolloverStatus(id:string){
   if(!nativeDesktop||!mountedSlots.includes(id))return;
@@ -1958,6 +1995,9 @@
       <button type="button" class="lp-focus-button" disabled={!nativeDesktop||!!operatorLockBusy[current.id]}
        onclick={recoverInterruptedOutbox}>Recover interrupted outbox lock</button>
       {#if operatorLockNotice[current.id]}<p role="status">{operatorLockNotice[current.id]}</p>{/if}
+      <button type="button" class="lp-focus-button" disabled={!nativeDesktop||bookmarkBusy||!!rolloverBusy[current.id]}
+       onclick={()=>refreshSavedRolloverStatus(current.id)}>Check saved rollover status</button>
+      {#if rolloverNotices[current.id]}<p role="status">{rolloverNotices[current.id]}</p>{/if}
       {#if !bookmarkAvailable[current.id]}
        {#key current.id}
         <form aria-label="Register existing chat link" autocomplete="off" onsubmit={registerInitialChatBookmark}>

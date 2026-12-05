@@ -344,3 +344,31 @@ test("closed workspace recovery uses native draft and outbox owners without brow
  assert.match(nativeRead,/state\.dismiss\(&workspace_id, &expected_fingerprint\)/);
  assert.doesNotMatch(nativeRead,/embedded_webview|get_webview\(/);
 });
+
+test("saved rollover diagnostics reuse the MCP projection and cannot authorize live effects",async()=>{
+ const native=await readFile(new URL("../apps/desktop/src-tauri/src/chat_bookmarks.rs",import.meta.url),"utf8");
+ const ui=await readFile(new URL("../apps/desktop/src/App.svelte",import.meta.url),"utf8");
+ const start=native.indexOf("pub async fn chat_rollover_status(");
+ const end=native.indexOf("let label = crate::embedded_webview::label_for",start);
+ assert.ok(start>=0&&end>start);
+ const saved=native.slice(start,end);
+ assert.match(saved,/saved_only: Option<bool>/);
+ assert.match(saved,/if saved_only == Some\(true\)/);
+ assert.match(saved,/saved_rollover_status\(&root, &workspace_id\)/);
+ assert.doesNotMatch(saved,/get_webview\(|\.navigate\(|\.eval\(|write_record_at\(|save_at\(/);
+ const read=ui.slice(ui.indexOf("async function refreshSavedRolloverStatus("),
+  ui.indexOf("async function refreshRolloverStatus("));
+ assert.match(read,/savedOnly:true/);
+ assert.match(read,/NATIVE_BOOKMARK_OPERATOR_REPORT/);
+ assert.match(read,/r\.sendBlocked!==true/);
+ assert.match(read,/r\.sourceVerified!==false\|\|r\.resultVerified!==false/);
+ assert.doesNotMatch(read,/rolloverStatuses\[id\]\s*=|update_chat_rollover|sendReviewedDraftOnce|confirm_operator_chat_review/);
+ const panel=ui.slice(ui.indexOf('aria-label="Native recovery without workspace WebView"'),
+  ui.indexOf("</details>",ui.indexOf('aria-label="Native recovery without workspace WebView"')));
+ assert.match(panel,/refreshSavedRolloverStatus\(current.id\)/);
+ assert.doesNotMatch(panel,/updateChatRollover|settlePreviousChatCleanup|confirmHeldOperatorReview/);
+ const live=ui.slice(ui.indexOf("async function refreshRolloverStatus("),
+  ui.indexOf("async function updateChatRollover("));
+ assert.match(live,/checkRollover\(r,id\)/);
+ assert.doesNotMatch(live,/savedOnly/);
+});

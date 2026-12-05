@@ -768,8 +768,18 @@ pub async fn forget_chat_bookmark(
 pub async fn chat_rollover_status(
     webview: tauri::Webview,
     workspace_id: String,
+    saved_only: Option<bool>,
 ) -> Result<Value, String> {
     let root = main_only(&webview)?;
+    crate::workspace_id::validate(&workspace_id)?;
+    // Explicit diagnostic scope, not a fallback when live identity fails.
+    // Same non-authorizing saved projection used by installed MCP.
+    if saved_only == Some(true) {
+        return tauri::async_runtime::spawn_blocking(move || {
+            let _lock = LOCK.lock().map_err(|_| "BOOKMARK_BUSY")?;
+            saved_rollover_status(&root, &workspace_id)
+        }).await.map_err(|_| "CHAT_ROLLOVER_STATUS_WORKER_FAILED")?;
+    }
     let label = crate::embedded_webview::label_for(&workspace_id)?;
     let view = webview.app_handle().get_webview(&label).ok_or("BOOKMARK_BROWSER_CLOSED")?;
     let actual = view.url().map_err(|_| "BOOKMARK_URL_UNKNOWN")?;
@@ -1247,6 +1257,27 @@ mod tests {
         assert_eq!(report["sendBlocked"],true);
         assert_eq!(report["nextPromptAllowed"],false);
         assert!(!report.to_string().contains(url));
+        let before=fs::read(path_at(&root,"workspace-01").unwrap()).unwrap();
+        assert_eq!(saved_rollover_status(&root,"workspace-01").unwrap(),report);
+        assert_eq!(fs::read(path_at(&root,"workspace-01").unwrap()).unwrap(),before);
+        assert_eq!(report["source"],"NATIVE_BOOKMARK_OPERATOR_REPORT");
+        assert_eq!(report["sourceVerified"],false);
+        assert_eq!(report["resultVerified"],false);
+        assert_eq!(report["chatTurnVerified"],false);
+        let other="https://chatgpt.com/c/aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa";
+        let actual=Url::parse(url).unwrap();
+        update_rollover_at(&root,"workspace-01",&actual,"CONFIRM_FULL",None).unwrap();
+        let full=saved_rollover_status(&root,"workspace-01").unwrap();
+        assert_eq!(full["state"],"FULL_CONFIRMED");
+        assert_eq!(full["rolloverPrepared"],true);
+        assert_eq!(full["sendBlocked"],true);
+        save_at(&root,"workspace-01",other).unwrap();
+        let pending=saved_rollover_status(&root,"workspace-01").unwrap();
+        assert_eq!(pending["cleanupState"],"PENDING_REVIEW");
+        assert_eq!(pending["sendBlocked"],true);
+        assert_eq!(pending["nextPromptAllowed"],false);
+        assert!(!pending.to_string().contains(url));
+        assert!(!pending.to_string().contains(other));
         let _=fs::remove_dir_all(root);
     }
 

@@ -2,10 +2,12 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** system-integration — INT-03 manual draft and recovery consumers; INT-01/02 scoped source closures retained.
+**Work:** system-integration — INT-03 saved rollover diagnostics; INT-01/02 scoped source closures retained.
 **State:** source integration active; previous terminology and optimization source phases remain closed at their recorded proof levels.
 
 ## System integration — current increment
+
+- **INT-03 saved rollover diagnostics / mutation boundary:** The existing main-window status command now accepts explicit savedOnly=true and reuses the MCP saved-rollover projection. Recovery tools can inspect the existing bookmark state, reported estimate, prepared rollover and previous-chat review without a mounted workspace; no URL/digest is returned and sendBlocked remains true. Saved-only receipts are displayed as a notice, not accepted into the live-view rollover cache. No automatic fallback from failed live checks. Native/structural fixtures authored; NOT_EXECUTED. Replacement, mark-full/cancel and cleanup mutations remain legacy-dependent; exact held-send review still requires current conversation evidence and is not enabled by saved URL or Helium metadata. The design of independent operator-only replacement/keep requires separately approved scope and cannot relax existing holds. Next: continue independent Helium status presentation and browser consumer inventory, with mutation/legacy removal held until compatible evidence and explicit acceptance. No new command, store, polling, runtime permission or transport.
 
 - **INT-03 manual draft/recovery consumers:** Source review showed native draft snapshot/dismiss, operator attempt status and native-confirmed stale-lock recovery already independent of embedded workspace views. The existing closed-workspace Recovery tools now uses these same handlers and owners for explicit refresh, review/copy/dismiss and lock repair. Tightened workspace identity and stale-result checks for draft refresh/dismiss; read-only send status no longer requires a mounted slot. No new native command, owner registration, poll, store, browser effect or permission. Existing mounted send/continuation/held-review controls unchanged in authority; exact held-attempt review and bookmark replacement still require protected WebView identity and are not enabled from the closed panel. Structural regression authored, native/UI build and tests NOT_EXECUTED. Next review bookmark rollover and exact held-attempt review boundaries; preserve STOP, session verification and transport holds.
 
