@@ -271,8 +271,12 @@ pub(crate) fn start_at(app: tauri::AppHandle, name: String) -> io::Result<()> {
                                     let ws=ws.to_owned();
                                     match leases.claim_owned(&ws,client.unwrap()) {
                                         Ok(lease) => {
+                                            let owner=leases.clone();
+                                            let key=ws.clone();
+                                            let captured=lease.clone();
                                             let result=crate::workspace_goal_native::request(
-                                                &app,action,args
+                                                &app,action,args,
+                                                move || owner.require_current(&key,&captured)
                                             ).await;
                                             match leases.require_current(&ws,&lease) {
                                                 Ok(())=>result,

@@ -148,8 +148,14 @@ fn verify_status(workspace_id: &str, result: Value) -> Result<Value, String> {
     Ok(result)
 }
 
-fn do_request(app: &tauri::AppHandle, action: &str, input: Value) -> Result<Value, String> {
+fn do_request(
+    app: &tauri::AppHandle,
+    action: &str,
+    input: Value,
+    require_owner: impl Fn() -> Result<(), &'static str>,
+) -> Result<Value, String> {
     let workspace_id = workspace(&input)?.to_owned();
+    require_owner()?;
     let root = app
         .path()
         .resource_dir()
@@ -224,6 +230,8 @@ fn do_request(app: &tauri::AppHandle, action: &str, input: Value) -> Result<Valu
          The source SHA is USER/CLIENT SUPPLIED and NOT verified.\n\
          The goal will remain PAUSED / UNBOUND.\n\n{rendered}"
     );
+    // Do not prompt for an approval after losing the original workspace lease.
+    require_owner()?;
     if !crate::operator_confirmation::confirm(
         owner,
         "LazyPrompting | Approve goal (no dispatch)",
@@ -251,6 +259,11 @@ fn do_request(app: &tauri::AppHandle, action: &str, input: Value) -> Result<Valu
         "branch": contract["branch"],
         "baseSha": contract["baseSha"]
     });
+    // The dialog can outlive the original lease, even if the same process
+    // reclaims the workspace. Recheck before requesting persistence. This
+    // is not atomic with the gateway write; the caller still reconciles
+    // uncertain effects rather than retrying.
+    require_owner()?;
     // Any uncertain write acknowledgement is a hold; do not repeat commit.
     let saved = gateway
         .workspace_goal(app, "commit", json!({"contract": contract, "approval": approval}))
@@ -331,6 +344,7 @@ pub(crate) async fn request(
     app: &tauri::AppHandle,
     action: &str,
     input: Value,
+    require_owner: impl Fn() -> Result<(), &'static str> + Send + 'static,
 ) -> Result<Value, String> {
     if !matches!(action, "prepare" | "status") {
         return Err("GOAL_ACTION_NOT_SUPPORTED".into());
@@ -338,7 +352,7 @@ pub(crate) async fn request(
     // Gateway and OS approval must not block the Tauri UI thread.
     let app = app.clone();
     let action = action.to_owned();
-    tauri::async_runtime::spawn_blocking(move || do_request(&app, &action, input))
+    tauri::async_runtime::spawn_blocking(move || do_request(&app, &action, input, require_owner))
         .await
         .map_err(|_| "GOAL_NATIVE_WORKER_UNAVAILABLE".to_owned())?
 }

@@ -247,3 +247,29 @@ test("native workspace routes and standalone handoff preserve the original lease
  assert.equal((direct.match(/leases\.require_current\(workspace,&lease\)/g)??[]).length,2);
  assert.match(direct,/BROWSER_MCP_EFFECT_RECONCILE_REQUIRED/);
 });
+
+test("native goal approval checks the original lease before dialog and commit",async()=>{
+ const route=await readFile(new URL("../apps/desktop/src-tauri/src/browser_mcp_pipe.rs",
+  import.meta.url),"utf8");
+ const native=await readFile(new URL("../apps/desktop/src-tauri/src/workspace_goal_native.rs",
+  import.meta.url),"utf8");
+ const start=route.indexOf('value["workspaceGoalAction"].as_str()');
+ const end=route.indexOf('value["chatRolloverAction"].as_str()',start);
+ assert.ok(start>=0&&end>start);
+ const request=route.slice(start,end);
+ assert.match(request,/let captured=lease\.clone\(\);[\s\S]*?workspace_goal_native::request\([\s\S]*?move \|\| owner\.require_current\(&key,&captured\)/);
+ assert.match(request,/\.await;[\s\S]*?leases\.require_current\(&ws,&lease\)/);
+ const begin=native.indexOf("fn do_request(");
+ const finish=native.indexOf("fn helium_binding_phase(",begin);
+ assert.ok(begin>=0&&finish>begin);
+ const body=native.slice(begin,finish);
+ const checks=[...body.matchAll(/require_owner\(\)\?;/g)].map(m=>m.index);
+ const preview=body.indexOf('let preview = gateway.workspace_goal(');
+ const dialog=body.indexOf('if !crate::operator_confirmation::confirm(');
+ const approval=body.indexOf('let approval = json!(');
+ const commit=body.indexOf('let saved = gateway');
+ assert.equal(checks.length,3);
+ assert.ok(checks[0]<preview&&preview<checks[1]&&checks[1]<dialog&&
+  dialog<approval&&approval<checks[2]&&checks[2]<commit);
+ assert.match(native,/spawn_blocking\(move \|\| do_request\(&app, &action, input, require_owner\)\)/);
+});

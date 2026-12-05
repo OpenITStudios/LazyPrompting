@@ -176,6 +176,10 @@
       "owner": "native-workspace-admission"
     },
     {
+      "path": "apps/desktop/src-tauri/src/workspace_goal_native.rs",
+      "owner": "native-workspace-admission"
+    },
+    {
       "path": "apps/desktop/browser-extension/extension/companion/core.js",
       "owner": "browser-companion"
     },
