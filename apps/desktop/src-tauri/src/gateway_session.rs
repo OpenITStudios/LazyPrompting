@@ -51,6 +51,20 @@ fn with_write_watchdog<T>(
     })
 }
 
+// The request tracker already verifies response identity and envelope.
+fn validate_gateway_ping(reply: &Value) -> Result<(), &'static str> {
+    if reply.get("error").is_none()
+        && reply
+            .get("result")
+            .and_then(Value::as_object)
+            .is_some_and(|result| result.is_empty())
+    {
+        Ok(())
+    } else {
+        Err("MCP_PING_FAILED")
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct GatewaySession {
     child: GatewayChild,
@@ -58,37 +72,54 @@ pub(crate) struct GatewaySession {
     reader: Mutex<Option<GatewayReader>>,
     tracker: Mutex<RequestTracker>,
     operation: Mutex<()>,
-    probe: Mutex<()>,
     #[cfg(windows)]
     pipe: Mutex<Option<super::native_ipc_pipe::AuthenticatedPipe>>,
 }
 
 impl GatewaySession {
     pub(crate) fn probe_packaged(&self, root: &Path) -> Result<(), &'static str> {
-        let _guard = self.probe.lock().map_err(|_| "MCP_SESSION_LOCK_POISONED")?;
-        let deadline = Duration::from_secs(5);
+        // Startup, health checks, private requests and teardown share one
+        // operation lock; no request can enter a partially initialized child.
+        let _guard = self
+            .operation
+            .lock()
+            .map_err(|_| "MCP_SESSION_LOCK_POISONED")?;
+        let timeout = Duration::from_secs(5);
         let result = (|| {
-            if self.child.pid()?.is_none() {
-                super::gateway_integrity::verify(root)?;
-                self.start(&root.join("node.exe"), &root.join("mcp-gateway.mjs"))?;
-                let initialized = self.request(
-                    "initialize",
-                    json!({"protocolVersion":"2025-03-26","capabilities":{},
-                        "clientInfo":{"name":"lazyprompting-desktop","version":env!("CARGO_PKG_VERSION")}}),
-                    deadline,
-                )?;
-                if initialized["result"]["protocolVersion"] != "2025-03-26"
-                    || initialized["result"]["serverInfo"]["name"] != "lazyprompting-gateway"
+            if self.child.pid()?.is_some() {
+                #[cfg(windows)]
+                if self
+                    .pipe
+                    .lock()
+                    .map_err(|_| "MCP_SESSION_LOCK_POISONED")?
+                    .is_none()
                 {
-                    return Err("MCP_HANDSHAKE_FAILED");
+                    return Err("IPC_AUTHENTICATION_REQUIRED");
                 }
+                let reply = self.request_probe_inner("ping", json!({}), timeout)?;
+                return validate_gateway_ping(&reply);
+            }
+            super::gateway_integrity::verify(root)?;
+            self.start_inner(&root.join("node.exe"), &root.join("mcp-gateway.mjs"))?;
+            let initialized = self.request_probe_inner(
+                "initialize",
+                json!({"protocolVersion":"2025-03-26","capabilities":{},
+                    "clientInfo":{"name":"lazyprompting-desktop","version":env!("CARGO_PKG_VERSION")}}),
+                timeout,
+            )?;
+            if initialized["result"]["protocolVersion"] != "2025-03-26"
+                || initialized["result"]["serverInfo"]["name"] != "lazyprompting-gateway"
+            {
+                return Err("MCP_HANDSHAKE_FAILED");
+            }
+            {
                 let input = self.input.lock().map_err(|_| "MCP_SESSION_LOCK_POISONED")?;
                 write_message(
                     &mut input.as_ref().ok_or("MCP_WRITER_NOT_READY")?,
                     &json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
                 )?;
             }
-            let reply = self.request("tools/list", json!({}), deadline)?;
+            let reply = self.request_probe_inner("tools/list", json!({}), timeout)?;
             let tools = reply["result"]["tools"]
                 .as_array()
                 .ok_or("MCP_TOOL_LIST_FAILED")?;
@@ -98,17 +129,14 @@ impl GatewaySession {
             Ok(())
         })();
         if result.is_err() {
-            let _ = self.stop();
+            let _ = self.stop_inner();
         }
         result
     }
 
-    // Trusted host caller only: path provenance and packaging must be checked before use.
-    pub(crate) fn start(&self, node: &Path, script: &Path) -> Result<u32, &'static str> {
-        let _guard = self
-            .operation
-            .lock()
-            .map_err(|_| "MCP_SESSION_LOCK_POISONED")?;
+    // Only called by probe_packaged, after integrity verification and while
+    // holding operation. No partially initialized child is exposed to callers.
+    fn start_inner(&self, node: &Path, script: &Path) -> Result<u32, &'static str> {
         if self.child.pid()?.is_some() {
             return Err("GATEWAY_ALREADY_RUNNING");
         }
@@ -154,17 +182,13 @@ impl GatewaySession {
         Ok(pid)
     }
 
-    // Strict single-flight request/response. Never use for unauthorized browser operations.
-    pub(crate) fn request(
+    // Fixed probe methods only, called while the operation lock is held.
+    fn request_probe_inner(
         &self,
         method: &str,
         params: Value,
         timeout: Duration,
     ) -> Result<Value, &'static str> {
-        let _guard = self
-            .operation
-            .lock()
-            .map_err(|_| "MCP_SESSION_LOCK_POISONED")?;
         if !matches!(method, "initialize" | "ping" | "tools/list") {
             return Err("MCP_METHOD_NOT_ADMITTED");
         }
@@ -878,6 +902,21 @@ mod tests {
     }
 
     #[test]
+    fn warm_gateway_ping_requires_an_empty_success_result() {
+        assert_eq!(validate_gateway_ping(&json!({"result":{}})), Ok(()));
+        for reply in [
+            json!({}),
+            json!({"result":null}),
+            json!({"result":[]}),
+            json!({"result":{"ready":true}}),
+            json!({"error":{"code":-32601}}),
+            json!({"result":{},"error":{"code":-32601}}),
+        ] {
+            assert_eq!(validate_gateway_ping(&reply), Err("MCP_PING_FAILED"));
+        }
+    }
+
+    #[test]
     #[ignore = "requires staged Windows resources"]
     fn packaged_gateway_initializes_and_stops() {
         let root = std::env::var_os("LAZY_GATEWAY_TEST_ROOT")
@@ -887,8 +926,14 @@ mod tests {
         let gateway = GatewaySession::default();
         gateway.probe_packaged(&root).unwrap();
         let pid = gateway.child.pid().unwrap().unwrap();
+        for _ in 0..3 {
+            gateway.probe_packaged(&root).unwrap();
+            assert_eq!(gateway.child.pid(), Ok(Some(pid)));
+        }
+        gateway.stop().unwrap();
+        assert_eq!(gateway.child.pid(), Ok(None));
         gateway.probe_packaged(&root).unwrap();
-        assert_eq!(gateway.child.pid(), Ok(Some(pid)));
+        assert!(gateway.child.pid().unwrap().is_some());
         gateway.stop().unwrap();
         assert_eq!(gateway.child.pid(), Ok(None));
     }
