@@ -1,6 +1,6 @@
-// Trusted native Rust-only receiver for an UNTRUSTED ChatGPT report.
+// Trusted native Rust-only receiver for an UNTRUSTED chat-host report.
 // NO Tauri command, public MCP tool, worker dispatch, ledger, network IO
-// or ChatGPT send is exposed. This prepares a review, never a grant.
+// or chat send is exposed. This prepares a review, never a grant.
 use serde::Serialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -167,7 +167,7 @@ fn source_matches(run_id: &str, goal: &Value) -> bool {
 }
 
 // This function is pure. Native goal/URL checks are done by the wrapper,
-// not by model-supplied flags, strings or ChatGPT's transport metadata.
+// not by model-supplied flags, strings or chat-host transport metadata.
 fn inspect_review(
     brief: &Value,
     workspace_id: &str,
@@ -217,7 +217,7 @@ fn inspect_review(
         return Err("CHAT_PLUGIN_CODEX_BRIEF_FINGERPRINT_MISMATCH".into());
     }
     // All report text remains UNTRUSTED. This is an on-demand candidate
-    // for later review, not a Codex worker task or a ChatGPT turn receipt.
+    // for later review, not a Codex worker task or a chat turn receipt.
     Ok(json!({
         "source":"NATIVE_CHAT_PLUGIN_CODEX_REVIEW",
         "status":"REVIEW_REQUIRED",
@@ -240,7 +240,7 @@ fn inspect_review(
 }
 
 // No caller exists before a separately verified OAuth principal and hosting
-// ChatGPT conversation correlation. Do not expose as a Tauri command or
+// chat conversation correlation. Do not expose as a Tauri command or
 // public MCP capability. A future *trusted native* caller must own epoch
 // and also check receipt/STOP atomically before any effect.
 #[allow(dead_code)]
