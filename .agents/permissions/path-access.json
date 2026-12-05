@@ -186,6 +186,10 @@
     {
       "path": "scripts/stage-gateway-resources.mjs",
       "owner": "gateway-packaging"
+    },
+    {
+      "path": "scripts/verify-gateway-stage.mjs",
+      "owner": "gateway-packaging"
     }
   ],
   "permissions": {

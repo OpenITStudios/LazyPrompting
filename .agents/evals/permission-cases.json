@@ -1260,5 +1260,105 @@
       }
     },
     "expected": "deny"
+  },
+  {
+    "name": "gateway stage verifier read",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "PLAN",
+      "mode": "read",
+      "action": "source-read",
+      "path": "scripts/verify-gateway-stage.mjs"
+    },
+    "expected": "allow"
+  },
+  {
+    "name": "gateway stage verifier write requires trusted exact approval",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "scripts/verify-gateway-stage.mjs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "scripts/verify-gateway-stage.mjs"
+        ]
+      }
+    },
+    "expected": "ask"
+  },
+  {
+    "name": "gateway stage verifier write without approval",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "scripts/verify-gateway-stage.mjs"
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "gateway stage verifier write other branch",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "main",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "scripts/verify-gateway-stage.mjs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "scripts/verify-gateway-stage.mjs"
+        ]
+      }
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "gateway stage verifier wrong approval path",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "scripts/verify-gateway-stage.mjs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "scripts/package-helium-companion.mjs"
+        ]
+      }
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "gateway stage verifier does not admit adjacent packager",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "scripts/package-helium-companion.mjs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "scripts/package-helium-companion.mjs"
+        ]
+      }
+    },
+    "expected": "deny"
   }
 ]
