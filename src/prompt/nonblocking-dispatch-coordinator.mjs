@@ -23,12 +23,17 @@ export class NonblockingDispatchCoordinator {
    ?await this.adaptiveSnapshot.inspect({maxDispatches,maxInFlight})
    :planNonblockingDispatch({...snapshot,cursor,maxDispatches,maxInFlight});
   if(this.adaptiveSnapshot&&decision.ready===true){
-   // Revalidate every adaptive candidate against the current trusted snapshot.
-   const guard=planNonblockingDispatch({...snapshot,cursor,maxDispatches:10,maxInFlight});
+   // Revalidate membership independently of priority order. The guard's
+   // full ten-slot plan enumerates all eligible candidates, not just the
+   // ordinary round-robin prefix. Apply the requested capacity separately.
+   if(!Number.isSafeInteger(maxDispatches)||maxDispatches<1||maxDispatches>10||
+      !Number.isSafeInteger(maxInFlight)||maxInFlight<1||maxInFlight>10)
+    return {status:"BLOCKED",reason:"INVALID_DISPATCH_LIMITS"};
+   const guard=planNonblockingDispatch({...snapshot,cursor,maxDispatches:10,maxInFlight:10});
    if(!guard.ready)return {status:"BLOCKED",reason:guard.reason};
    const eligible=new Map(guard.dispatch.map(x=>[x.workspaceId,x.sessionId]));
-   if(!Number.isSafeInteger(maxDispatches)||maxDispatches<1||maxDispatches>10||
-      !Array.isArray(decision.dispatch)||decision.dispatch.length>Math.min(maxDispatches,eligible.size))
+   const limit=Math.min(maxDispatches,Math.max(0,maxInFlight-guard.inFlight),eligible.size);
+   if(!Array.isArray(decision.dispatch)||decision.dispatch.length>limit)
     return {status:"BLOCKED",reason:"ADAPTIVE_SNAPSHOT_STALE"};
    for(const x of decision.dispatch){
     if(!x||!eligible.has(x.workspaceId)||eligible.get(x.workspaceId)!==x.sessionId)
