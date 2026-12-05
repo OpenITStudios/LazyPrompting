@@ -1,4 +1,4 @@
-// Explicit, main-window-only recovery bookmark. No ChatGPT content, cookies,
+// Explicit, main-window-only recovery bookmark. No chat service content, cookies,
 // session extraction, automated sends, approvals or verified response receipts.
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -24,7 +24,7 @@ struct Bookmark {
     workspace_id: String,
     chat_url: String,
     // Retain confirmed-full chat digests across an explicit new-chat bookmark.
-    // These are local operator reports, never authenticated ChatGPT status.
+    // These are local operator reports, never authenticated chat service status.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     full_chat_digests: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -41,7 +41,7 @@ struct Bookmark {
 struct CleanupCandidate {
     previous_chat_url: String,
     replacement_chat_url: String,
-    // OS-reviewed old/new pair, not authenticated GitHub or ChatGPT proof.
+    // OS-reviewed old/new pair, not authenticated GitHub or chat service proof.
     #[serde(default)]
     reviewed_for_manual_delete: bool,
 }
@@ -78,7 +78,7 @@ fn chat_url(url: &Url) -> Option<String> {
 
 // An exact saved ordinary conversation and a current browser URL must
 // agree before a one-shot operator send. URL matching is not evidence
-// of account authentication, delivery or a ChatGPT response.
+// of account authentication, delivery or a chat response.
 fn bound_chat_url_at(root: &Path, workspace: &str, actual: &Url) -> Result<String, String> {
     let observed = chat_url(actual).ok_or_else(|| "OPERATOR_EXISTING_CHAT_REQUIRED".to_owned())?;
     let saved =
@@ -103,9 +103,9 @@ pub(crate) fn verify_operator_chat_target(
     bound_chat_url_at(&root, workspace, actual)
 }
 
-// Source-only URL scope guard. An actual saved ordinary ChatGPT URL
+// Source-only URL scope guard. An actual saved ordinary chat URL
 // must match the live WebView AND the digest in the native reservation.
-// This does not prove account sign-in or any ChatGPT final answer.
+// This does not prove account sign-in or any chat service final answer.
 fn plugin_digest_matches(saved_url: &str, expected: &str) -> bool {
     if expected.len() != 64
         || !expected
@@ -121,7 +121,7 @@ fn plugin_digest_matches(saved_url: &str, expected: &str) -> bool {
         && format!("{:x}", Sha256::digest(saved_url.as_bytes())) == expected
 }
 
-// Only native-owned, already-saved ordinary ChatGPT chat URLs qualify.
+// Only native-owned, already-saved ordinary chat URLs qualify.
 // This returns a digest, never conversation content, cookies or account proof.
 pub(crate) fn plugin_chat_digest(
     app: &tauri::AppHandle,
@@ -154,15 +154,15 @@ fn path_at(root: &Path, id: &str) -> Result<PathBuf, String> {
     Ok(root.join(format!("{id}.json")))
 }
 
-// This is an operator-configured advisory, NOT a documented ChatGPT thread limit.
-// User-reported planning thresholds, not official ChatGPT context or quota limits.
+// This is an operator-configured advisory, NOT a documented chat service thread limit.
+// User-reported planning thresholds, not official chat service context or quota limits.
 const CHAT_LONG_ADVISORY_TOKENS: u32 = 3_200_000;
 const CHAT_ROLLOVER_DUE_TOKENS: u32 = 3_600_000;
 const CHAT_ESTIMATE_CAP_TOKENS: u32 = 4_000_000;
 const CHAT_ESTIMATE_MAX: u32 = 100_000_000;
 const MAX_FULL_CHAT_DIGESTS: usize = 24;
 
-// Private local bookmark metadata, not a ChatGPT conversation or API reader.
+// Private local bookmark metadata, not a conversation or API reader.
 fn chat_digest(url: &str) -> String {
     format!("{:x}", Sha256::digest(url.as_bytes()))
 }
@@ -492,7 +492,7 @@ fn update_rollover_at(
 }
 
 // The saved active Chat B must match the visible native main WebView URL.
-// This local reference is a review target, not a ChatGPT deletion command.
+// This local reference is a review target, not a chat service deletion command.
 fn cleanup_candidate_at(root: &Path, id: &str, actual: &Url) -> Result<CleanupCandidate, String> {
     bound_chat_url_at(root, id, actual)?;
     let record = read_record_at(root, id)?.ok_or("CHAT_CLEANUP_BOOKMARK_MISSING")?;
@@ -519,7 +519,7 @@ fn mark_cleanup_reviewed_at(
     write_record_at(root, id, &record)
 }
 
-// Local bookkeeping ONLY. Never asserts remote ChatGPT deletion.
+// Local bookkeeping ONLY. Never asserts remote chat service deletion.
 fn settle_cleanup_at(
     root: &Path, id: &str, actual: &Url, previous_url: &str, action: &str,
 ) -> Result<Value, String> {
@@ -764,12 +764,12 @@ pub async fn review_previous_chat_cleanup(
         };
         cleanup_effects_clear(&app,&workspace_id)?;
         let message=format!(
-            "Old ChatGPT chat:\n{previous}\n\n\
+            "Old chat:\n{previous}\n\n\
              Confirm ALL before continuing:\n\
              1. Chat B is the correct new chat and is usable.\n\
              2. You reviewed the GitHub checkpoint, decisions, holds and remaining work.\n\
              3. No work outside the native outbox is still unresolved.\n\n\
-             YES returns only the old URL for manual deletion through ChatGPT's own interface.\n\
+             YES returns only the old URL for manual deletion through the chat service's own interface.\n\
              LazyPrompting will not delete a remote chat or claim completion."
         );
         if !crate::operator_confirmation::confirm(owner,
@@ -835,7 +835,7 @@ pub async fn settle_previous_chat_cleanup(
             cleanup_effects_clear(&app,&workspace_id)?;
         }
         let prompt=if action=="REPORTED_DELETED" {
-            format!("Did you manually delete this exact OLD chat in ChatGPT and check its removal from your history?\n\n{previous_chat_url}\n\nYES clears only the local reminder. Server deletion cannot be verified by LazyPrompting.")
+            format!("Did you manually delete this exact OLD chat in the chat service and check its removal from your history?\n\n{previous_chat_url}\n\nYES clears only the local reminder. Server deletion cannot be verified by LazyPrompting.")
         } else {
             format!("Keep this OLD chat and dismiss the local cleanup reminder?\n\n{previous_chat_url}\n\nNo account chat will be deleted.")
         };

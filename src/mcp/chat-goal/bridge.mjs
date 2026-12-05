@@ -9,7 +9,7 @@ import {buildChatGoalCodexReviewBrief} from "./codex-review-brief.mjs";
 const statusText = Object.freeze({
   BOUND: "Chat goal bound. Waiting for a host-approved next turn.",
   NEXT_TURN_READY: "One host-approved follow-up is ready for this app.",
-  CLAIMED: "One follow-up reserved for the hosting ChatGPT conversation.",
+  CLAIMED: "One follow-up reserved for the hosting conversation.",
   DELIVERY_RECORDED: "Host send-request outcome noted; final delivery is unverified.",
   REVIEW_REQUIRED: "Goal held for operator or evidence review.",
   RECONCILE_REQUIRED: "Outcome uncertain. Do not retry or resend.",
@@ -84,7 +84,7 @@ export function createChatGoalBridge({
         return {
           content: [{type:"text", text:
             "Codex source: " + snapshot.codexState + ". " +
-            statusHints[snapshot.blocker] + " No ChatGPT turn or QA was verified."}],
+            statusHints[snapshot.blocker] + " No chat turn or QA was verified."}],
           structuredContent: snapshot,
         };
       }

@@ -1,5 +1,5 @@
-// Host-formatted manual prompt for ordinary ChatGPT Chat.
-// This does NOT communicate with ChatGPT, create chats, persist or verify
+// Host-formatted manual prompt for ordinary persistent chat.
+// This does NOT communicate with chat service, create chats, persist or verify
 // conversation state, authorize repository work or assert QA completion.
 // The installed MCP client is authenticated and workspace-leased by
 // browser_mcp_pipe.rs before this pure formatter is invoked.
@@ -116,7 +116,7 @@ pub(crate) fn prepare(input: Value) -> Result<Value, String> {
     }
 
     let mut draft = String::from(
-        "Work on this goal in the selected ordinary, persistent ChatGPT Chat (not Temporary Chat or Work).\n\
+        "Work on this goal in the selected ordinary, persistent chat (not Temporary Chat or Work).\n\
          This is a manually reviewed task draft, not a verified host dispatch. \
          All goal/project details below are supplied by an MCP client; verify them independently.\n",
     );
@@ -243,10 +243,10 @@ fn continued_draft(
     // In the SAME persistent chat, do not spend another prompt re-quoting
     // the previous draft or the full operator-pasted reply.
     let mut draft = format!(
-        "Continue only this scoped goal in the SAME ordinary, persistent ChatGPT Chat.\n\
+        "Continue only this scoped goal in the SAME ordinary, persistent chat.\n\
          Workspace: {workspace}\n\
          The operator supplied an UNVERIFIED reply for this follow-up; \
-         LazyPrompting cannot authenticate ChatGPT delivery or response identity.\n\
+         LazyPrompting cannot authenticate chat delivery or response identity.\n\
          Use the existing conversation context rather than re-quoting its prior prompt or answer.\n"
     );
     if let Some(step) = next.filter(|s| !s.trim().is_empty()) {
@@ -272,7 +272,7 @@ fn continued_draft(
         ));
     }
     draft.push_str(
-        "The pasted text and prior draft are not proof of ChatGPT delivery, \
+        "The pasted text and prior draft are not proof of chat delivery, \
          source changes, QA or goal completion. A client suggestion never \
          grants permission to implement or commit. Reconcile current source, \
          evidence and permissions; do not repeat a settled plan. \
@@ -292,7 +292,7 @@ fn continued_draft(
 }
 
 // Session-memory staging only. This is not an approved goal, authenticated
-// ChatGPT turn, durable outbox or another source of authorization.
+// chat turn, durable outbox or another source of authorization.
 #[derive(Default)]
 pub(crate) struct PendingManualHandoffs {
     drafts: Mutex<BTreeMap<String, PendingDraft>>,
@@ -352,7 +352,7 @@ impl PendingManualHandoffs {
     // One operator action: validate and prepare the next draft, commit
     // the current operator review through the durable outbox, then CAS
     // replace the native draft. On an outbox failure the old draft stays.
-    // The reviewed record is never evidence of a ChatGPT response.
+    // The reviewed record is never evidence of a chat response.
     pub(crate) fn advance_with_review(
         &self,
         workspace: &str,
@@ -480,7 +480,7 @@ fn main_window(view: &tauri::Webview) -> Result<(), String> {
     }
 }
 // Source-level, digest-free projection for the operator Activity panel.
-// This is a human review hold, never proof of ChatGPT delivery or QA.
+// This is a human review hold, never proof of chat delivery or QA.
 fn operator_attempt_projection(workspace: &str, pending: &Value) -> Result<Value, String> {
     crate::workspace_id::validate(workspace)?;
     if pending["workspaceId"].as_str() != Some(workspace)
@@ -635,7 +635,7 @@ pub(crate) async fn advance_manual_handoff(
 }
 
 // Recovery after a desktop restart or an uncertain WebView attempt
-// does not invent a delivered ChatGPT turn. An operator must inspect
+// does not invent a delivered chat turn. An operator must inspect
 // the *existing* bookmarked ordinary conversation and approve the
 // native dialog. This only changes one held outbox row to
 // REVIEWED_UNVERIFIED; it never sends a prompt or reads an answer.
@@ -684,8 +684,8 @@ pub(crate) async fn confirm_operator_chat_review(
             return Err("OPERATOR_CHAT_REVIEW_SCOPE_MISMATCH".into());
         }
         if !crate::operator_confirmation::confirm(
-            owner,"LazyPrompting · Review held ChatGPT prompt",
-            "Have you personally inspected the exact displayed ChatGPT conversation and checked the pending prompt and answer? This only records a human review; it does NOT verify delivery or send another prompt."
+            owner,"LazyPrompting · Review held chat prompt",
+            "Have you personally inspected the exact displayed conversation and checked the pending prompt and answer? This only records a human review; it does NOT verify delivery or send another prompt."
         ).map_err(str::to_owned)? {
             return Err("OPERATOR_CHAT_REVIEW_NOT_APPROVED".into());
         }
@@ -714,7 +714,7 @@ pub(crate) async fn confirm_operator_chat_review(
 
 // Recovery is a distinct operator-only action. Never delete a lock
 // from age alone; the original process must be demonstrably absent.
-// This is a lock repair, NOT a ChatGPT delivery or retry permission.
+// This is a lock repair, NOT a chat delivery or retry permission.
 #[tauri::command]
 pub(crate) async fn recover_interrupted_operator_outbox(
     window: tauri::WebviewWindow,
@@ -754,7 +754,7 @@ pub(crate) async fn recover_interrupted_operator_outbox(
         }
         if !crate::operator_confirmation::confirm(
             owner,"LazyPrompting · Recover interrupted outbox lock",
-            "The original outbox lock process is no longer running. Remove only its matching stale lock? This does NOT resend prompts, clear pending attempts or verify ChatGPT replies."
+            "The original outbox lock process is no longer running. Remove only its matching stale lock? This does NOT resend prompts, clear pending attempts or verify chat service replies."
         ).map_err(str::to_owned)?{
             return Err("OUTBOX_RECOVERY_NOT_APPROVED".into());
         }
@@ -960,7 +960,7 @@ mod tests {
         assert!(prompt.contains("Inspect the current commit receipt"));
         assert!(!prompt.contains("PREVIOUS_DRAFT_SENTINEL"));
         assert!(!prompt.contains("REPLY_BODY_SENTINEL"));
-        assert!(prompt.contains("not proof of ChatGPT delivery"));
+        assert!(prompt.contains("not proof of chat delivery"));
         assert!(prompt.contains("NOT authorization"));
         assert_eq!(result["sent"], false);
         assert_eq!(result["nextPromptAllowed"], false);
@@ -1054,7 +1054,7 @@ mod tests {
         let result = continued_draft(
             "workspace-01",
             "Prior reviewed, but unverified instruction",
-            "ChatGPT supplied a design proposal",
+            "The chat service supplied a design proposal",
             None,
         )
         .unwrap();
@@ -1096,7 +1096,7 @@ mod tests {
         .unwrap();
         let next = continuation["draftPrompt"].as_str().unwrap();
         assert!(next.contains("do not repeat a settled plan"));
-        assert!(next.contains("not proof of ChatGPT delivery"));
+        assert!(next.contains("not proof of chat delivery"));
         assert_eq!(continuation["sent"], false);
     }
 
@@ -1131,7 +1131,7 @@ mod tests {
         assert_eq!(receipt["nextPromptAllowed"], false);
         assert_eq!(receipt["qa"], "NOT_EXECUTED");
         let text = receipt["draftPrompt"].as_str().unwrap();
-        assert!(text.contains("ordinary, persistent ChatGPT Chat"));
+        assert!(text.contains("ordinary, persistent chat"));
         assert!(text.contains("NOT host-verified"));
         assert!(text.contains("Review the sci-fi CTF map"));
         assert!(!text.contains("?temporary-chat=true"));

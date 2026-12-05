@@ -1,7 +1,7 @@
 import {App} from "@modelcontextprotocol/ext-apps/app-with-deps";
 import {parseChatGoalInput, parseHostChatGoalReceipt} from "./contract.mjs";
 
-// Source-only widget. It cannot launch other chats or poll ChatGPT output.
+// Source-only widget. It cannot launch other chats or poll chat service output.
 // One-use claims must be consumed by the authenticated native host first.
 const status = document.getElementById("status");
 const app = new App({name: "LazyPrompting Chat Goal", version: "0.1.0"});
@@ -34,7 +34,7 @@ app.ontoolresult = async result => {
     });
     outcome = send?.isError ? "rejected" : "accepted";
     status.textContent = send?.isError
-      ? "ChatGPT host rejected this request. No retry will occur."
+      ? "The chat host rejected this request. No retry will occur."
       : "Follow-up requested in this chat. Final delivery is unverified.";
   } catch {
     status.textContent = "Outcome uncertain. Review before any further action.";
@@ -49,5 +49,5 @@ app.ontoolresult = async result => {
 };
 
 app.connect().catch(() => {
-  status.textContent = "The ChatGPT app bridge is unavailable.";
+  status.textContent = "The chat app bridge is unavailable.";
 });

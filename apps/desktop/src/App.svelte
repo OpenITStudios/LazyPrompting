@@ -112,7 +112,7 @@
  let companionSignalBusy=$state<Record<string,boolean>>({});
  // Readback responses from a previous page/reload must not revive old UI hints.
  const companionEpoch:Record<string,number>={};
- // Monitor only ChatGPT UI generation controls while this desktop is open.
+ // Monitor only chat interface generation controls while this desktop is open.
  // Never read response text or dispatch a follow-up from status hints.
  type ChatWatch={startedAt:number;dueAt:number;checks:number};
  let chatWatching=$state<Record<string,ChatWatch>>({});
@@ -130,7 +130,7 @@
  }
  function stopChatWatch(id:string){
   delete chatWatching[id];
-  chatWatchNotice[id]="Monitoring stopped; ChatGPT delivery and completion are unverified.";
+  chatWatchNotice[id]="Monitoring stopped; chat delivery and completion are unverified.";
   scheduleChatWatch?.();
  }
  type NativeCodexTask={id:string;state:string;recordedCheck:string;
@@ -442,7 +442,7 @@
   }
   manualDrafts[id]=receipt.draftPrompt;
   nativeDraftFingerprints[id]=receipt.draftFingerprint;
-  manualDraftNotices[id]="Native draft ready for review; ChatGPT delivery and QA are not verified.";
+  manualDraftNotices[id]="Native draft ready for review; chat delivery and QA are not verified.";
   // Reveal the existing human review surface only when the selected
   // workspace has a real draft. Do not create any new browser or effect.
   if(newDraft && workspaceState.selectedId===id && mountedSlots.includes(id)){
@@ -464,10 +464,10 @@
    else if(observedFingerprint && nativeDraftFingerprints[id]===observedFingerprint &&
            !continuationBusy[id]&&!operatorSending[id]){
     // Native session-memory inbox is the pending-draft authority. Empty
-    // does not prove that a previous ChatGPT send did not occur.
+    // does not prove that a previous chat send did not occur.
     delete manualDrafts[id];delete nativeDraftFingerprints[id];
     delete manualReplies[id];delete nextActions[id];
-    continuationNotices[id]="No native draft is pending. Review the original ChatGPT conversation before preparing another; delivery and QA are not verified.";
+    continuationNotices[id]="No native draft is pending. Review the original conversation before preparing another; delivery and QA are not verified.";
    }
   }catch{/* Main-window recovery is best-effort. The original MCP reply remains available. */}
  }
@@ -497,7 +497,7 @@
    nativeCodexGoalTruncated=projection.truncated;
    nativeCodexGoalReadStatus="AVAILABLE";
    nativeCodexGoalMessage=projection.runs.length
-    ?"Native Codex V1 status only; no independent QA or ChatGPT result."
+    ?"Native Codex V1 status only; no independent QA or chat result."
     :"No native Codex V1 goals are stored.";
   }catch{
    nativeCodexGoals=[];nativeCodexGoalTruncated=false;
@@ -539,7 +539,7 @@
     throw Error("INVALID_PLUGIN_PENDING_STATUS");
    pluginHoldDiagnostic[workspaceId]=value.diagnostic;
    pluginHoldMessage[workspaceId]=pluginHoldCopy[value.diagnostic]+
-    " Status is read-only; no release, retry, or ChatGPT message was requested.";
+    " Status is read-only; no release, retry, or chat message was requested.";
   }catch{
    pluginHoldDiagnostic[workspaceId]="UNAVAILABLE";
    pluginHoldMessage[workspaceId]=
@@ -570,10 +570,10 @@
       result.sent!==false||result.nextPromptAllowed!==false||
       result.qa!=="NOT_EXECUTED")throw Error("INVALID_PLUGIN_SCOPE_PREFLIGHT");
    pluginPreflightNotice[workspaceId]=
-    "Native goal and saved ChatGPT URL matched at check time. OAuth identity and plugin-specific approval are still required; no message sent.";
+    "Native goal and saved chat URL matched at check time. OAuth identity and plugin-specific approval are still required; no message sent.";
   }catch{
    pluginPreflightNotice[workspaceId]=
-    "Preflight blocked: native goal review, repository source or saved ChatGPT URL could not be verified. Nothing was sent.";
+    "Preflight blocked: native goal review, repository source or saved chat URL could not be verified. Nothing was sent.";
   }finally{pluginPreflightBusy[workspaceId]=false;}
  }
  async function copyManualDraft(){
@@ -741,7 +741,7 @@
    if(r.workspaceId!==id||r.status!=="SAVED"||
       r.source!=="LOCAL_SUPPORT_URL_SNAPSHOT_ONLY")throw Error("INVALID_SAVE_RECEIPT");
    savedTabAvailability[id]=true;
-   tabWarnings[id]="URLs saved. Review paths for sensitive details; ChatGPT main tab was not copied.";
+   tabWarnings[id]="URLs saved. Review paths for sensitive details; main chat tab was not copied.";
   }catch{tabWarnings[id]="Save failed. Use HTTPS supporting pages without query or fragment.";}
   finally{tabSessionBusy[id]=false;tabBusy[id]=false;}
  }
@@ -1100,10 +1100,10 @@
     if(!["WAITING","GENERATING"].includes(receipt.state)){
      delete chatWatching[id];
      chatWatchNotice[id]=receipt.state==="POSSIBLY_COMPLETED"
-      ?"ChatGPT may have finished. Review the visible reply and paste it to prepare the next reviewed draft. No automatic response was sent."
+      ?"The chat may have finished generating. Review the visible reply and paste it to prepare the next reviewed draft. No automatic response was sent."
       :receipt.state==="ERROR"
-      ?"ChatGPT UI reported an error. Inspect the conversation; no automatic retry."
-      :"ChatGPT status is uncertain. Inspect the conversation; no automatic retry.";
+      ?"The chat interface reported an error. Inspect the conversation; no automatic retry."
+      :"Chat status is uncertain. Inspect the conversation; no automatic retry.";
     }else{
      const now=Date.now();
      const delay=nextChatWatchDelay(receipt.state,watch.checks+1,now-watch.startedAt);
@@ -1142,7 +1142,7 @@
    responseHints[id]="WAITING";
    operatorAttemptStatus[id]="REVIEW_REQUIRED";
    startChatWatch(id);
-   manualDraftNotices[id]="Send action requested once; watching generation hints. Confirm the message appeared in ChatGPT. Delivery is not verified.";
+   manualDraftNotices[id]="Send action requested once; watching generation hints. Confirm the message appeared in the chat service. Delivery is not verified.";
   } catch(error) {
    responseHints[id]="UNKNOWN";
    operatorAttemptStatus[id]="UNKNOWN";
@@ -1153,20 +1153,20 @@
     manualDraftNotices[id]=reason.includes("OPERATOR_CHAT_FULL_CONFIRMED")
     ?"Native blocked sending to the confirmed-full chat; inspect any pending outbox attempt before recovery."
     :reason.includes("OPERATOR_CHAT_ESTIMATE_CAP_HOLD")
-    ?"Native blocked sending at the operator-reported 4M planning threshold. Prepare New Chat; this is not an official ChatGPT limit."
+    ?"Native blocked sending at the operator-reported 4M planning threshold. Prepare New Chat; this is not an official chat service limit."
     :reason.includes("OUTBOX_LOCK_BUSY")
     ?"The local outbox is busy or held. Check interrupted-state recovery before another attempt; nothing was resent."
     :reason.includes("OPERATOR_PROMPT_ALREADY_ATTEMPTED")
-    ?"This exact prompt already has a durable send-attempt record. Inspect the original ChatGPT conversation; do not retry."
+    ?"This exact prompt already has a durable send-attempt record. Inspect the original conversation; do not retry."
     :reason.includes("WORKSPACE_PROMPT_PENDING")||reason.includes("WORKSPACE_BROWSER_ACTION_PENDING")
     ?"Another workspace action is pending. Review that action before trying another prompt."
     :reason.includes("OPERATOR_SAVE_CHAT_BOOKMARK_FIRST")
-     ?"Save the exact existing ChatGPT conversation link in this workspace before sending."
+     ?"Save the exact existing conversation link in this workspace before sending."
      :reason.includes("OPERATOR_EXISTING_CHAT_REQUIRED")
-     ?"Open an ordinary, existing ChatGPT conversation and save its link before sending."
+     ?"Open an ordinary, existing conversation and save its link before sending."
      :reason.includes("OPERATOR_CHAT_BOOKMARK_MISMATCH")
-     ?"A different ChatGPT conversation is shown. Inspect the intended chat and saved link before another attempt."
-     :"Send was rejected or its outcome is unknown. Inspect the actual ChatGPT conversation before another action.";
+     ?"A different conversation is shown. Inspect the intended chat and saved link before another attempt."
+     :"Send was rejected or its outcome is unknown. Inspect the actual conversation before another action.";
   } finally {
    operatorSending[id]=false;
    if(browserPanel[id]==="activity")void refreshOperatorAttemptStatus(id);
@@ -1220,7 +1220,7 @@
     throw Error("MANUAL_CONTINUATION_RECONCILE_REQUIRED");
    continuationNotices[id]=preview.excerpted
     ?"Continuation draft ready. Some content was shortened; review the original conversation."
-    :"Continuation draft ready for manual review. ChatGPT delivery and QA are not verified.";
+    :"Continuation draft ready for manual review. chat delivery and QA are not verified.";
    responseHints[id]="UNKNOWN";
    delete manualReplies[id];delete nextActions[id];
   }catch{
@@ -1235,7 +1235,7 @@
  }
  // Explicit operator recovery when a durable Send once attempt survived
  // a crash but the session-memory draft did not. The native host requires
- // the exact bookmarked chat and OS confirmation; no ChatGPT text is read.
+ // the exact bookmarked chat and OS confirmation; no chat text is read.
  async function confirmHeldOperatorReview(){
   const id=current.id;
   if(!nativeDesktop||operatorReviewBusy[id]||operatorSending[id]||
@@ -1250,8 +1250,8 @@
       !["REVIEWED_UNVERIFIED","NO_PENDING_OPERATOR_CHAT_ATTEMPT"].includes(receipt.status))
     throw Error("OPERATOR_REVIEW_INVALID_RECEIPT");
    operatorReviewNotice[id]=receipt.status==="REVIEWED_UNVERIFIED"
-    ?"You marked this chat attempt reviewed. ChatGPT delivery, reply and QA remain unverified."
-    :"No pending attempt was found. The ChatGPT reply remains unverified.";
+    ?"You marked this chat attempt reviewed. chat delivery, reply and QA remain unverified."
+    :"No pending attempt was found. The chat reply remains unverified.";
    operatorAttemptStatus[id]="NO_PENDING";
   }catch{
    operatorReviewNotice[id]="Review could not be confirmed. The previous send may remain held; inspect the original chat and do not retry the prompt.";
@@ -1291,7 +1291,7 @@
   delete manualDrafts[id];
   delete manualDraftNotices[id];
   delete manualReplies[id];delete nextActions[id];
-  continuationNotices[id]="Draft closed by operator; ChatGPT result and QA not certified.";
+  continuationNotices[id]="Draft closed by operator; chat result and QA not certified.";
  }
   function checkRollover(r:RolloverStatus,id:string):boolean{
   return r?.source==="NATIVE_OPERATOR_CHAT_ROLLOVER"&&r.workspaceId===id&&
@@ -1365,12 +1365,12 @@
     :action==="CANCEL_ROLLOVER"
     ?"New Chat preparation cancelled. This does not undo a confirmed-full chat."
     :r.state==="ESTIMATE_CAP_HOLD"
-    ?"Reported estimate reached 4M. Native Send once is blocked and New Chat preparation is active; no official ChatGPT limit was measured."
+    ?"Reported estimate reached 4M. Native Send once is blocked and New Chat preparation is active; no official chat service limit was measured."
     :r.state==="ROLLOVER_DUE"
     ?"Reported estimate reached 3.6M. Prepare New Chat and reconcile the GitHub checkpoint before the 4M planning stop."
     :r.state==="LONG_CHAT_ADVISORY"
     ?"Reported estimate reached 3.2M. Review the checkpoint; plan rollover before 4M."
-    :"Token estimate saved locally; official ChatGPT limits remain unknown.";
+    :"Token estimate saved locally; official chat service limits remain unknown.";
    return true;
   }catch{
    rolloverNotices[id]="Update not confirmed. Refresh the chat status before further action.";
@@ -1394,19 +1394,19 @@
    "Repository: https://github.com/"+repo+"\nBranch: "+branch:
    "Repository/branch: recover from the approved goal or request missing scope.";
   const request=[
-   "Prepare ONE new ordinary ChatGPT chat resume bootstrap for workspace "+id+".",
-   "The previous ChatGPT conversation is being deliberately rolled over (it may be long or full). Do not send new prompts to that old chat.",
+   "Prepare ONE new ordinary chat resume bootstrap for workspace "+id+".",
+   "The previous conversation is being deliberately rolled over (it may be long or full). Do not send new prompts to that old chat.",
    source,
    "Recover the existing native-approved goal where available; do not invent goal, approval, source or QA.",
    "Read repository rules, the active canonical project status, verify current HEAD and reconcile unresolved work against decisions.",
-   "Return a copyable first ChatGPT prompt with goal, exact source references, accepted constraints and one unfinished step.",
+   "Return a copyable first chat prompt with goal, exact source references, accepted constraints and one unfinished step.",
    "If important context is missing, report a HOLD. Do not perform implementation, send prompts or alter permissions in this preparation."
   ].join("\n");
   codexRecoveryRequests[id]=request;
   try{
    if(!navigator.clipboard?.writeText)throw Error("NO_CLIPBOARD");
    await navigator.clipboard.writeText(request);
-   rolloverNotices[id]="Recovery request copied. Review it in Codex, open a new persistent ChatGPT chat, then save that new chat link.";
+   rolloverNotices[id]="Recovery request copied. Review it in Codex, open a new persistent chat, then save that new chat link.";
   }catch{
    rolloverNotices[id]="Copy the recovery request displayed below and submit it to Codex for review.";
   }
@@ -1443,7 +1443,7 @@
    const opened=await tabAction("open_support_tab",undefined,old);
    if(opened&&tabs[id]?.activeTab&&tabs[id].activeTab!=="main"){
     cleanupReviewTab[id]=tabs[id].activeTab;
-    cleanupNotice[id]="Old chat review tab opened. Delete only Chat A in ChatGPT, then report the result here.";
+    cleanupNotice[id]="Old chat review tab opened. Delete only Chat A in the chat service, then report the result here.";
    }else{
     cleanupNotice[id]="Review approved, but opening Chat A failed. Copy its exact link below and open it manually; no chat was deleted.";
    }
@@ -1458,7 +1458,7 @@
   try{
    if(!navigator.clipboard?.writeText)throw Error("CLIPBOARD_UNAVAILABLE");
    await navigator.clipboard.writeText(old);
-   cleanupNotice[id]="Exact old-chat link copied. Review the destination before choosing Delete in ChatGPT.";
+   cleanupNotice[id]="Exact old-chat link copied. Review the destination before choosing Delete in the chat service.";
   }catch{cleanupNotice[id]="Copy the old-chat URL shown below manually.";}
  }
  async function settlePreviousChatCleanup(action:"REPORTED_DELETED"|"KEEP"){
@@ -1489,7 +1489,7 @@
    // Never close an unrelated supporting tab after a slot has been
    // reused or navigated to another site. The tab registry checks the
    // active view and the native location must still be Chat A (or its
-   // ChatGPT home redirect following manual deletion).
+   // Chat home redirect following manual deletion).
    if(r.status==="OPERATOR_REPORTED_DELETED"&&reviewTab&&
       workspaceState.selectedId===id&&tabs[id]?.activeTab===reviewTab&&
       tabs[id]?.tabs.includes(reviewTab)){
@@ -1508,7 +1508,7 @@
    }
    void refreshRolloverStatus(id);
   }catch{
-   cleanupNotice[id]="Cleanup outcome unknown or held. Inspect the original ChatGPT history; do not repeat any deletion automatically.";
+   cleanupNotice[id]="Cleanup outcome unknown or held. Inspect the original chat service history; do not repeat any deletion automatically.";
   }finally{cleanupBusy[id]=false;}
  }
  async function refreshBookmark(id:string){
@@ -1546,8 +1546,8 @@
     :reason.includes("CHAT_CLEANUP_OUTBOX_PENDING")
     ?"Unresolved workspace effects block changing chats. Reconcile the outbox first."
     :reason.includes("BOOKMARK_PAGE_CHANGED")
-    ?"The ChatGPT page changed during binding. Return to the intended chat and save its link again."
-    :"Open an ordinary ChatGPT conversation before saving its link.";
+    ?"The chat page changed during binding. Return to the intended chat and save its link again."
+    :"Open an ordinary conversation before saving its link.";
   }finally{bookmarkBusy=false;}
  }
  async function reopenChatBookmark(){
@@ -1557,11 +1557,11 @@
    const receipt=await invoke<{status:string}>("restore_chat_bookmark",{workspaceId:id});
    embeddedErrors[id]="";
    chatNotices[id]=receipt.status==="ALREADY_DISPLAYED"
-    ?"Saved conversation address is displayed; ChatGPT session not verified."
-    :"Opening the saved address. Confirm the chat/account in ChatGPT.";
+    ?"Saved conversation address is displayed; chat session not verified."
+    :"Opening the saved address. Confirm the chat/account in the chat service.";
   }catch{
    chatNotices[id]="";
-   embeddedErrors[id]="Cannot reopen here: close the active page or open ChatGPT home first.";
+   embeddedErrors[id]="Cannot reopen here: close the active page or open Chat home first.";
   }finally{bookmarkBusy=false;}
  }
  async function forgetChatBookmark(){
@@ -1571,7 +1571,7 @@
    await invoke("forget_chat_bookmark",{workspaceId:id});
    bookmarkAvailable[id]=false;
    embeddedErrors[id]="";
-   chatNotices[id]="Local bookmark forgotten. ChatGPT conversation remains in your account.";
+   chatNotices[id]="Local bookmark forgotten. conversation remains in your account.";
     delete rolloverStatuses[id];delete rolloverNotices[id];
   }catch{
    chatNotices[id]="";
@@ -1702,7 +1702,7 @@
    if(next.expired){
     delete chatWatching[next.workspaceId];
     responseHints[next.workspaceId]="UNKNOWN";
-    chatWatchNotice[next.workspaceId]="Monitoring time limit reached. Review ChatGPT before the next action.";
+    chatWatchNotice[next.workspaceId]="Monitoring time limit reached. Review the chat before the next action.";
     refreshChatWatchTimer();
     return;
    }
@@ -1902,7 +1902,7 @@
     {#if mountedSlots.includes(current.id)&&showBrowserControls}
      <div class="lp-browser-tabs" aria-label="Browser tabs">
       <button type="button" class:active={(tabs[current.id]?.activeTab??"main")==="main"}
-       disabled={tabBusy[current.id]} onclick={()=>tabAction("select_browser_tab","main")}><span aria-hidden="true">▣</span> ChatGPT · Main</button>
+       disabled={tabBusy[current.id]} onclick={()=>tabAction("select_browser_tab","main")}><span aria-hidden="true">▣</span> Chat · Main</button>
       {#each tabs[current.id]?.tabs??[] as tabId (tabId)}
        <div class="lp-browser-tab-item">
         <button type="button" class:active={tabs[current.id]?.activeTab===tabId}
@@ -1929,12 +1929,12 @@
       <button type="button" class="lp-browser-chrome-button" aria-label="Go back" title="Back" onclick={()=>browserAction("back")}>←</button>
       <button type="button" class="lp-browser-chrome-button" aria-label="Go forward" title="Forward" onclick={()=>browserAction("forward")}>→</button>
       <button type="button" class="lp-browser-chrome-button" aria-label="Reload page" title="Reload" onclick={()=>browserAction("reload")}>↻</button>
-      <button type="button" class="lp-browser-chrome-button lp-browser-home" aria-label="Return to ChatGPT main tab" title="ChatGPT home" disabled={(tabs[current.id]?.activeTab??"main")==="main"||tabBusy[current.id]} onclick={()=>tabAction("select_browser_tab","main")}>⌂</button>
+      <button type="button" class="lp-browser-chrome-button lp-browser-home" aria-label="Return to main chat tab" title="Chat home" disabled={(tabs[current.id]?.activeTab??"main")==="main"||tabBusy[current.id]} onclick={()=>tabAction("select_browser_tab","main")}>⌂</button>
       <form class="lp-browser-address lp-browser-omnibox" onsubmit={openAddress}>
        <input aria-label="Search or enter a web address" placeholder="Search or enter an address" bind:this={addressInput} bind:value={browserAddresses[current.id]} maxlength="2048" disabled={mounting}/>
        <button class="lp-browser-chrome-button" type="submit" aria-label="Go to address" title="Go" disabled={mounting||!browserAddresses[current.id]?.trim()}>↵</button>
       </form>
-      <button type="button" class="lp-browser-chrome-button lp-browser-star" aria-label={(tabs[current.id]?.activeTab??"main")==="main"?"Save ChatGPT link":"Bookmark this page"} title={(tabs[current.id]?.activeTab??"main")==="main"?"Save ChatGPT link":"Bookmark this page"} disabled={bookmarkBusy||bookmarkListBusy[current.id]||mounting} onclick={()=>{if((tabs[current.id]?.activeTab??"main")==="main")void saveChatBookmark();else void addCurrentBookmark();}}>☆</button>
+      <button type="button" class="lp-browser-chrome-button lp-browser-star" aria-label={(tabs[current.id]?.activeTab??"main")==="main"?"Save chat link":"Bookmark this page"} title={(tabs[current.id]?.activeTab??"main")==="main"?"Save chat link":"Bookmark this page"} disabled={bookmarkBusy||bookmarkListBusy[current.id]||mounting} onclick={()=>{if((tabs[current.id]?.activeTab??"main")==="main")void saveChatBookmark();else void addCurrentBookmark();}}>☆</button>
       <button type="button" class="lp-browser-chrome-button lp-browser-more" aria-label="Browser menu" aria-expanded={browserPanel[current.id]==="menu"} aria-controls="lp-browser-tool-panel" title="Browser menu" onclick={()=>toggleBrowserPanel("menu")}>⋮</button>
      </div>
     {/if}
@@ -1982,7 +1982,7 @@
     <div class="lp-browser-page" bind:this={viewerElement}>
      {#if !mountedSlots.includes(current.id)}
       <div class="lp-empty">
-       <button type="button" class="lp-focus-button" disabled={!nativeDesktop||mounting||bookmarkBusy} onclick={()=>openLocalPreview()}>Open ChatGPT</button>
+       <button type="button" class="lp-focus-button" disabled={!nativeDesktop||mounting||bookmarkBusy} onclick={()=>openLocalPreview()}>Open Chat</button>
        {#if bookmarkAvailable[current.id]}
         <button type="button" class="lp-focus-button" disabled={!nativeDesktop||mounting||bookmarkBusy} onclick={reopenChatBookmark}>Reopen saved conversation</button>
        {/if}
@@ -2032,9 +2032,9 @@
         <div class="lp-browser-activity-section">
         <section class="lp-chat-rollover" aria-label="Conversation continuity">
          <strong>Conversation controls</strong>
-         <p>Native bookmark, token estimate and New Chat handoff. ChatGPT does not expose a verified remaining-thread capacity here.</p>
+         <p>Native bookmark, token estimate and New Chat handoff. The chat service does not expose a verified remaining-thread capacity here.</p>
          {#if rolloverStatuses[current.id]?.estimatedTokens}
-          <span>Reported ~{rolloverStatuses[current.id]?.estimatedTokens?.toLocaleString("en-US")} tokens · 4M planning stop (not an official ChatGPT limit)</span>
+          <span>Reported ~{rolloverStatuses[current.id]?.estimatedTokens?.toLocaleString("en-US")} tokens · 4M planning stop (not an official chat service limit)</span>
          {/if}
          {#if bookmarkAvailable[current.id]&&rolloverStatuses[current.id]?.state!=="UNBOUND"}
           <div class="lp-chat-rollover-actions">
@@ -2060,7 +2060,7 @@
             {/if}
            {/if}
           </div>
-          <p>Operator-reported estimate: 3.2M checkpoint advisory · 3.6M prepare New Chat · 4M native Send once hold. A 4M report prepares rollover but never switches/deletes ChatGPT chats. To correct a false estimate, save a lower value then cancel preparation. These are planning thresholds, not official model limits. Mark Full only after an actual full-chat warning.</p>
+          <p>Operator-reported estimate: 3.2M checkpoint advisory · 3.6M prepare New Chat · 4M native Send once hold. A 4M report prepares rollover but never switches/deletes chats. To correct a false estimate, save a lower value then cancel preparation. These are planning thresholds, not official model limits. Mark Full only after an actual full-chat warning.</p>
           <button class="lp-focus-button" type="button"
            disabled={!!rolloverBusy[current.id]||!!operatorSending[current.id]||
             rolloverStatuses[current.id]?.cleanupState==="PENDING_REVIEW"}
@@ -2076,7 +2076,7 @@
          {#if rolloverStatuses[current.id]?.cleanupState==="PENDING_REVIEW"}
           <section class="lp-chat-cleanup" aria-label="Previous chat cleanup">
            <strong>Previous Chat Cleanup</strong>
-           <p>Chat B is bookmarked. First review the GitHub checkpoint, decisions and pending work. Deletion of old Chat A is manual in ChatGPT.</p>
+           <p>Chat B is bookmarked. First review the GitHub checkpoint, decisions and pending work. Deletion of old Chat A is manual in the chat service.</p>
            <button class="lp-focus-button" type="button"
             disabled={!nativeDesktop||!!cleanupBusy[current.id]||
               !!operatorSending[current.id]||!!operatorAttemptBusy[current.id]||
@@ -2090,7 +2090,7 @@
             <p>Old chat: <code>{cleanupReviewUrl[current.id]}</code></p>
             <button class="lp-focus-button" type="button"
               onclick={copyReviewedOldChatUrl}>Copy old chat link</button>
-            <p>In ChatGPT, open the old chat's menu (•••), choose Delete, then confirm. Chat B stays in the protected main tab.</p>
+            <p>In the chat service, open the old chat's menu (•••), choose Delete, then confirm. Chat B stays in the protected main tab.</p>
             <div class="lp-chat-rollover-actions">
              <button class="lp-focus-button" type="button"
               disabled={!!cleanupBusy[current.id]}
@@ -2106,20 +2106,20 @@
         <p class="lp-chat-notice" role="status">{continuationNotices[current.id]}</p>
        {/if}
        {#if manualDrafts[current.id]}
-        <section class="lp-manual-handoff" aria-label="Manual ChatGPT handoff">
+        <section class="lp-manual-handoff" aria-label="Manual chat handoff">
          <div class="lp-manual-handoff-header">
-          <strong>Manual ChatGPT handoff</strong>
+          <strong>Manual chat handoff</strong>
           <div class="lp-manual-handoff-actions">
            <button class="lp-focus-button" type="button" disabled={!nativeDesktop||mounting||operatorSending[current.id]||continuationBusy[current.id]||!mountedSlots.includes(current.id)||!bookmarkAvailable[current.id]||rolloverStatuses[current.id]?.sendBlocked===true} onclick={sendReviewedDraftOnce}>Send once</button>
            <button class="lp-focus-button" type="button" onclick={copyManualDraft}>Copy draft</button>
            <button class="lp-focus-button" type="button" disabled={continuationBusy[current.id]||operatorSending[current.id]} onclick={dismissManualDraft}>Close draft</button>
           </div>
          </div>
-         <p>Unverified MCP client content. Review its scope before sending once or copying. Save the exact existing ChatGPT conversation link first; sending is bound to that link. Login, delivery and results are not verified.</p>
-         <textarea bind:this={manualDraftArea} aria-label="Review and copy ChatGPT handoff draft" readonly value={manualDrafts[current.id]} rows="3"></textarea>
+         <p>Unverified MCP client content. Review its scope before sending once or copying. Save the exact existing conversation link first; sending is bound to that link. Login, delivery and results are not verified.</p>
+         <textarea bind:this={manualDraftArea} aria-label="Review and copy chat service handoff draft" readonly value={manualDrafts[current.id]} rows="3"></textarea>
          {#if manualDraftNotices[current.id]}<p role="status">{manualDraftNotices[current.id]}</p>{/if}
          <div class="lp-operator-response" aria-label="Manual response continuation">
-          <label for="lp-operator-reply">ChatGPT reply (pasted by operator)</label>
+          <label for="lp-operator-reply">Chat reply (pasted by operator)</label>
           <textarea id="lp-operator-reply" bind:value={manualReplies[current.id]} maxlength="16000" rows="3" placeholder="Paste reply. Codex review holds above 3,000 UTF-8 bytes; manual review remains available."></textarea>
           <label for="lp-operator-next">Follow-up instruction (review required; optional)</label>
           <input id="lp-operator-next" bind:value={nextActions[current.id]} maxlength="800" placeholder="Paste a reviewed Codex suggestion, or leave blank for clarification." />
@@ -2131,9 +2131,9 @@
         </div>
         {#if mountedSlots.includes(current.id) &&
           ["REVIEW_REQUIRED","AMBIGUOUS_HOLD","UNKNOWN"].includes(operatorAttemptStatus[current.id]??"")}
-         <section class="lp-work-attention" aria-label="Pending ChatGPT send review" role="status">
+         <section class="lp-work-attention" aria-label="Pending chat send review" role="status">
           {#if operatorAttemptStatus[current.id]==="REVIEW_REQUIRED"}
-           <p>Review the original ChatGPT conversation before continuing. Sending is not verified.</p>
+           <p>Review the original conversation before continuing. Sending is not verified.</p>
            <button type="button" class="lp-focus-button"
             disabled={!nativeDesktop||!bookmarkAvailable[current.id]||
              !!operatorReviewBusy[current.id]||!!operatorSending[current.id]||
@@ -2182,7 +2182,7 @@
             ?"Review required":operatorAttemptStatus[current.id]==="NO_PENDING"
             ?"No pending attempt":operatorAttemptStatus[current.id]==="AMBIGUOUS_HOLD"
             ?"Recovery required":operatorAttemptStatus[current.id]==="UNKNOWN"
-            ?"Status unavailable":"Not checked"} (local record, not ChatGPT delivery proof)</span>
+            ?"Status unavailable":"Not checked"} (local record, not chat delivery proof)</span>
           <button type="button" class="lp-focus-button"
             disabled={!!operatorAttemptBusy[current.id]}
             onclick={()=>refreshOperatorAttemptStatus(current.id)}>Refresh send status</button>
@@ -2223,12 +2223,12 @@
         <span>{goalLifecycle.nextAction}</span>
         <span>Goal approval: {goalLifecycle.goalApproval}; Chat identity: {goalLifecycle.chatIdentity};
          Source: {goalLifecycle.sourceEvidence}; QA: {goalLifecycle.qa}.</span>
-        <span>Display only: no goal approval, verified ChatGPT result or next prompt authorization.</span>
+        <span>Display only: no goal approval, verified chat result or next prompt authorization.</span>
        </section>
         </div>
-        <details class="lp-browser-detail"><summary>ChatGPT conversation link</summary>
+        <details class="lp-browser-detail"><summary>conversation link</summary>
       {#if mountedSlots.includes(current.id)}
-       <div class="lp-chat-bookmark-actions" aria-label="ChatGPT conversation bookmarks">
+       <div class="lp-chat-bookmark-actions" aria-label="Chat bookmarks">
         <button class="lp-focus-button" type="button" disabled={bookmarkBusy||mounting} onclick={saveChatBookmark}>Save chat link</button>
         {#if bookmarkAvailable[current.id]}
          <button class="lp-focus-button" type="button" disabled={bookmarkBusy||mounting} onclick={reopenChatBookmark}>Reopen saved</button>
@@ -2244,7 +2244,7 @@
         <button type="button" class="lp-focus-button" disabled={nativeCodexGoalBusy||!nativeDesktop}
          onclick={refreshNativeCodexGoals}>Refresh goal status</button>
        </div>
-       <span>Runs are app-wide, not linked to this ChatGPT conversation. Task results and recorded local checks are not independent QA or final acceptance.</span>
+       <span>Runs are app-wide, not linked to this conversation. Task results and recorded local checks are not independent QA or final acceptance.</span>
        {#each nativeCodexGoals as run (run.runId)}
         <p><code>{run.runId}</code> · {run.mode} · {run.state}
          · checkpoint {run.checkpointRevision} · {run.tasks.length}/{run.taskCount} task records</p>
@@ -2252,7 +2252,7 @@
          <button type="button" class="lp-focus-button"
           disabled={!nativeDesktop||!mountedSlots.includes(current.id)||
             !bookmarkAvailable[current.id]||!!pluginPreflightBusy[current.id]}
-          onclick={()=>checkPluginGoalScope(run.runId)}>Check ChatGPT plugin scope</button>
+          onclick={()=>checkPluginGoalScope(run.runId)}>Check chat plugin scope</button>
         {/if}
         {#each run.tasks as task (task.id)}
          <p>{task.id}: {task.state} · local check: {task.recordedCheck}
@@ -2268,7 +2268,7 @@
         <span role="status">Run {pluginPreflightRun[current.id]}:
          {pluginPreflightNotice[current.id]}</span>
        {/if}
-       <span>Plugin scope check is read-only. It cannot link OAuth, issue a binding code or send a ChatGPT message.</span>
+       <span>Plugin scope check is read-only. It cannot link OAuth, issue a binding code or send a chat message.</span>
       </section>
       <section class="lp-public-github" aria-label="Public GitHub repository progress">
        <strong>Public GitHub progress</strong>
@@ -2283,7 +2283,7 @@
          <p>HEAD: <code>{githubResults[current.id].headSha}</code></p>
         {/if}
         {#if githubResults[current.id].commits?.length}
-         <p>{githubResults[current.id].commits?.length} new commit(s) since the saved session baseline. Review required; this does not prove ChatGPT completion.</p>
+         <p>{githubResults[current.id].commits?.length} new commit(s) since the saved session baseline. Review required; this does not prove chat service completion.</p>
         {/if}
        {/if}
       </section>
@@ -2299,7 +2299,7 @@
          <p>One explicitly approved public HTTPS supporting tab only. Choose
           whether this one-time grant can be consumed by the local desktop or the
           authenticated workspace MCP/CLI owner. Page labels may contain private
-          data: do not approve account pages or sensitive sites. ChatGPT main is excluded.</p>
+          data: do not approve account pages or sensitive sites. The main chat tab is excluded.</p>
          <p>Eligible site: <strong>{observationStatus[current.id]?.eligibleOrigin??"Not available — refresh status"}</strong></p>
          <div class="lp-browser-observation-tools">
           <button type="button" class="lp-focus-button"

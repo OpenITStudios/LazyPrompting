@@ -7,7 +7,7 @@
 
 ## Product terminology scope
 
-The operator approved neutral product terminology on 5 December 2026. This increment normalizes the primary product documentation and local policy; remaining UI text, internal paths, source symbols and documentation consumers require coordinated review before renaming. Preserve external protocol/origin literals, shared-standard identities, original evidence, existing behavior and all holds. No provider expansion or runtime authorization is implied.
+The operator approved neutral product terminology on 5 December 2026. This increment normalizes the primary product documentation, local policy, desktop controller labels and messages, native manual handoff/bookmark text and chat-goal widget notices; remaining UI text, internal paths, source symbols and documentation consumers require coordinated review before renaming. Preserve external protocol/origin literals, shared-standard identities, original evidence, existing behavior and all holds. No provider expansion or runtime authorization is implied.
 
 ## Selected product and holds
 
