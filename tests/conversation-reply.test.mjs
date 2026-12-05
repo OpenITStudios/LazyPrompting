@@ -181,7 +181,7 @@ test("authorized host reasoning hook is one-shot, advisory, and optional",async(
   responseId:"response-01",contextRevision:2};let calls=0;
  const result=await reviewConversationWithHost({context:c,analyze:async({brief,inputFingerprint})=>{
   calls++;
-  assert.match(brief,/unverified ChatGPT reply/);
+  assert.match(brief,/unverified chat reply/);
   return {inputFingerprint,
    replyAnchor:c.latestReply.slice(0,Math.min(90,c.latestReply.length)),
    replyKind:"PROPOSAL",alignment:"NEEDS_REVISION",

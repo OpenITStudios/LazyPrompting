@@ -1,6 +1,6 @@
 import {verifyGoalContract} from "../supervisor/goal-contract.mjs";
 
-// Advisory only. Native authorization, independent QA and ChatGPT final-turn
+// Advisory only. Native authorization, independent QA and chat final-turn
 // receipt remain separate. Never dispatch, infer semantic alignment, or mark DONE.
 const DIGEST=/^[a-f0-9]{64}$/;
 const hold=(reason,status="REVIEW_REQUIRED")=>({

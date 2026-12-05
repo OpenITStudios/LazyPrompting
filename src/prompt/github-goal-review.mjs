@@ -1,7 +1,7 @@
 import {evaluateContinuation} from '../supervisor/decision-engine.mjs';
 
 // Read-only join of existing workspace, prompt outbox, trusted turn evidence,
-// and SHA-pinned GitHub progress. Not a ChatGPT transport or dispatch authority.
+// and SHA-pinned GitHub progress. Not a chat transport or dispatch authority.
 const WS=/^workspace-(0[1-9]|10)$/;
 const ID=/^[A-Za-z0-9:_-]{1,128}$/;
 const SHA=/^[a-f0-9]{40}$/;
@@ -35,7 +35,7 @@ export class GitHubGoalReview {
     try{return await this.#inspect({workspaceId,proposal,receipt,maxCommits});}
     catch{return result('BLOCKED','REVIEW_HOST_UNAVAILABLE');}
   }
-  // Source progress is visible even when the ChatGPT final turn is unknown.
+  // Source progress is visible even when the final chat turn is unknown.
   // This is a read-only diagnostic, not a completion decision or send gate.
   async inspectSourceProgress({workspaceId,maxCommits=32}={}){
     if(!WS.test(workspaceId??'')||!Number.isSafeInteger(maxCommits)||
@@ -142,7 +142,7 @@ export class GitHubGoalReview {
     const project={repository:w.repository,branch:w.branch,headSha:progress.headSha,
       baseSha:w.headSha,commits:progress.commits.map(c=>({sha:c.sha,summary:c.summary})),
       changed:progress.changed,qa:'NOT_EXECUTED',acceptancePassed:false};
-    // GitHub commits alone are not ChatGPT's last answer, QA evidence, or
+    // GitHub commits alone are not the chat host's last answer, QA evidence, or
     // permission to advance. Return compact diff pointers for Codex review.
     if(!receipt)return result('REVIEW_REQUIRED','TRUSTED_MILESTONE_RECEIPT_MISSING',
       {source:project});
