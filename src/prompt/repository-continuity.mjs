@@ -1,5 +1,5 @@
 // Repo-first continuity: only verified source metadata may authorize a resume prompt.
-// ChatGPT, not LazyPrompting, reads and writes the target repository.
+// The selected chat host, not LazyPrompting, reads and writes the target repository.
 const SHA=/^[a-f0-9]{40}$/;
 const REPO=/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
 const BRANCH=/^[A-Za-z0-9._/-]{1,200}$/;
@@ -42,7 +42,7 @@ export function buildRepositoryResumePrompt(verified){
   "If HEAD differs from the checkpoint, reconcile changes before proceeding.",
   "Preserve approved scope, constraints, and previous decisions recorded in the repository.",
   "Next recorded action: "+verified.nextAction,
-  "Perform one bounded useful next step using ChatGPT's own authorized tools.",
+  "Perform one bounded useful next step using your own authorized tools.",
   "Update the canonical repository status and commit relevant work before the next handoff when authorized.",
   "Report commit SHA and evidence; never claim tests passed unless executed.",
   "Do not delete or overwrite the previous chat; stop if permissions or context are uncertain."

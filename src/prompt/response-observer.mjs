@@ -1,4 +1,4 @@
-// Host-authenticated response observation, not text-only inference or ChatGPT Web scraping.
+// Host-authenticated response observation, not text-only inference or scraping the selected chat website.
 export const MAX_RESPONSE_TEXT=16000; // Existing bound; never silently truncate.
 export class ResponseObserver {
  constructor({outbox,observeResponse,verifySession,evaluationQueue=null}={}){

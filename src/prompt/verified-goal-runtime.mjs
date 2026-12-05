@@ -23,7 +23,7 @@ const hold=(reason)=>({status:'BLOCKED',reason,nextPromptAllowed:false});
 
 // Compact, read-only continuation projection. A matching state key helps a
 // trusted client avoid retransmitting unchanged context; it is NOT a grant,
-// a verified GitHub HEAD or a cached ChatGPT identity/receipt.
+// a verified GitHub HEAD or a cached chat identity/receipt.
 function projectContinuation({workspaceId,checkpoint,registry,knownStateKey=null}={}){
  const blocked=reason=>({source:'CANONICAL_GOAL_CONTINUATION',...hold(reason),
   workspaceId,trackedStateUnchanged:false,stateKey:null,
@@ -59,7 +59,7 @@ function projectContinuation({workspaceId,checkpoint,registry,knownStateKey=null
  };
  const stateKey=createHash('sha256').update(JSON.stringify(revision)).digest('hex');
  // Never transform a recorded phase or a model-supplied stateKey into
- // permission for a next prompt. ChatGPT identity and QA remain unverified.
+ // permission for a next prompt. Chat identity and QA remain unverified.
  const reviewDue=checkpoint.phase==='RECONCILE_REQUIRED'||
    checkpoint.phase==='DISPATCH_PENDING';
  const waiting=checkpoint.phase==='WAITING'&&

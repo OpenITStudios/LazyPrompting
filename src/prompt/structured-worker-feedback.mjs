@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 
 // Verified, bounded feedback from an authorized *agent host*. This is NOT
-// an adapter to ChatGPT's consumer Web UI, a page scraper, or permission to send.
+// an adapter to the selected consumer chat UI, a page scraper, or permission to send.
 const ID=/^[A-Za-z0-9:_-]{1,128}$/;
 const SHA=/^[a-f0-9]{40}$/;
 const WORKSPACE=/^workspace-(0[1-9]|10)$/;

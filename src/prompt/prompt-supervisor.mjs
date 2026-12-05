@@ -1,10 +1,10 @@
 import {prepareConversationReply} from "./conversation-reply.mjs";
 
 // Prompt-only control plane: never performs repository writes or browser scraping.
-// ChatGPT is the worker; responses are untrusted observations, not execution proof.
+// The selected chat host is the worker; responses are untrusted observations, not execution proof.
 const ID=/^[A-Za-z0-9:_-]{1,128}$/;
 const allowed=new Set(["READY","PAUSED","WAITING","BLOCKED","STOPPED"]);
-// ChatGPT Prompting Contract v1. One deterministic owner for prompt
+// Extension Prompting Contract v1. One deterministic owner for prompt
 // construction and quality. Task-type/depth metadata changes wording only;
 // it can never upgrade a workspace, receipt, permission or STOP state.
 const MAX_PROMPT_BYTES=12000;
@@ -116,7 +116,7 @@ export function planNextPrompt({workspace,observation}={}){
    inputFingerprint:proposal.inputFingerprint,
    operatorReviewRequired:true,sent:false,qa:"NOT_EXECUTED",nextPromptAllowed:false};
  }
- // A consumer ChatGPT follow-up cannot be generated from a completion
+ // A consumer chat follow-up cannot be generated from a completion
  // flag alone. Codex-local read-only planning is a different workflow.
  if(workspace.kind!=="localCodex")
   return deny("REVIEW_REQUIRED","CHATGPT_REPLY_REVIEW_REQUIRED");
