@@ -55,7 +55,7 @@ Persist `task_id` **before** dispatch; after restart reconcile transport state b
 - Event completion signals first; capped polling only for missing event delivery.
 
 ## Acceptance
-Before runtime implementation: frozen fixture cases must show correct STOP/PAUSE, QA repair, stale SHA rejection, duplicate prevention, context preservation, no-progress stop, and zero model calls for deterministic cases. Full integration and ChatGPT-Web compatibility remain unverified.
+Before runtime implementation: frozen fixture cases must show correct STOP/PAUSE, QA repair, stale SHA rejection, duplicate prevention, context preservation, no-progress stop, and zero model calls for deterministic cases. Full integration and chat website compatibility remain unverified.
 
 ## Transport boundary
-Official supported Codex/API tools are candidates for unattended operation. Lightpanda can be evaluated as a web-navigation adapter independently; it is **not** authorized to scrape ChatGPT Web output or automate unsupported access.
+Official supported Codex/API tools are candidates for unattended operation. Lightpanda can be evaluated as a web-navigation adapter independently; it is **not** authorized to scrape chat website output or automate unsupported access.

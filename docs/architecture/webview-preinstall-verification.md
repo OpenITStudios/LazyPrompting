@@ -1,7 +1,7 @@
 # WebView pre-install verification plan
 
 ## Decision boundary
-Tauri's system WebView is a provisional visual provider, not a proven ChatGPT session transport. Windows WebView2, macOS WKWebView and Linux WebKitGTK differ in profile storage, process model and API behavior. Do not assume that login persistence or ten views are equivalent across platforms.
+Tauri's system WebView is a provisional visual provider, not a proven chat session transport. Windows WebView2, macOS WKWebView and Linux WebKitGTK differ in profile storage, process model and API behavior. Do not assume that login persistence or ten views are equivalent across platforms.
 
 ## Target experiment (requires explicit authorization)
 1. Confirm platform, installed system runtime and its update owner without installing a new browser.

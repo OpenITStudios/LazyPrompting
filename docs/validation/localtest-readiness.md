@@ -25,11 +25,11 @@ The remaining sections preserve previous procedures and evidence at their origin
 | Signed staged Windows gateway (Node 24.14.1 and license) | Staged from the reviewed source; `npm run preflight:gateway-stage` returned `SOURCE_STAGE_VERIFIED` for 29 files | `EXECUTED_TEST_PASS` for that SHA |
 | NSIS installer, installed WebView2 and MCP named-pipe | Debug x64 installer built and installed; installed MCP answered discovery, ten browser slots and browser navigation; no child process or pipe leaked after exit | `EXECUTED_TEST_PASS` for that SHA |
 | Real signed-in Codex final turn, operator approval, pause/resume/STOP | Five targeted ignored native tests passed with the signed-in CLI `0.167.0-alpha.3.2` and pinned WSL2 Lightpanda 1.0.3, including restart recovery of the exact turn | `EXECUTED_TEST_PASS` for the harness path; the **operator dialog** and an installed pause/resume session are still `NOT_VERIFIED` |
-| Ordinary ChatGPT Chat automation | Supported/authorized production transport and final-result handoff still unproven | `BLOCKED_BY_TRANSPORT` |
+| Ordinary persistent chat automation | Supported/authorized production transport and final-result handoff still unproven | `BLOCKED_BY_TRANSPORT` |
 
 **Localtest is appropriate as a controlled engineering experiment**, starting
 with build and launch on a disposable Windows environment. It is **not yet
-appropriate for daily use, external release, or unattended ChatGPT Chat
+appropriate for daily use, external release, or unattended persistent chat
 automation**.
 
 ## 2. Phase A — pin and execute source/native preflight
@@ -80,7 +80,7 @@ They exercise synthetic review candidates, stale native inbox bindings,
 mixed reply decisions and same-run native draft composition. They are
 not proof that a real Codex model interpreted a pasted response, that
 the installed Code Mode used the approved Windows lease, or that
-a ChatGPT consumer turn was authenticated.
+a consumer chat turn was authenticated.
 
 The existing targeted `test:conversation-reply`,
 `test:prompt-supervisor`, `test:prompt-budget-context` and
@@ -143,7 +143,7 @@ SHA-256 and full build log.
 
 Use a disposable local Windows user/profile and disposable test project;
 do not aim this smoke test at production repositories, signed-in
-consumer ChatGPT sessions or a valuable existing WebView2 profile.
+consumer chat sessions or a valuable existing WebView2 profile.
 
 **Pin check:** before the goal-run stage, the absolute
 `LAZYPROMPTING_CODEX_EXE` path must point to an intentionally
@@ -179,14 +179,14 @@ without invalidating unrelated source tests.
 recorded at the pinned SHA. Model-generated text, a fake Codex
 process or file presence alone is not native acceptance.
 
-## 5. Phase D — separate product/ChatGPT capability
+## 5. Phase D — separate live chat capability
 
 The desired ordinary/Personalized Temporary Chat worker is **not**
 made operational by the installer test. Consumer-Web unattended
 submission and response extraction are not an approved transport
 in this repository. A supported, permitted host result channel,
 account-specific capability checks, and independent live completion
-proof remain separate P0 gates. Until then, ChatGPT Chat automation
+proof remain separate P0 gates. Until then, persistent chat automation
 must stay disabled and review must return `REVIEW_REQUIRED` or
 operator handoff.
 
@@ -196,7 +196,7 @@ Stop if the Windows build/preflight fails, staging integrity is
 unconfirmed, native approval or requested scope cannot be proven,
 a different workspace/turn is targeted, an uncertain send is retried,
 STOP is ignored, profile data changes unexpectedly, or any test tries
-to automate consumer ChatGPT Web without independent approval.
+to automate consumer chat website without independent approval.
 
 Report the first failed gate, the exact command/exit code,
 the `Local` SHA, and sanitized host logs; do not silently change
@@ -229,7 +229,7 @@ that SHA only.
   `packaged_gateway_runs_an_approved_read_only_goal`,
   `private_wsl_browser_isolates_ten_workspaces` and
   `packaged_gateway_verifies_five_coding_worktrees`.
-- **Gate D still blocked.** Consumer ChatGPT Chat automation is not
+- **Gate D still blocked.** Consumer persistent chat automation is not
   enabled. The synthetic arithmetic probe reached a temporary HTTPS tunnel
   and answered MCP discovery and widget resource reads; that is a transport
   diagnostic for synthetic content only and is not consumer acceptance.
@@ -288,7 +288,7 @@ Pin the exact then-current `Local` HEAD; do not reuse old SHA receipts.
 |---|---|---|
 | Build | Run the repo's approved desktop Svelte and Windows Cargo build/test gates at the pinned SHA | API/compiler behavior unverified |
 | Tabs | 10 workspaces, at most 3 native supporting tabs each, shared intended profile, unique reservation, async WebView2 creation, recover from failed construction/close | Native deadlock, login and lifecycle proof |
-| UI/MCP/CLI | Confirm identical selected tab for desktop/installed MCP/CLI; deny main ChatGPT mutation, including MCP `open` to a different existing conversation; external `open` becomes a pending manual offer; recover after late UI startup; exact-URL accept/dismiss | An emitted event is not operator acceptance |
+| UI/MCP/CLI | Confirm identical selected tab for desktop/installed MCP/CLI; deny main chat mutation, including MCP `open` to a different existing conversation; external `open` becomes a pending manual offer; recover after late UI startup; exact-URL accept/dismiss | An emitted event is not operator acceptance |
 | Native Codex V1 results | Compare recent goal list and per-task checks with `goal_run.report`; reject base SHA, mode, ordered criterion, malformed terminal state and recorded-check mismatches; keep STOP precedence and private content excluded | Native scope/report reconciliation and installed Windows comparison not executed |
 | Navigation diagnosis | Run the existing `preflight:localtest` including root `test:desktop-browser-state` and desktop `test:browser-shortcuts`, then on disposable pages distinguish deliberate cancellation/redirect from offline, DNS and TLS failures. `IsSuccess=false` must remain `NAVIGATION_FAILED_UNCLASSIFIED` until a separately verified error code is available | Source assertions are authored, not executed; do not claim that every failure is a network outage |
 | Observation | Desktop-only versus MCP/CLI-only one-shot 60s grants; reject changed URL/tab/document/recipient, stale page, private labels and oversized tree; compare reorder/duplicate delta | Page-load Finished is not HTTP success |
@@ -296,7 +296,7 @@ Pin the exact then-current `Local` HEAD; do not reuse old SHA receipts.
 | Efficiency | Identical authorized fixture tasks at 1/4/10 workspaces; compare full/compact/delta using **total input/output model tokens per successful task**, calls, retries, elapsed time, RAM/CPU | Byte truncation does not prove cost savings |
 
 Promote results only after matching native host receipts and independent
-acceptance. Keep unattended ChatGPT consumer sending/extraction and
+acceptance. Keep unattended consumer chat sending/extraction and
 agent V2 write dispatch under their existing holds. Do not replace
 Windows proof with GitHub Actions, a cloud runner or another prototype.
 
@@ -320,7 +320,7 @@ durable unknown-turn hold and independent after-action observation.
 Check 1/2/5/10 workspaces, Chrome-style UI regression, RAM/CPU,
 actual token counts and site compatibility at the same source SHA.
 Do not replace this with GitHub Actions/cloud proof or claim an
-automatic ChatGPT consumer transport.
+automatic consumer chat transport.
 
 ## Deferred Lightpanda B2 grant acceptance (16 Nov 2026)
 
@@ -415,7 +415,7 @@ commit SHA; historical Windows PASS receipts do not apply.
 Until matched evidence is recorded, report **SOURCE_COMMITTED /
 TEST_AUTHORED_NOT_RUN** for the fixed fixture and
 **NOT_EXECUTED / DISABLED** for public-site AI browsing and
-unattended consumer ChatGPT Web automation. There is no installed
+unattended consumer chat website automation. There is no installed
 browser agent PASS on this current source.
 
 
@@ -427,7 +427,7 @@ Start from the [current runnable scenario matrix](windows-localtest-scenarios-20
 ### A. Prepare and pin one real Windows revision
 
 Use a disposable Windows account/profile and disposable
-test project, separate from valuable ChatGPT/WebView2
+test project, separate from valuable chat/WebView2
 profiles and production repositories. First review
 `AGENTS.md`, `GITHUB_RULES.md`,
 `.agent-standard/profile.json` and
@@ -520,7 +520,7 @@ In the installed app and disposable workspace:
    test navigation, saved `/c/<uuid>` chat link,
    switching tabs, the four public MCP tools
    and an approved bounded Code Mode read.
-   Confirm Code Mode cannot expose raw ChatGPT
+   Confirm Code Mode cannot expose raw chat
    responses, arbitrary page
    click or native action grant escape to MCP.
 2. On fixed localhost Lightpanda preview only,
@@ -533,7 +533,7 @@ In the installed app and disposable workspace:
    persisted result readback; unknown outcomes
    must stay `RECONCILE_REQUIRED` with
    **no repeat dispatch**.
-3. Test ordinary consumer ChatGPT **operator-
+3. Test ordinary consumer chat **operator-
    reviewed** `Send once` with the exact
    saved existing conversation. Check pending
    status, content-free adaptive monitoring,
@@ -571,7 +571,7 @@ secrets/profile data removed:
 | B | Test command + PASS/FAIL, Cargo/Svelte build logs, first source error |
 | C | Staging verification, real NSIS artifact SHA-256, installed MCP and launch |
 | D | Operator dialog/STOP, WebView2 and Lightpanda results, restart/holds, workspace isolation and CPU/RAM |
-| Product | Ordinary ChatGPT unattended answer retrieval remains BLOCKED by transport |
+| Product | Ordinary chat unattended answer retrieval remains BLOCKED by transport |
 
 **STOP the affected run immediately** on a mismatched
 SHA, failed auth/consent, credential leakage,

@@ -52,7 +52,7 @@ eq((await router.invoke('workspace_chat.fixture_submit',args('workspace-01','p',
 eq(dispatchCount,0,'no side effects on invalid requests');
 let first=await router.invoke('workspace_chat.fixture_submit',args());
 eq(first.status,'OK','first MCP fixture submission admitted');
-eq(first.structuredContent.hostActionAccepted,true,'native action accepted, not ChatGPT completion');
+eq(first.structuredContent.hostActionAccepted,true,'native action accepted, not chat completion');
 eq(first.structuredContent.cycle.phase,'SEND_ATTEMPTED','native action alone is not completion');
 eq(dispatchCount,1,'exactly one native dispatch');
 eq((await router.invoke('workspace_chat.fixture_submit',args())).code,
@@ -144,4 +144,4 @@ eq((await router.invoke('workspace_chat.fixture_submit',args('workspace-05','fiv
   'GATEWAY_CLOSED','closed router cannot send');
 await noHost.close();await failingRouter.close();await raceRouter.close();
 eq(verificationCount,2,'trusted verifier called exactly for eligible completed prompt');
-console.log('Fixture MCP/native-host contract: PASS ('+checks+' assertions; synthetic host, no WebView2 or ChatGPT)');
+console.log('Fixture MCP/native-host contract: PASS ('+checks+' assertions; synthetic host, no WebView2 or live chat host)');

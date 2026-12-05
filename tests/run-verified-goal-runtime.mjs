@@ -9,7 +9,7 @@ import {CheckpointStore} from '../src/supervisor/checkpoint-store.mjs';
 import {createGoalContract} from '../src/supervisor/goal-contract.mjs';
 
 // Full source composition over actual durable owners. External host, source
-// and QA evidence are synthetic; no ChatGPT and no network requests.
+// and QA evidence are synthetic; no live chat and no network requests.
 const BASE='a'.repeat(40),HEAD='b'.repeat(40),REPO='OpenITStudios/Example';
 let checks=0;
 const eq=(x,y,m)=>{assert.deepEqual(x,y,m);checks++};
@@ -117,7 +117,7 @@ async function fixture({missingReceipt=false,untrusted=false}={}){
  const f=await fixture();try{
   const progress=await f.make().sourceProgress({workspaceId:f.workspaceId,maxCommits:3});
   eq(progress.status,'SOURCE_OBSERVED','read-only source progress');
-  eq(progress.chatTurnVerified,false,'source progress cannot attest ChatGPT');
+  eq(progress.chatTurnVerified,false,'source progress cannot attest a chat turn');
   eq(progress.goalComplete,false,'source changes are not goal completion');
   eq(progress.source.qa,'NOT_EXECUTED','no invented QA');
   eq(progress.nextPromptAllowed,false,'no automatic next prompt');

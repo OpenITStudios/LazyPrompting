@@ -4,4 +4,4 @@ The pure Workspace Health Scheduler accepts up to ten isolated workspace/session
 
 CONTEXT_EXHAUSTED is a handoff candidate, not permission to create a chat. RATE_LIMITED waits; uncertain delivery reconciles; generating observes; missing/untrusted evidence pauses. A real scheduler must use authenticated host events, fairness rotation and durable outbox state; this module is not a host transport or automatic sender.
 
-ChatGPT owns task context and any repository work. LazyPrompting does not read user repositories. Source tests authored but not executed.
+The chat host owns task context and any repository work. LazyPrompting does not read user repositories. Source tests authored but not executed.

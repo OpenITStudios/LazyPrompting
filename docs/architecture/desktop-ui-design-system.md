@@ -37,7 +37,7 @@ Source reviewed and committed. Frontend build, screenshot-based visual QA, acces
 The approved topbar, LP brand, Connections, ten-workspace sidebar,
 Focus and closed-browser empty state are **unchanged**. The opened
 WebView2 viewer now has a tab row, a compact navigation/address row
-and a page surface occupying the remaining space. The ChatGPT Main
+and a page surface occupying the remaining space. The chat Main
 tab remains protected; supporting-tab cap stays at three.
 
 Existing history/bookmarks, downloads, permissions, tab sessions and
@@ -52,7 +52,7 @@ The existing ResizeObserver is the owner of native WebView2 bounds.
 UI switches require no AI/LLM call, new WebView, network polling,
 DOM extraction, data store, native effect or browser permission. Source
 preserves existing host checks, Codex V1, V2 deny policy, STOP,
-ChatGPT consumer transport restrictions and one-shot observation.
+Consumer chat transport restrictions and one-shot observation.
 
 **Visual/native gates (NOT_EXECUTED):** 1920/1366/1280/900 widths,
 compact 760/650/430, tab keyboard navigation, Ctrl+L/F/T,
@@ -63,4 +63,4 @@ and no unexpected scroll. Static layout fixtures are not visual QA.
 
 ## Low-end visual simplification — 19 November 2026
 
-A later operator request explicitly prioritizes performance over cosmetic elevation. The brand, readable dark theme, blue active selection, ten workspace identities, navigation, focus and Connections remain; only decorative shadows, blur, hover transitions and empty Closed ornaments are removed. This updates presentation details of the historical 10 November baseline without replacing its user workflows or using a generic emoji/logo. It does not change ChatGPT website content or render engine. Proof is source-only until visual and Windows runtime acceptance.
+A later operator request explicitly prioritizes performance over cosmetic elevation. The brand, readable dark theme, blue active selection, ten workspace identities, navigation, focus and Connections remain; only decorative shadows, blur, hover transitions and empty Closed ornaments are removed. This updates presentation details of the historical 10 November baseline without replacing its user workflows or using a generic emoji/logo. It does not change chat website content or render engine. Proof is source-only until visual and Windows runtime acceptance.

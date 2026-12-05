@@ -100,12 +100,12 @@ supported process after real integration proof, with operator-controlled
 scope and exact thread/turn identity.
 
 **Unproven target:** ordinary/Personalized Temporary Chat in the consumer
-ChatGPT website does not currently provide this project with a verified
+The selected chat website does not currently provide this project with a verified
 external final-result callback usable by Codex. MCP Apps `ui/message`
 supports requesting a message within its *host conversation*, but does not
-establish an external universal ChatGPT conversation controller or result
+establish an external universal chat conversation controller or result
 export. Do not treat a WebView2 extension's ability to click Send or observe
-idle as license for unattended consumer ChatGPT automation or output
+idle as license for unattended consumer chat automation or output
 extraction. Use `REVIEW_REQUIRED` and a user-visible, supported handoff
 if no authorized worker-result transport exists.
 
@@ -127,7 +127,7 @@ Upstream evidence:
 5. Prove one supported-host turn produces a legitimate result, matching
    GitHub/QA receipts and a durable decision. Repeat after a crash, no
    duplicate side effect, and cross-workspace isolation.
-6. For the separately desired ChatGPT consumer Chat path, independently
+6. For the separately desired consumer chat path, independently
    resolve compliance, host support, final-turn signal and session binding.
    If unsupported, stop/pause; do not silently switch to Work/API or scrape.
 

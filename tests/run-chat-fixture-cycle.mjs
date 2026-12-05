@@ -59,4 +59,4 @@ eq(fakeButton.clicks,1);
 const busy=new ChatFixtureCycle({workspaceId:'workspace-10',clock:()=>0});
 eq(busy.status().phase,'IDLE');
 eq(busy.reserve({epoch:1,promptId:'p',text:'x',origin}).reserved,true);
-console.log(`Fixture chat-cycle: PASS (${assertions} deterministic assertions, Node only; no browser or ChatGPT connection)`);
+console.log(`Fixture chat-cycle: PASS (${assertions} deterministic assertions, Node only; no browser or live chat connection)`);

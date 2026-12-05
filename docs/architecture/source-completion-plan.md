@@ -23,7 +23,7 @@
 7. Comprehensive tests authored now, executed only when user authorizes QA stage.
 
 ## Hard security boundary
-No unattended ChatGPT Web automation. Browser adapter may browse expressly allowlisted public HTTPS sites only after host egress policy and authentication checks. The ChatGPT conversation is not the same thing as a detached API worker session.
+No unattended chat website automation. Browser adapter may browse expressly allowlisted public HTTPS sites only after host egress policy and authentication checks. The chat conversation is not the same thing as a detached API worker session.
 
 ## Current proof
 SOURCE_COMMITTED only for newly authored broker and scheduler. No claim of connected MCP host, browser runtime, durable replay guarantee, official Codex integration or production readiness.

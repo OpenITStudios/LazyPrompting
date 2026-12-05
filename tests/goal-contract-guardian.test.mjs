@@ -141,7 +141,7 @@ test("Native-goal workspace bind checks revisions, context and source isolation"
  assert.equal((await store.read()).goalHash,revised.goalHash);
 });
 
-test("Non-prompt ChatGPT effect prevents goal rebind and approval",async t=>{
+test("Non-prompt chat effect prevents goal rebind and approval",async t=>{
  const root=await mkdtemp(join(tmpdir(),"lp-goal-operator-hold-"));
  t.after(()=>rm(root,{recursive:true,force:true}));
  const outbox=new PromptOutbox(join(root,"outbox.json"));

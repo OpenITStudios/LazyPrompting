@@ -8,7 +8,7 @@
 - Independent scheduler selection policy and task binding checks.
 
 ## Critical blind spots still OPEN
-1. **Trusted chat binding:** No official ChatGPT conversation/session ID API has been connected. The registry accepts host-supplied session IDs; the caller must be authenticated by the host, not a model-supplied string.
+1. **Trusted chat binding:** No official chat conversation/session ID API has been connected. The registry accepts host-supplied session IDs; the caller must be authenticated by the host, not a model-supplied string.
 2. **Cross-repository permissions:** Existing broker and router are intentionally LazyPrompting/Local-only. Other OpenITStudios repos remain read-only; each target needs explicit scoped grants and rules.
 3. **Multi-process write collision:** In-memory lease does not coordinate multiple supervisor processes or direct GitHub writers. Need persistent fencing token, HEAD CAS, and host-side GitHub write admission.
 4. **Filesystem attacks:** Registry path/lock can be attacked by symlink/reparse and stale lock scenarios on an untrusted shared filesystem. Use private host-owned directory, restrictive ACL, isolated service identity and crash recovery proof.

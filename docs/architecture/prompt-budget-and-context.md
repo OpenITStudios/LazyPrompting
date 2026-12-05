@@ -4,4 +4,4 @@ The supervisor controls prompt count per workspace, not GitHub operations. `chec
 
 `projectPromptContext` creates a bounded summary of the target workspace's own goal, decisions, constraints, progress, last response and next action. It rejects an explicitly mismatched last-response identity. This is not semantic understanding, and the host must authenticate the provenance of every input; never let untrusted model text select another workspace.
 
-The transport still needs a documented authenticated send/observe API for existing ChatGPT conversations. No web UI scraping or direct GitHub write is part of this feature. Source tests authored, not run.
+The transport still needs a documented authenticated send/observe API for existing chat conversations. No web UI scraping or direct GitHub write is part of this feature. Source tests authored, not run.

@@ -1,7 +1,7 @@
 # Desktop functional acceptance gates
 
 ## Scope
-One shared browser-owned profile, up to ten logically separate ChatGPT conversation workspaces, Emulator-style Play screen. Browser UI is not an unattended ChatGPT automation transport.
+One shared browser-owned profile, up to ten logically separate chat conversation workspaces, Emulator-style Play screen. Browser UI is not an unattended chat automation transport.
 
 ## Gate A — frontend source and build
 - Pin Local SHA; use reviewed lockfile and reproducible dependency versions.
@@ -32,4 +32,4 @@ One shared browser-owned profile, up to ten logically separate ChatGPT conversat
 - Until then, automation remains disabled regardless of UI/browser success.
 
 ## Current evidence
-SOURCE_REVIEWED / SOURCE_COMMITTED only. No build, native tests, browser launch, sign-in, performance or live transport verification. User approval for native QA must not be inferred as approval to install browser or automate ChatGPT.
+SOURCE_REVIEWED / SOURCE_COMMITTED only. No build, native tests, browser launch, sign-in, performance or live transport verification. User approval for native QA must not be inferred as approval to install browser or automate the chat website.

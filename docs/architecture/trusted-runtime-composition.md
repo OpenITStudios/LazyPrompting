@@ -3,7 +3,7 @@
 `src/runtime/trusted-runtime.mjs` is the canonical composition root for the trusted host side. It constructs a single-host checkpoint store, durable replay ledger, authorization broker, receipt reconciler, official-host callback adapter, orchestrator and bounded scheduler.
 
 ## Trusted dependencies
-The host must supply source HEAD lookup, grant verification, QA receipt verification, authenticated submit, result lookup and independent dispatch-receipt verification. The repository does not create grants, obtain credentials, connect to ChatGPT Web or invent a Codex API protocol.
+The host must supply source HEAD lookup, grant verification, QA receipt verification, authenticated submit, result lookup and independent dispatch-receipt verification. The repository does not create grants, obtain credentials, connect to the chat website or invent a Codex API protocol.
 
 ## One-tick flow
 1. Scheduler checks persisted checkpoint and pending-task state.

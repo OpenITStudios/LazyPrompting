@@ -15,4 +15,4 @@
 7. Only after verified platform evidence and user authorization: manual shared-login test, logout/restart recovery and 1/4/10 workspace benchmarks.
 
 ## Remaining risk
-Registry path, product GUID, registry view and Windows runtime behavior are unverified in this source-only review. A browser process is not created. ChatGPT existing-session automation remains blocked by transport policy. No test PASS or compatibility claim is made.
+Registry path, product GUID, registry view and Windows runtime behavior are unverified in this source-only review. A browser process is not created. Existing chat-session automation remains blocked by transport policy. No test PASS or compatibility claim is made.

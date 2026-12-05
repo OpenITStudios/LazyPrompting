@@ -39,5 +39,5 @@ yes(helper.includes('"qa":"NOT_EXECUTED"'),'cannot self-certify QA');
 yes(helper.includes('"acceptancePassed":false'),'cannot claim goal complete');
 yes(helper.includes('"nextPromptAllowed":false'),'read-only no next prompt');
 yes(!helper.includes('agentMessage'),'never exposes complete assistant response text');
-yes(!helper.includes('workspace_chat.submit'),'does not enable consumer ChatGPT prompt sender');
+yes(!helper.includes('workspace_chat.submit'),'does not enable consumer chat prompt sender');
 console.log('Native Codex goal turn receipt source contract: PASS ('+checks+' assertions; Rust NOT compiled)');

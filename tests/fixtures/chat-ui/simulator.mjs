@@ -1,4 +1,4 @@
-// Deliberately synthetic site; no ChatGPT integration or output capture.
+// Deliberately synthetic site; no live chat integration or output capture.
 const root=document.querySelector('[data-lazy-fixture-root]');
 const editor=root.querySelector('[data-lazy-fixture-editor]');
 const send=root.querySelector('[data-lazy-fixture-send]');
@@ -14,7 +14,7 @@ send.addEventListener('click',()=>{
   reply.textContent='';
   const prompt=editor.value;
   editor.value='';
-  // Content is synthetic and intentionally unrelated to real ChatGPT output.
+  // Content is synthetic and intentionally unrelated to real chat output.
   setTimeout(()=>{if(token!==own)return;reply.textContent=`Fixture acknowledged ${prompt.length} characters`;},100);
   setTimeout(()=>{if(token!==own)return;finish('DONE');},250);
 });

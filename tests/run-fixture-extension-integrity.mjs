@@ -33,7 +33,7 @@ eq(manifest.content_scripts[0].matches,['http://127.0.0.1/*'],'fixture-only cont
 eq(manifest.content_scripts[0].js,['content-script.js'],'fixed injected script');
 eq(manifest.background.service_worker,'background.js','fixed background');
 ok(!('externally_connectable' in manifest),'no externally connectable entry');
-ok(!JSON.stringify(manifest).includes('chatgpt.com'),'no ChatGPT host permission');
+ok(!JSON.stringify(manifest).includes('chatgpt.com'),'no live chat host permission');
 const tmp = mkdtempSync(join(tmpdir(),'lp-extension-integrity-'));
 try {
   for (const f of Object.keys(PINNED)) copyFileSync(join(root,f),join(tmp,f));

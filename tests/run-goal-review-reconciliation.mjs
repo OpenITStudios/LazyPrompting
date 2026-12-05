@@ -185,4 +185,4 @@ for(const [name,params,expected] of [
       'no-progress review is idempotent');
   }finally{await f.dispose();}
 }
-console.log(`Goal review durable reconciliation: PASS (${assertions} assertions, file-backed fake host; no Windows or ChatGPT)`);
+console.log(`Goal review durable reconciliation: PASS (${assertions} assertions, file-backed fake host; no Windows or live chat)`);

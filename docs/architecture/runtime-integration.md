@@ -13,12 +13,12 @@
 Node >=20, host-managed credentials, Playwright/browser binaries, network egress firewall, an actual MCP-capable host, and a supported official agent transport. None is configured or connected in this repository.
 
 ## Security limits
-- Remote browser **does not** automate ChatGPT Web. Do not use it for unattended ChatGPT response extraction or authenticated session manipulation.
+- Remote browser **does not** automate the chat website. Do not use it for unattended chat response extraction or authenticated session manipulation.
 - DNS lookup before navigation does not prevent DNS rebinding or browser-resolver TOCTOU. Enforce network egress restrictions at the host/container boundary before permitting arbitrary external origins.
 - The host must authenticate actual user authorization; model-supplied `trustedEvidence` or `trustedAuthorization` is not sufficient.
 - GitHubEvidence currently checks identity only, not changed-file ancestry, test provenance, or authorization.
 - The orchestrator is not an autonomous daemon; it requires a trusted caller to invoke each step.
-- Browser and MCP source are not evidence of an actual running connection to this ChatGPT conversation.
+- Browser and MCP source are not evidence of an actual running connection to this chat conversation.
 
 ## Remaining before release
 Native Node tests, MCP protocol conformance, Playwright integration, egress/redirect/SSRF assessment, trusted broker enforcement, official Codex/API host integration, credential management, end-to-end replay/crash tests, rate and usage limits, and deployment packaging.

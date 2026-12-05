@@ -4,4 +4,4 @@ GitHubCheckpointVerifier implements the read-only source verification contract f
 
 It never writes GitHub. File content and status metadata are evidence of source existence, not evidence that all work is complete or that tests passed. The caller must separately enforce workspace permissions and authenticate the injected GitHub client. A fabricated callback is not independent proof.
 
-No GitHub SDK, credentials, ChatGPT session API or runtime execution is bundled. Existing ChatGPT consumer chat handoff remains blocked without a supported transport.
+No GitHub SDK, credentials, chat session API or runtime execution is bundled. Existing consumer chat handoff remains blocked without a supported transport.

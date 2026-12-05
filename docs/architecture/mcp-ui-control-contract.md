@@ -1,7 +1,7 @@
 # MCP-friendly UI control contract (design only)
 
 ## Principle
-Human UI and any future MCP adapter must call the same authorized workspace controller. MCP is not a license to automate consumer ChatGPT Web. No live MCP server or browser transport is implemented by this document.
+Human UI and any future MCP adapter must call the same authorized workspace controller. MCP is not a license to automate the consumer chat website. No live MCP server or browser transport is implemented by this document.
 
 ## Stable identity and observable state
 - Each workspace has an immutable opaque workspace_id independent of card order, display name, or current search/filter.
@@ -29,7 +29,7 @@ Human UI and any future MCP adapter must call the same authorized workspace cont
 - Per-workspace command queues and idempotency keys apply to future asynchronous operations; do not claim these are implemented.
 - Disconnect/restart must not mark actions successful; preserve only approved non-sensitive workspace metadata.
 - Remote website content must not gain privileged Tauri or MCP command access.
-- No password, session token, cookie or raw ChatGPT transcript storage.
+- No password, session token, cookie or raw chat transcript storage.
 
 ## Ten-slot UX acceptance
 - Ten named workspaces readable at desktop width, compact default; grid alternative; responsive narrow view.

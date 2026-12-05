@@ -126,7 +126,7 @@ eq(sourceProgress.source.qa,'NOT_EXECUTED','no synthetic QA promotion');
 eq(sourceProgress.chatTurnVerified,false,'source does not confirm chat turn');
 eq(sourceProgress.goalComplete,false,'commit alone does not finish goal');
 eq(sourceProgress.nextPromptAllowed,false,'GitHub progress never enables send');
-eq(sourceOnly.stats.turn,0,'no ChatGPT verification attempted');
+eq(sourceOnly.stats.turn,0,'no chat verification attempted');
 eq(sourceOnly.stats.receipt,0,'no milestone receipt fabricated');
 eq(sourceOnly.stats.pending,0,'no prompt-outbox mutation or pending needed');
 const sourceWithoutChange=fixture();
@@ -178,4 +178,4 @@ const noProvider=new GitHubGoalReview({registry:{read:()=>({})},outbox:{pending:
   readCheckpoint:()=>{},withLease:fn=>fn()});
 eq((await noProvider.inspect({workspaceId})).reason,'WORKSPACE_NOT_FOUND','missing workspace');
 assert.throws(()=>new GitHubGoalReview({registry:{},outbox:{}}),/DEPENDENCIES_REQUIRED/);assertions++;
-console.log('GitHub goal review integration: PASS ('+assertions+' assertions; fake host + fake GitHub HTTP, no ChatGPT or Windows)');
+console.log('GitHub goal review integration: PASS ('+assertions+' assertions; fake host + fake GitHub HTTP, no live chat or Windows)');

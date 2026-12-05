@@ -6,7 +6,7 @@ One manually signed-in browser profile; up to ten logically distinct conversatio
 ## Source contracts
 - One shared browser profile; conversation identity unique across workspace bindings.
 - One selected visible view by default; background work does not require ten rendered browser windows.
-- Parking a view is a presentation choice, **not** suspension of a ChatGPT generation or process.
+- Parking a view is a presentation choice, **not** suspension of a chat generation or process.
 - Per-workspace prompt outbox and evaluation remain independent; a pending prompt blocks unbinding until reconciled.
 - Login/logout applies to the shared browser profile and all workspaces.
 - Browser process and tab identities must be observed by the future host; a stored URL or tab label is not proof of the correct conversation.
@@ -19,7 +19,7 @@ Default one shared browser process/profile and one visible view. Up to ten logic
 - A shared browser profile is NOT a security isolation boundary. Cookies and browser origin storage are shared by design.
 - Browser sign-in is manual and browser-owned. The app must not read or export credentials/cookies/tokens.
 - Navigation restrictions, URL allowlists, redirects, downloads, permissions, clipboard, and untrusted page content require provider-specific enforcement.
-- No automated ChatGPT Web interaction or scraping via undocumented interfaces. Existing-chat automation stays disabled pending documented approval and live evidence.
+- No automated chat website interaction or scraping via undocumented interfaces. Existing-chat automation stays disabled pending documented approval and live evidence.
 - Browser installation must be separately authorized; no download, installation, or launch in this source-first phase.
 
 ## Blocking verification before install

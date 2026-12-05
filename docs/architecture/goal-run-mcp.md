@@ -4,7 +4,7 @@
 
 **Status:** The Windows build admits one approved run with up to five concurrent Codex sessions. Omit `codingTasks` for read-only review. Supply it for sandboxed changes in detached worktrees. The operator approves a clean local checkout, base SHA, file scopes and exact verification commands once. Each task receives up to two turns. Coding tasks stop after verification succeeds, or get a second turn if the check failed. Stop prevents further dispatch and asks Codex to interrupt known turns. An interrupted run can resume from its original deadline and exact outbox receipts. Desktop startup attempts recovery when exactly one approved run qualifies. Pause control is now implemented at source level behind the existing native MCP, but its Windows installed acceptance remains pending. Automatic context rollover and quota scheduling remain pending.
 
-The operator sends one goal from Codex. LazyPrompting plans bounded tasks, reads completed Codex results, verifies evidence, and sends follow-ups until the goal reaches a terminal state or needs the operator. The Windows host keeps running while the originating chat is closed. The browser remains available for manual use. Goal runs consume structured Codex App Server events without Computer Use or reading ChatGPT Web.
+The operator sends one goal from Codex. LazyPrompting plans bounded tasks, reads completed Codex results, verifies evidence, and sends follow-ups until the goal reaches a terminal state or needs the operator. The Windows host keeps running while the originating chat is closed. The browser remains available for manual use. Goal runs consume structured Codex App Server events without Computer Use or reading the live chat website.
 
 ## Public interface
 
@@ -102,7 +102,7 @@ or host identity. Existing terminal historical results remain readable.
 
 The Linux Node/source tests do not establish a Windows Rust build, a real
 signed-in Codex App Server run, a production QA receipt or permission to
-operate ChatGPT consumer Web sessions. See
+operate consumer chat website sessions. See
 [scope-binding validation](../validation/goal-run-scope-binding-2026-11-11.md).
 
 ## M2 cooperative pause/resume — source contract, not installed acceptance
@@ -141,7 +141,7 @@ in-flight/STOP cases executed; the Rust native source has targeted static
 checks and an authored unit test. The Rust tests and actual Windows MCP
 `goal_run.control` interaction have **not** been executed on this
 revision. Do not treat source support as installed acceptance or as
-authorization to automate ChatGPT Web. See
+authorization to automate the live chat website. See
 [focused QA](../validation/goal-run-pause-2026-11-11.md).
 
 The native v1 `executionAvailable` field is an informational status

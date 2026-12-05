@@ -187,8 +187,8 @@ try{
  await writeFile(damaged,JSON.stringify({schemaVersion:1,items:[originalVerified]}));
  assert.equal((await damagedBox.reserve(req)).reserved,true);
 
- // Native online ChatGPT send-attempts remain UNVERIFIED after restart.
- // No real ChatGPT browser, message, cookie or user data is involved.
+ // Native online chat send-attempts remain UNVERIFIED after restart.
+ // No real chat browser, message, cookie or user data is involved.
  const operatorFile=join(root,"operator-chat-outbox.json");
  const operator=new PromptOutbox(operatorFile);
  const input={workspaceId:"workspace-01",conversationDigest:"a".repeat(64),
@@ -282,7 +282,7 @@ try{
   /CORRUPT_PROMPT_OUTBOX/);
  // Same-file operations remain mutually exclusive before a new chat
  // reservation; a pending Codex prompt or preview action denies it.
- // The reverse collision matters too: a pending ordinary ChatGPT
+ // The reverse collision matters too: a pending ordinary chat
  // attempt must block other same-file workspace operations.
  const activeFile=new PromptOutbox(join(root,"operator-active.json"));
  assert.equal((await activeFile.reserveOperatorChatAttempt(input)).reserved,true);
@@ -321,7 +321,7 @@ try{
   "WORKSPACE_BROWSER_ACTION_PENDING");
  // Two concurrent send attempts must not both be admitted. The
  // losing caller may receive OUTBOX_LOCK_BUSY or a held-state result;
- // neither permits an automatic retry of the ChatGPT UI action.
+ // neither permits an automatic retry of the chat UI action.
  const simultaneous=new PromptOutbox(join(root,"operator-concurrent.json"));
  const requests=await Promise.allSettled([
   simultaneous.reserveOperatorChatAttempt(input),
@@ -343,7 +343,7 @@ try{
 
  // A review persisted just before the native CAS/draft swap must not
  // become a second send. On uncertain callback the original draft can
- // be reconciled manually; the outbox stays unverified for ChatGPT.
+ // be reconciled manually; the outbox stays unverified for the chat host.
  const lostReceipt=new PromptOutbox(join(root,"operator-lost-review.json"));
  assert.equal((await lostReceipt.reserveOperatorChatAttempt(input)).reserved,true);
  assert.equal((await lostReceipt.reviewOperatorChatAttempt(input)).reviewed,true);
@@ -375,7 +375,7 @@ try{
  await rm(unknown.lock,{recursive:true,force:true});
 
  // The process exited before a lock owner record was installed.
- // This fixture is synthetic; it never sends browser/ChatGPT effects.
+ // This fixture is synthetic; it never sends browser/live chat effects.
  const child=spawnSync(process.execPath,
   ["-e","process.stdout.write(String(process.pid))"],{
    encoding:"utf8",windowsHide:true,timeout:5000

@@ -74,14 +74,14 @@ looking up disabled or effectful capabilities.
 Only existing router read/pure handlers and native-scoped read projections
 (goal status and Helium local binding receipt, among other approved reads) are reachable. **No browser
 navigation/page read, Codex worker execution, file, GitHub, plugin, network,
-checkpoint mutation, ChatGPT consumer Web or V2 worker effect is available
+checkpoint mutation, consumer chat website access or V2 worker effect is available
 through Code Mode**. Adding a new capability to the general
 MCP catalog does not make it callable from code. This runtime's allowlist, the
 existing schema validator and native client process identity are independent
 gates. Future effectful calls require separate native grants, STOP, durable
 idempotency/reconciliation, and independent QA.
 
-## Native-only ChatGPT goal health composition — 20 Nov 2026
+## Native-only chat goal health composition — 20 Nov 2026
 
 The existing Rust stdio MCP facade adds the optional `goalWorkspaceId`
 argument to `code_mode.execute`. It is **not** a selector available to
@@ -105,10 +105,10 @@ return {phase:goal.phase,revision:goal.goalRevision,
 
 The installed native call uses `goalWorkspaceId:"workspace-01"` beside
 the `code` string through the **existing four-tool MCP facade**.
-No raw contract, ChatGPT transcript, cookie, branch secret, password,
+No raw contract, chat transcript, cookie, branch secret, password,
 worker launch or send authorization reaches generated code. Changed
 status during evaluation invalidates the result, rather than reporting
-stale READY. All new statuses deny ChatGPT delivery, source proof and
+stale READY. All new statuses deny chat delivery, source proof and
 next-prompt authority. Code Mode's limits are not increased.
 
 A synthetic `test:workspace-goal-native` compares an equivalent
@@ -179,7 +179,7 @@ follows relative ESM imports through its Acorn import graph.
 `tests/run-code-mode-workflows.mjs` uses synthetic V1 goal/receipt
 and checkpoint recovery to assert compact
 read-only composition and denied foreign/public/forged bindings. It
-keeps dispatch, ChatGPT output and independent QA outside the fixture. The existing `test:code-mode` entrypoint includes it.
+keeps dispatch, chat output and independent QA outside the fixture. The existing `test:code-mode` entrypoint includes it.
 
 ### Source-only usage baseline
 
@@ -243,7 +243,7 @@ The two permitted native Code Mode draft effects are
 continuing the **exact pending** draft. Both require the outer native
 `handoffWorkspaceId` and the invoking client's existing workspace
 lease. The continuation reply is *caller-supplied, unverified text*;
-neither its source nor ChatGPT session identity can be inferred from
+neither its source nor chat session identity can be inferred from
 the MCP client. Code Mode cannot select a different workspace or
 mint operator approval.
 
@@ -265,7 +265,7 @@ receipt strips all draft text and retains only fingerprint, status
 `DRAFT_ONLY` and operator-review indicators. Native acknowledgement
 loss or invalid receipt yields `CODE_MODE_EFFECT_RECONCILE_REQUIRED`,
 never a silent retry. All other native effects (CLI/write, browser
-navigation/observation, agent start/stop and consumer ChatGPT send)
+navigation/observation, agent start/stop and consumer chat send)
 remain in their original native owners pending a durable action-level
 permission/receipt contract. Four MCP public tool names are unchanged.
 
@@ -297,7 +297,7 @@ per-effect trusted host authorization, reservation before dispatch,
 unambiguous acknowledgements, cancellation semantics and an explicit
 `RECONCILE_REQUIRED` hold. Reuse the canonical replay/outbox/checkpoint
 owners where their identity and domain actually match; do not use the
-prompt outbox to misrepresent a manual draft as a sent ChatGPT turn.
+prompt outbox to misrepresent a manual draft as a sent chat turn.
 
 ## Contextual reply review — existing leased Code Mode only (source-only)
 
@@ -308,11 +308,11 @@ data owner. It reuses the already-attested `handoffWorkspaceId` and exact
 `NATIVE_MANUAL_DRAFT_INBOX` fingerprint under the original native lease.
 
 Codex is the existing client-side reasoner: the operator supplies the
-**unverified** ChatGPT reply, and Codex supplies a structured assessment
+**unverified** chat reply, and Codex supplies a structured assessment
 grounded in its text and the user goal. The builtin does **not** call a
-model, extract ChatGPT content, fetch credentials, or verify a claimed turn.
+model, extract chat content, fetch credentials, or verify a claimed turn.
 The client-reported session/task/response IDs, revision and content
-fingerprint are correlation data, not native ChatGPT attestation.
+fingerprint are correlation data, not native chat attestation.
 
 The builtin validates the reply against
 `src/prompt/conversation-reply.mjs`. The context and assessment are
@@ -341,7 +341,7 @@ bypassed by a different post-review instruction. Separate Code Mode calls
 still follow the previous manual native review and original fingerprint
 rules; the read-only proposal is not a persistent authorization token.
 Native Rust performs its normal lease, pending draft, and outbox check;
-an acknowledged effect still means `DRAFT_ONLY`, not a ChatGPT send.
+an acknowledged effect still means `DRAFT_ONLY`, not a chat send.
 
 The original four public MCP names and Codex V1 run semantics remain
 unchanged. The actual installed Windows Code Mode, model reasoning quality
@@ -361,7 +361,7 @@ If a native approved-goal status is supplied, the proposed
 workspace must match, and only PAUSED/READY phases are admitted for
 a read-only proposal. Goal contents and reply identity remain
 unverified client data: the native compact projection does **not**
-include the full goal hash/objective or ChatGPT final-turn receipt.
+include the full goal hash/objective or chat final-turn receipt.
 
 For a reviewed `handoff.continue` in the same Code Mode program,
 the terminal effect must use **both** the exact original
@@ -441,7 +441,7 @@ For a native client with an existing workspace lease and saved Helium target:
 {"name":"invoke_capability","arguments":{"name":"code_mode.execute","arguments":{"heliumWorkspaceId":"workspace-01","code":"const t=await tools.helium.binding(); return {status:t.status,revision:t.localBindingRevision};"}}}
 ~~~
 
-Binding is a native metadata preflight, not a live browser receipt or permission to execute a ChatGPT turn.
+Binding is a native metadata preflight, not a live browser receipt or permission to execute a chat turn.
 
 The result uses the existing MCP `structuredContent` containing `value`,
 `toolCalls`, `steps` and `mode:"READ_ONLY"` for reads,
@@ -486,7 +486,7 @@ reference sources, not installed implementations:
 Future interpreter replacement requires equivalent denial fixtures,
 bounded outputs, license review, package integrity and native proof.
 Cloudflare's 99.9% figure is not a LazyPrompting benchmark. Unattended
-consumer ChatGPT Chat send/extraction remains separately blocked.
+consumer chat send/extraction remains separately blocked.
 
 ### Lightpanda indexed preview gate (16 Nov 2026)
 
@@ -495,7 +495,7 @@ is *not* callable inside Code Mode, and indexes are not executable
 native handles. A separately approved, one-use native read now
 projects the semantic tree inside the signed gateway, still without
 page-action permission or a reusable native cursor. Preserve
-host-only admission, page identity and no-ChatGPT-Web restrictions.
+host-only admission, page identity and chat website access restrictions.
 
 ## Lightpanda review is not a Code Mode tool (16 Nov 2026)
 
@@ -504,7 +504,7 @@ local-preview, **read-only** target recheck. It is deliberately
 absent from the confined Code Mode allowlist and unsupported on
 installed native Rust. The new native index read does not enable
 native target review. A review response never enables an
-operation or certifies browser/ChatGPT success.
+operation or certifies browser/chat success.
 
 ## Fixed offline fixture action does not grant Code Mode browser access
 

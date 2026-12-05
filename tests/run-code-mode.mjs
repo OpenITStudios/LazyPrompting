@@ -622,7 +622,7 @@ for(const invalid of [
 }
 
 // Native-effect broker: a typed manual draft is the first genuinely
-// host-staged operation. This mock is NOT a native Windows/ChatGPT receipt.
+// host-staged operation. This mock is NOT a native Windows/chat receipt.
 const handoffCode=[
  "const g=await tools.supervisor.status();",
  "return await tools.handoff.prepare({goal:'Review ' + g.gateway,",
@@ -773,7 +773,7 @@ assert.equal(uncertainFollowup.code,"CODE_MODE_EFFECT_RECONCILE_REQUIRED");
 
 // In the installed MCP Code Mode, Codex may validate one *advisory* reply
 // over an existing operator-reviewed draft without a new MCP tool, model
-// host, browser extraction, source write or automatic ChatGPT send.
+// host, browser extraction, source write or automatic chat send.
 const reviewContext={
  workspaceId:"workspace-01",sessionId:"client-chat-01",
  taskId:"task-01",responseId:"response-01",contextRevision:1,

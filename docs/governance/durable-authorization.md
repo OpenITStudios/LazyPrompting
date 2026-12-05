@@ -11,7 +11,7 @@
 - If a reservation is written and a subsequent operation fails, it remains consumed; the operator must reconcile the task before retrying under a new explicitly approved identity.
 - The ledger may leave stale lock directories after crashes. No automatic stealing or replay.
 - The reconciler's `verifyReceipt` callback must validate the actual runner identity, SHA, timestamp and test receipt against a trusted system. Merely returning `trusted:true` from untrusted code would be unsafe.
-- This iteration does not create an official Codex API integration, install MCP in ChatGPT, or start browser automation.
+- This iteration does not create an official Codex API integration, install MCP in the chat host, or start browser automation.
 
 ## QA state
 `tests/run-replay-ledger.mjs` and the updated broker tests are authored. Per user direction, no local/native tests have been run. These changes are SOURCE_COMMITTED, not EXECUTED_TEST_PASS.

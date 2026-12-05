@@ -4,4 +4,4 @@
 
 If the old session remains bound, it CAS-switches the registry and activates the ledger. If the registry already switched, it verifies the new session and activates only the ledger. Uncertain outcomes remain RECONCILE_REQUIRED. The old chat is retained; no deletion or actual archival is performed.
 
-A trusted host must implement lookupSession and verifySession against a documented supported ChatGPT integration. A plain model response is not trusted proof. Existing consumer ChatGPT conversations are not automatically controllable through a generic model API. Cross-file atomicity, stale-lock recovery, user-manual-interference detection and native tests remain unresolved.
+A trusted host must implement lookupSession and verifySession against a documented supported chat integration. A plain model response is not trusted proof. Existing consumer chat conversations are not automatically controllable through a generic model API. Cross-file atomicity, stale-lock recovery, user-manual-interference detection and native tests remain unresolved.

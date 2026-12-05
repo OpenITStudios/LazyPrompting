@@ -98,7 +98,7 @@ test("a rejected turn read keeps the goal task polling instead of failing it", a
  assert.equal(report.state,"REVIEW_COMPLETE");
 });
 
-test("Codex task outboxes cannot authorize ordinary ChatGPT workspace actions",()=>{
+test("Codex task outboxes cannot authorize ordinary chat workspace actions",()=>{
  const taskId="task-1",workspaceId="workspace-01";
  const clean={schemaVersion:1,items:[]};
  assert.deepEqual(assertCodexTaskOutboxScope({state:clean,taskId}),{

@@ -47,7 +47,7 @@ function makePage(url='http://127.0.0.1:38771/fixture-chat/index.html') {
 eq(manifest.manifest_version,3,'Manifest V3');
 eq(manifest.host_permissions,['http://127.0.0.1/*'],'fixture-only origin');
 eq(manifest.content_scripts[0].matches,['http://127.0.0.1/*'],'fixture-only content script');
-yes(!JSON.stringify(manifest).includes('chatgpt.com'),'real ChatGPT not targeted');
+yes(!JSON.stringify(manifest).includes('chatgpt.com'),'live chat host not targeted');
 const a=makePage();
 eq(a.listeners.length,1,'listener registered on fixture');
 eq(a.command().attempted,true,'send attempted once');
@@ -66,7 +66,7 @@ eq(a.command().reason,'DUPLICATE_PROMPT_ID','no repeat after reset');
 eq(a.command({epoch:2,promptId:'prompt-2'}).attempted,false,'user composer still occupied');
 eq(a.send.clicks,1,'no extra click on occupied composer');
 const wrongOrigin=makePage('https://chatgpt.com/');
-eq(wrongOrigin.listeners.length,0,'ChatGPT not loaded');
+eq(wrongOrigin.listeners.length,0,'live chat host not loaded');
 const wrongPath=makePage('http://127.0.0.1:38771/other');
 eq(wrongPath.listeners.length,0,'unapproved localhost path not loaded');
 const b=makePage();

@@ -16,5 +16,5 @@
 ## Remaining source and integration risks
 - No verified dependency lockfile, build artifact, Windows runtime, native WebView creation or process ownership.
 - Existing Rust WebView provider reports NOT_IMPLEMENTED and keeps navigation/automation disabled.
-- A shared login profile is not a browser security boundary; existing ChatGPT conversation automation remains unsupported pending documented host admission.
-- Do not install a browser, send ChatGPT prompts, or claim performance without measured evidence.
+- A shared login profile is not a browser security boundary; existing chat conversation automation remains unsupported pending documented host admission.
+- Do not install a browser, send chat prompts, or claim performance without measured evidence.

@@ -7,7 +7,7 @@ const observation={complete:true,responseId:"response2",sessionId:"chat1",worksp
 assert.equal(planNextPrompt({workspace,observation}).status,"READY_TO_SEND");
 assert.equal(planNextPrompt({workspace:{...workspace,kind:"chatgptGoal"},
  observation}).reason,"CHATGPT_REPLY_REVIEW_REQUIRED",
- "ChatGPT cannot blindly continue without the actual reply and semantic review");
+ "Chat cannot blindly continue without the actual reply and semantic review");
 assert.equal(planNextPrompt({workspace,observation:{...observation,workspaceId:"ws2"}}).status,"WAITING");
 assert.equal(planNextPrompt({workspace:{...workspace,pendingPromptId:"p1"},observation}).reason,"PROMPT_ALREADY_PENDING");
 assert.equal(planNextPrompt({workspace:{...workspace,status:"PAUSED"},observation}).status,"PAUSED");

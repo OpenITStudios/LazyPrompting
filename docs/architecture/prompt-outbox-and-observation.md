@@ -1,6 +1,6 @@
 # Durable Prompt Outbox and Response Observation
 
-The approved product boundary is prompt-only: LazyPrompting sends contextual prompts to ChatGPT and observes replies; ChatGPT owns GitHub work.
+The approved product boundary is prompt-only: LazyPrompting sends contextual prompts to the chat host and observes replies; the chat host owns GitHub work.
 
 `PromptOutbox` stores one pending prompt per workspace with an immutable prompt hash and durable reservation. The dispatch gate records the reservation before external send and requires a host response handle. `ResponseObserver` checks authenticated session identity, exact host response handle and trusted completion before closing the outbox entry. A response's text is not proof of GitHub activity or authorization. The existing 16,000-character reply bound is an explicit review hold, not a truncation rule: missing/blank or oversized text does not close the acknowledged reservation or enqueue evaluation. A later observation must use the same response handle; no automatic resend. The approved transport must supply complete text; the observer does not independently attest provider completeness.
 
@@ -14,7 +14,7 @@ of allowing ambiguous acknowledgement or a new dispatch. A
 `RECONCILE_REQUIRED` entry may have no response identity and still blocks
 new work. No on-disk format or provider receipt authority is introduced:
 these checks validate stored structure, not actual provider completion.
-No ChatGPT Web scraping, undocumented chat endpoint, or direct GitHub mutation is used.
+No chat website scraping, undocumented chat endpoint, or direct GitHub mutation is used.
 
 Remaining: host-supported conversation send/observe API, secure session binding, durable transport receipts, prompt budgeting, per-workspace cleanup and live concurrency QA. Tests authored but not executed.
 
@@ -71,9 +71,9 @@ This is **source-only** and fixed to an offline fixture. No
 authenticated production browser action, public-site mutation, model
 approval, real PC QA or cross-file outbox exclusion has been proven.
 
-## Operator-only online ChatGPT send replay fence — 16 Nov 2026
+## Operator-only online chat send replay fence — 16 Nov 2026
 
-The selected ordinary, persistent ChatGPT target remains a
+The selected ordinary, persistent chat target remains a
 user-operated WebView2 view. An explicit native `Send once` attempt
 now first reserves an immutable digest-only entry through
 `PromptOutbox.reserveOperatorChatAttempt` in the same app-local
@@ -91,18 +91,18 @@ A replay of the exact workspace+conversation+prompt fails,
 including after restart; a different reviewed prompt can proceed
 through the existing manual continuation. Pending app-local
 prompt or offline browser reservations block a new manual
-ChatGPT send. This does not assert global cross-file
+chat send. This does not assert global cross-file
 coordination with separate Codex task outboxes.
 
 A durable attempt record deliberately does not prove that
-WebView2 executed its queued script, that ChatGPT accepted a
-message or that a reply exists. There is no verified ChatGPT
+WebView2 executed its queued script, that the chat host accepted a
+message or that a reply exists. There is no verified chat
 response observer, automatic reconciliation/promotion or
 unattended consumer Web transport here. Failure to persist
 a reservation is a hard failure before any page action.
 Source fixtures are authored and NOT_EXECUTED.
 
-## Operator-reviewed release, not a ChatGPT receipt
+## Operator-reviewed release, not a chat receipt
 
 After a main-window operator pastes a reply and invokes the
 existing `advance_manual_handoff`, the native inbox prepares a new
@@ -122,11 +122,11 @@ After desktop restart, session-memory drafts are not recovered
 as if they were authenticated chat turns. An explicit native
 OS-confirmed **I reviewed this chat** action can release
 the one pending row only when the user personally inspects
-the same saved ordinary ChatGPT conversation. It rechecks
+the same saved ordinary chat conversation. It rechecks
 the URL after confirmation and never exposes internal digests,
 raw messages or selectors to the Svelte view. It is a human
 reconciliation, NOT delivery verification or authorization for
-unattended ChatGPT Web prompting.
+unattended chat website prompting.
 
 This keeps the original single PromptOutbox and native
 permission/STOP owners; it adds no shadow outbox or public
@@ -173,13 +173,13 @@ Historical `REVIEWED_UNVERIFIED` rows can include an identical
 workspace/conversation/prompt digest from different explicitly
 approved turns. Only unresolved `ATTEMPT_UNVERIFIED` rows
 retain the exclusive workspace hold. Native operator review
-does not manufacture authenticated ChatGPT delivery or QA.
+does not manufacture authenticated chat delivery or QA.
 
 A local concurrent writer receives `OUTBOX_LOCK_BUSY`; there
 is no spin, background polling or automatic retry. In case of
 a lost acknowledgement after a durable human review, a fresh
 read of the original outbox can show zero unresolved attempts
-without asserting that the native draft swap or ChatGPT answer
+without asserting that the native draft swap or chat answer
 was committed. That state requires operator-led reconciliation.
 
 The new read-only Tauri `operator_chat_attempt_status`

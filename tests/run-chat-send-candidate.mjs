@@ -70,4 +70,4 @@ const first=race.submit(args);
 eq((await race.submit({...args,promptId:'turn-2'})).reason,'WORKSPACE_PROMPT_PENDING','concurrent authorization locked');
 completeAuthorization(false);
 eq((await first).reason,'NATIVE_HOST_ADMISSION_REQUIRED','deferred denial');
-console.log(`ChatGPT send candidate: PASS (${count} source-contract assertions; no live site connected)`);
+console.log(`Chat send candidate: PASS (${count} source-contract assertions; no live site connected)`);

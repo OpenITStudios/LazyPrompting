@@ -146,7 +146,7 @@ security fixtures.
 
 ## Safety and compatibility
 
-The four MCP public tools and legacy `goal_run.*` v1 remain stable. Read-only scope approval cannot authorize a future write operation, plugin installation, account login, browser scraping, GitHub push or CI run. Unattended consumer ChatGPT web automation remains disabled. `main` and retained `Harness` are outside this work.
+The four MCP public tools and legacy `goal_run.*` v1 remain stable. Read-only scope approval cannot authorize a future write operation, plugin installation, account login, browser scraping, GitHub push or CI run. Unattended consumer chat website automation remains disabled. `main` and retained `Harness` are outside this work.
 
 ## Unified V2 execution journey — source integration gate (15 November 2026)
 
@@ -207,7 +207,7 @@ prepare → approve → verified sandbox admission → exactly one dispatch →
 provider receipt → independent QA → checkpoint/STOP or DONE, including
 restart/unknown-turn/denial fixtures. Until then the end-to-end V2 claim
 remains **BLOCKED/NOT_EXECUTED**. Do not substitute cloud CI, unapproved
-consumer ChatGPT automation, or synthetic success responses.
+consumer chat automation, or synthetic success responses.
 
 ## Agent V2 progress rubric — 16 November 2026
 

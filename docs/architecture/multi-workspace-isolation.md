@@ -1,7 +1,7 @@
-# Multi-workspace architecture — up to 10 independent ChatGPT tasks
+# Multi-workspace architecture — up to 10 independent chat tasks
 
 ## Decision
-One global LazyPrompting control plane, many explicitly bound Task Workspaces. Each chat maps to a stable workspaceId/taskId pair established by a trusted host, never by guessing chat titles or browser tab positions. A workspace can survive ChatGPT tab closure, browser restart or agent completion. No workspace can read another's context, checkpoints, browser storage or credentials without a separately authorized explicit transfer.
+One global LazyPrompting control plane, many explicitly bound Task Workspaces. Each chat maps to a stable workspaceId/taskId pair established by a trusted host, never by guessing chat titles or browser tab positions. A workspace can survive chat tab closure, browser restart or agent completion. No workspace can read another's context, checkpoints, browser storage or credentials without a separately authorized explicit transfer.
 
 ## Pinned reference
 M-Minecraft-Emulator Local at f24a1aad133ad80eb15d779545805769eca492f4:
@@ -30,4 +30,4 @@ Resolve trusted conversation→workspace binding, then load only that workspace'
 Cross-workspace reuse must be an explicit approved export of sanitized, versioned artifacts. Global reusable engineering principles may be registered centrally, but workspace-specific observations/instructions must not leak through caches or embeddings. Retrieval index must be namespace-filtered before ranking.
 
 ## Proof and activation
-Architecture only, not operational isolation. No ChatGPT browser automation, 10 active chat controllers, live MCP or concurrent agent runner is currently verified. Native multi-session and cross-scope negative tests are release gates.
+Architecture only, not operational isolation. No live chat browser automation, 10 active chat controllers, live MCP or concurrent agent runner is currently verified. Native multi-session and cross-scope negative tests are release gates.

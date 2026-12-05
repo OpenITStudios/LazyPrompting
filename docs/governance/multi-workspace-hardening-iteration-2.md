@@ -7,7 +7,7 @@
 - WorkspaceBudget provides deterministic per-workspace token/tick and global active-agent admission.
 
 ## Important remaining limits
-- The host authentication callback is still an interface, not a connected ChatGPT conversation identity provider.
+- The host authentication callback is still an interface, not a connected chat conversation identity provider.
 - Browser pool is not yet fully lifecycle-safe under simultaneous close/open or process crashes. Browser host egress and secret isolation remain necessary.
 - The in-memory GitHub lease does not fence multiple processes or direct GitHub writers; GitHub HEAD CAS and durable writer admission are required.
 - Registry and checkpoint/ledger are not one atomic transaction; crash journal/reconciliation remains open.

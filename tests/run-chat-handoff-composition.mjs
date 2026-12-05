@@ -67,4 +67,4 @@ assert.equal(sent,accepted,"oversized bootstrap must not reach the host");
 assert.equal(classifySessionHealth({workspaceId:"w1",sessionId:"s1",hostSignal:{trusted:true,workspaceId:"w1",sessionId:"s1",code:"CONTEXT_EXHAUSTED"}}).action,"PREPARE_HANDOFF");
 assert.equal(classifySessionHealth({workspaceId:"w1",sessionId:"s1",hostSignal:{trusted:true,workspaceId:"w1",sessionId:"s1",code:"RATE_LIMITED"}}).action,"WAIT");
 assert.equal(classifySessionHealth({workspaceId:"w1",sessionId:"s1",hostSignal:{trusted:false,code:"READY"}}).action,"PAUSE");
-console.log("Chat handoff through an injected session host passed (no live ChatGPT transport)");
+console.log("Chat handoff through an injected session host passed (no live chat transport)");

@@ -5,13 +5,13 @@
 **Baseline source saat disusun:** `80c4df338f7e9559622224164ba88842e4e4f534`.
 **Revision yang diuji:** WAJIB isi dari `git rev-parse HEAD` di PC; jangan menganggap baseline atau tanggal dokumen sebagai hasil tes.
 **Otoritas:** [Gate Windows](localtest-readiness.md), [desktop acceptance](desktop-acceptance-gates.md), [checkpoint aktif](../operations/current-state.md), [panduan build](../../apps/desktop/README.md).
-**Tujuan:** membuktikan source, installer, MCP, batas izin, STOP/recovery dan performa di Windows **sebelum** mempertimbangkan release. Bukan uji produksi atau izin otomatisasi ChatGPT Web.
+**Tujuan:** membuktikan source, installer, MCP, batas izin, STOP/recovery dan performa di Windows **sebelum** mempertimbangkan release. Bukan uji produksi atau izin otomatisasi situs chat.
 
 ## Checklist aktif — 5 Desember 2026
 
 **Status:** `CANDIDATE_FOR_CONTROLLED_LOCALTEST`; `TEST_PLAN_AUTHORED_NOT_RUN`. Belum ada hasil Windows, build, installer, Helium harian, atau pengukuran performa untuk source optimization terkini.
 
-**Batas otoritas:** checklist ini bukan perintah menjalankan tes sekarang. Hanya agen PC lokal yang secara terpisah dipilih dan diizinkan operator boleh menjalankannya, pada checkout `Local` dengan SHA aktual. Jangan gunakan GitHub Actions atau runner cloud sebagai pengganti. Tidak ada izin release, perubahan akun/profile produksi, atau pengiriman/ekstraksi respons ChatGPT otomatis. Gunakan project dan profile disposable; simpan bukti di luar Git tanpa credential, private chat, installation key atau raw URL/digest sensitif.
+**Batas otoritas:** checklist ini bukan perintah menjalankan tes sekarang. Hanya agen PC lokal yang secara terpisah dipilih dan diizinkan operator boleh menjalankannya, pada checkout `Local` dengan SHA aktual. Jangan gunakan GitHub Actions atau runner cloud sebagai pengganti. Tidak ada izin release, perubahan akun/profile produksi, atau pengiriman/ekstraksi respons chat otomatis. Gunakan project dan profile disposable; simpan bukti di luar Git tanpa credential, private chat, installation key atau raw URL/digest sensitif.
 
 ### A. Identitas target dan persiapan
 
@@ -41,9 +41,9 @@ Gunakan [panduan provisioning Helium Companion](../../apps/desktop/browser-exten
 | D05 | Advisory dan Code Mode | `workspace_browser.observe` compact pada lease/binding yang sama memberi advisory, bukan teks jawaban atau izin dispatch. Code Mode hanya menerima detached scoped binding receipt. Reject foreign/expired scope, forged metadata, legacy navigation/location/back/forward/reload dan browser action yang retired. |
 | D06 | 1/2/5/10 workspace | Isolasi tab/document/revision, kapasitas, release satu workspace tanpa mengganggu lainnya, same-process release/reclaim tidak menghidupkan request lama. Last detach/disconnect meretire route; restart butuh lease/binding baru. |
 | D07 | STOP dan recovery | Pending manual draft, unresolved outbox, pending task, STOPPED dan unavailable status menahan binding sesuai kontrak. Reconcile sebelum retry; manual recovery hanya pada dead owner dengan token cocok. Tidak ada replay atau auto-clear. |
-| D08 | Manual handoff dan Companion | Draft scoped dibaca/copy eksplisit melalui popup; review operator tetap wajib. Uji six-turn history, manual New Chat/Retry, status/error, meter fresh/unknown, limit advisory dan reconnect pada fixture/disposable scope. Tidak mengirim prompt otomatis, mengambil transcript atau mengklaim ChatGPT delivery. |
+| D08 | Manual handoff dan Extension | Draft scoped dibaca/copy eksplisit melalui popup; review operator tetap wajib. Uji six-turn history, manual New Chat/Retry, status/error, meter fresh/unknown, limit advisory dan reconnect pada fixture/disposable scope. Tidak mengirim prompt otomatis, mengambil transcript atau mengklaim chat delivery. |
 | D09 | Desktop legacy compatibility | Tauri shell, support tabs, bookmark, manual controls, observation/download panel, watch timer dan resize tetap berfungsi sesuai consumer yang masih dipertahankan. WebView2 workspace hanya compatibility, bukan target/fallback otomatis. Tidak ada Lightpanda, Playwright atau native debug fixture yang diaktifkan kembali. |
-| D10 | Codex dan transport | V1 terbatas sesuai izin read-only/disposable yang terpisah; V2 tetap read-only. Synthetic loopback/recovery boleh membuktikan kontrak fixture, bukan consumer live. Ordinary ChatGPT unattended send/full-response extraction dan atomic execution admission tetap BLOCKED hingga transport permitted/verified. |
+| D10 | Codex dan transport | V1 terbatas sesuai izin read-only/disposable yang terpisah; V2 tetap read-only. Synthetic loopback/recovery boleh membuktikan kontrak fixture, bukan consumer live. Unattended persistent chat send/full-response extraction dan atomic execution admission tetap BLOCKED hingga transport permitted/verified. |
 
 ### E. Efisiensi dan keputusan
 
@@ -417,4 +417,4 @@ Tidak ada PASS yang diprasetel. Jika ada kegagalan, hentikan pada **first wrong 
 
 ## Instruksi siap pakai untuk agen di PC
 
-> Baca `docs/validation/windows-localtest-scenarios-2026-11-19.md` dan aturan repo pada checkout `Local` saat ini. Verifikasi bahwa Anda benar-benar bekerja di PC Windows saya, catat branch, working tree, full HEAD dan toolchain. Jalankan skenario A dan B dalam urutan dokumen, lalu C dan D hanya jika gate pendahulunya lulus dan persetujuan operator tersedia. Jangan jalankan GitHub Actions/cloud CI, API berbayar, efek ChatGPT Web otomatis, atau tes `#[ignore]` secara massal. STOP pada masalah pertama, jangan reset repo atau retry efek tidak pasti. Catat hasil per ID, bukti redacted, batas yang belum diuji, dan tindak lanjut source yang diperlukan.
+> Baca `docs/validation/windows-localtest-scenarios-2026-11-19.md` dan aturan repo pada checkout `Local` saat ini. Verifikasi bahwa Anda benar-benar bekerja di PC Windows saya, catat branch, working tree, full HEAD dan toolchain. Jalankan skenario A dan B dalam urutan dokumen, lalu C dan D hanya jika gate pendahulunya lulus dan persetujuan operator tersedia. Jangan jalankan GitHub Actions/cloud CI, API berbayar, efek situs chat otomatis, atau tes `#[ignore]` secara massal. STOP pada masalah pertama, jangan reset repo atau retry efek tidak pasti. Catat hasil per ID, bukti redacted, batas yang belum diuji, dan tindak lanjut source yang diperlukan.
