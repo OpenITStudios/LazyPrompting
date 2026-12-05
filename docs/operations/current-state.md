@@ -2,10 +2,12 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** system-integration — INT-03 initial bookmark registration; INT-01/02 scoped source closures retained.
+**Work:** system-integration — INT-03 manual draft and recovery consumers; INT-01/02 scoped source closures retained.
 **State:** source integration active; previous terminology and optimization source phases remain closed at their recorded proof levels.
 
 ## System integration — current increment
+
+- **INT-03 manual draft/recovery consumers:** Source review showed native draft snapshot/dismiss, operator attempt status and native-confirmed stale-lock recovery already independent of embedded workspace views. The existing closed-workspace Recovery tools now uses these same handlers and owners for explicit refresh, review/copy/dismiss and lock repair. Tightened workspace identity and stale-result checks for draft refresh/dismiss; read-only send status no longer requires a mounted slot. No new native command, owner registration, poll, store, browser effect or permission. Existing mounted send/continuation/held-review controls unchanged in authority; exact held-attempt review and bookmark replacement still require protected WebView identity and are not enabled from the closed panel. Structural regression authored, native/UI build and tests NOT_EXECUTED. Next review bookmark rollover and exact held-attempt review boundaries; preserve STOP, session verification and transport holds.
 
 - **INT-03 initial bookmark registration:** Operator authorized registration of the exact `chat_bookmarks.rs` owner and bounded independent bookmark source work. The existing save command now accepts an optional manually entered ordinary-chat URL from the main window, confirmed in the existing OS dialog. Reuse canonical URL/duplicate checks, existing recovery preflight (STOP, draft/outbox, goal), canonical bookmark lock and final draft read. Initial-only; same URL is a no-op and different existing URLs remain blocked, even if rollover was prepared. Minimal form in the existing closed-workspace Recovery tools, no UI redesign or new command registration. No navigation, session proof, prompt/send, new chat or credential handling. Rust and structural fixtures authored, 103 permission fixtures total; NOT_EXECUTED. Sequential recovery reads not atomic with persistence. Legacy save/replace/restore preserved; next review manual draft/recovery and replacement/rollover consumers before removing any WebView2 dependency. Desktop README remains unregistered. Live transport and PC-local acceptance remain held.
 

@@ -311,3 +311,36 @@ test("initial operator bookmark uses existing command and recovery gate without 
  assert.match(ui,/\{#key current.id\}[\s\S]*?onsubmit=\{registerInitialChatBookmark\}/);
  assert.match(ui,/await invoke\("save_chat_bookmark",\{workspaceId:id\}\)/);
 });
+
+test("closed workspace recovery uses native draft and outbox owners without browser effects",async()=>{
+ const ui=await readFile(new URL("../apps/desktop/src/App.svelte",import.meta.url),"utf8");
+ const native=await readFile(new URL("../apps/desktop/src-tauri/src/chat_manual_handoff.rs",import.meta.url),"utf8");
+ const start=ui.indexOf('aria-label="Native recovery without workspace WebView"');
+ const end=ui.indexOf("</details>",start);
+ assert.ok(start>=0&&end>start);
+ const panel=ui.slice(start,end);
+ for(const token of ["refreshPendingManualHandoff(current.id,true)","onclick={copyManualDraft}",
+  "onclick={dismissManualDraft}","refreshOperatorAttemptStatus(current.id)",
+  "onclick={recoverInterruptedOutbox}"])assert.ok(panel.includes(token),token);
+ assert.doesNotMatch(panel,/sendReviewedDraftOnce|prepareNextDraft|confirmHeldOperatorReview|openLocalPreview/);
+ const read=ui.slice(ui.indexOf("async function refreshOperatorAttemptStatus("),
+  ui.indexOf("async function prepareNextDraft("));
+ assert.match(read,/"operator_chat_attempt_status"/);
+ assert.doesNotMatch(read,/mountedSlots/);
+ const snapshot=ui.slice(ui.indexOf("async function refreshPendingManualHandoff("),
+  ui.indexOf("async function clearNativeManualHandoff("));
+ assert.match(snapshot,/snapshot\.draft\.workspaceId!==id/);
+ assert.match(snapshot,/nativeDraftFingerprints\[id\]!==observedFingerprint/);
+ assert.match(snapshot,/snapshot\.draft!==null/);
+ const dismiss=ui.slice(ui.indexOf("async function dismissManualDraft("),
+  ui.indexOf("function checkRollover("));
+ assert.match(dismiss,/clearNativeManualHandoff\(id,fingerprint\)/);
+ assert.match(dismiss,/if\(nativeDraftFingerprints\[id\]!==fingerprint\)return;/);
+ assert.match(dismiss,/continuationBusy\[id\]=true/);
+ const nativeRead=native.slice(native.indexOf("pub(crate) async fn operator_chat_attempt_status("),
+  native.indexOf("pub(crate) async fn advance_manual_handoff("));
+ assert.match(nativeRead,/pending_operator_chat_send/);
+ assert.match(nativeRead,/state\.snapshot\(&workspace_id\)/);
+ assert.match(nativeRead,/state\.dismiss\(&workspace_id, &expected_fingerprint\)/);
+ assert.doesNotMatch(nativeRead,/embedded_webview|get_webview\(/);
+});

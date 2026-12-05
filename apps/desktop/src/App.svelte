@@ -452,29 +452,36 @@
   }
   return true;
  }
- async function refreshPendingManualHandoff(id:string){
+ async function refreshPendingManualHandoff(id:string,report=false){
   if(!nativeDesktop||!/^workspace-(0[1-9]|10)$/.test(id))return;
   const observedFingerprint=nativeDraftFingerprints[id];
   try{
    const snapshot=await invoke<{workspaceId:string;source:string;draft:ManualDraftReceipt|null;
     durable:boolean;nextPromptAllowed:boolean}>("pending_manual_handoff",{workspaceId:id});
-   if(snapshot.workspaceId!==id||snapshot.source!=="NATIVE_PENDING_MANUAL_DRAFT"||
-      snapshot.durable!==false||snapshot.nextPromptAllowed!==false)return;
-   if(snapshot.draft)acceptManualDraft(snapshot.draft);
-   else if(observedFingerprint && nativeDraftFingerprints[id]===observedFingerprint &&
-           !continuationBusy[id]&&!operatorSending[id]){
-    // Native session-memory inbox is the pending-draft authority. Empty
-    // does not prove that a previous chat send did not occur.
-    delete manualDrafts[id];delete nativeDraftFingerprints[id];
-    delete manualReplies[id];delete nextActions[id];
-    continuationNotices[id]="No native draft is pending. Review the original conversation before preparing another; delivery and QA are not verified.";
+   if(snapshot?.workspaceId!==id||snapshot.source!=="NATIVE_PENDING_MANUAL_DRAFT"||
+      snapshot.durable!==false||snapshot.nextPromptAllowed!==false||
+      (snapshot.draft!==null&&(!snapshot.draft||snapshot.draft.workspaceId!==id)))
+    throw Error("INVALID_NATIVE_DRAFT_SNAPSHOT");
+   // A newer draft event or operator action must not be overwritten by
+   // an older snapshot that finished later.
+   if(nativeDraftFingerprints[id]!==observedFingerprint)return;
+   if(snapshot.draft!==null){
+    if(!acceptManualDraft(snapshot.draft))throw Error("NATIVE_DRAFT_REVIEW_REQUIRED");
+   }else if(!continuationBusy[id]&&!operatorSending[id]){
+    // Empty session memory does not prove a previous send did not occur.
+    if(observedFingerprint){
+     delete manualDrafts[id];delete nativeDraftFingerprints[id];
+     delete manualReplies[id];delete nextActions[id];
+     continuationNotices[id]="No native draft is pending. Review the original conversation before preparing another; delivery and QA are not verified.";
+    }
+    if(report)manualDraftNotices[id]="No native draft is pending. This is not chat delivery proof.";
    }
-  }catch{/* Main-window recovery is best-effort. The original MCP reply remains available. */}
+  }catch{
+   if(report)manualDraftNotices[id]="Native draft status unavailable or changed. Inspect the original handoff before another action.";
+  }
  }
- async function clearNativeManualHandoff(id:string){
-  const fingerprint=nativeDraftFingerprints[id];
-  if(!fingerprint)return true;
-  if(!nativeDesktop)return false;
+ async function clearNativeManualHandoff(id:string,fingerprint:string){
+  if(!nativeDesktop||!fingerprint)return false;
   try{
    const receipt=await invoke<{workspaceId:string;source:string;dismissed:boolean;
     nextPromptAllowed:boolean}>("dismiss_manual_handoff",{
@@ -482,7 +489,7 @@
    });
    if(receipt.workspaceId!==id||receipt.source!=="NATIVE_PENDING_MANUAL_DRAFT"||
       receipt.dismissed!==true||receipt.nextPromptAllowed!==false)return false;
-   delete nativeDraftFingerprints[id];return true;
+   return true;
   }catch{return false;}
  }
  async function refreshNativeCodexGoals(){
@@ -1174,7 +1181,7 @@
   }
  }
  async function refreshOperatorAttemptStatus(id:string=current.id){
-  if(!nativeDesktop||!mountedSlots.includes(id)||operatorAttemptBusy[id])return;
+  if(!nativeDesktop||operatorAttemptBusy[id])return;
   operatorAttemptBusy[id]=true;
   try{
    const receipt=await invoke<{workspaceId:string;source:string;
@@ -1188,11 +1195,10 @@
       receipt.deliveryVerified!==false||receipt.resultVerified!==false||
       receipt.nextPromptAllowed!==false)
     throw Error("OPERATOR_ATTEMPT_STATUS_INVALID");
-   if(mountedSlots.includes(id))
-    operatorAttemptStatus[id]=receipt.status as
-      "NO_PENDING"|"REVIEW_REQUIRED"|"AMBIGUOUS_HOLD";
+   operatorAttemptStatus[id]=receipt.status as
+    "NO_PENDING"|"REVIEW_REQUIRED"|"AMBIGUOUS_HOLD";
   }catch{
-   if(mountedSlots.includes(id))operatorAttemptStatus[id]="UNKNOWN";
+   operatorAttemptStatus[id]="UNKNOWN";
   }finally{operatorAttemptBusy[id]=false;}
  }
  async function prepareNextDraft(){
@@ -1278,20 +1284,25 @@
    operatorLockNotice[id]="No safe lock recovery was confirmed. An active, old-format or ambiguous lock must remain held.";
   }finally{
    operatorLockBusy[id]=false;
-   if(browserPanel[id]==="activity")void refreshOperatorAttemptStatus(id);
+   if(browserPanel[id]==="activity"||!mountedSlots.includes(id))void refreshOperatorAttemptStatus(id);
   }
  }
  async function dismissManualDraft(){
-  const id=current.id;
-  if(continuationBusy[id]||operatorSending[id])return;
-  if(!await clearNativeManualHandoff(id)){
-   manualDraftNotices[id]="Native draft dismissal failed. Retry; another client draft is not admitted.";
-   return;
-  }
-  delete manualDrafts[id];
-  delete manualDraftNotices[id];
-  delete manualReplies[id];delete nextActions[id];
-  continuationNotices[id]="Draft closed by operator; chat result and QA not certified.";
+  const id=current.id,fingerprint=nativeDraftFingerprints[id];
+  if(continuationBusy[id]||operatorSending[id]||!fingerprint)return;
+  continuationBusy[id]=true;
+  try{
+   if(!await clearNativeManualHandoff(id,fingerprint)){
+    manualDraftNotices[id]="Draft dismissal not confirmed. Refresh the native inbox before another action.";
+    return;
+   }
+   // Do not clear a newer draft that arrived while dismissing this one.
+   if(nativeDraftFingerprints[id]!==fingerprint)return;
+   delete nativeDraftFingerprints[id];delete manualDrafts[id];
+   delete manualDraftNotices[id];
+   delete manualReplies[id];delete nextActions[id];
+   continuationNotices[id]="Draft closed by operator; chat result and QA not certified.";
+  }finally{continuationBusy[id]=false;}
  }
   function checkRollover(r:RolloverStatus,id:string):boolean{
   return r?.source==="NATIVE_OPERATOR_CHAT_ROLLOVER"&&r.workspaceId===id&&
@@ -1921,9 +1932,32 @@
     </div>
    </div>
    {#if !mountedSlots.includes(current.id)}
-     <details class="lp-workspace-recovery" aria-label="Plugin intent recovery without WebView">
+     <details class="lp-workspace-recovery" aria-label="Native recovery without workspace WebView">
       <summary>Recovery tools</summary>
-      <p>Check existing plugin holds without opening or sending a message.</p>
+      <p>Inspect local drafts and recovery holds without opening or sending a message.</p>
+      <button type="button" class="lp-focus-button"
+       disabled={!nativeDesktop||continuationBusy[current.id]||operatorSending[current.id]}
+       onclick={()=>refreshPendingManualHandoff(current.id,true)}>Refresh native draft</button>
+      {#if manualDrafts[current.id]}
+       <p>Review this local draft. Copy and paste manually in the intended conversation. No delivery is verified.</p>
+       <textarea bind:this={manualDraftArea} aria-label="Review native draft without opening browser"
+        readonly value={manualDrafts[current.id]} rows="3"></textarea>
+       <button type="button" class="lp-focus-button" onclick={copyManualDraft}>Copy draft</button>
+       <button type="button" class="lp-focus-button"
+        disabled={!nativeDesktop||continuationBusy[current.id]||operatorSending[current.id]}
+        onclick={dismissManualDraft}>Close draft</button>
+      {/if}
+      {#if manualDraftNotices[current.id]}<p role="status">{manualDraftNotices[current.id]}</p>{/if}
+      {#if continuationNotices[current.id]}<p role="status">{continuationNotices[current.id]}</p>{/if}
+      <p>Local send attempt: {operatorAttemptStatus[current.id]??"Not checked"} (not chat delivery proof).</p>
+      <button type="button" class="lp-focus-button" disabled={!nativeDesktop||!!operatorAttemptBusy[current.id]}
+       onclick={()=>refreshOperatorAttemptStatus(current.id)}>Refresh send status</button>
+      {#if operatorAttemptStatus[current.id]==="REVIEW_REQUIRED"||operatorAttemptStatus[current.id]==="AMBIGUOUS_HOLD"||operatorAttemptStatus[current.id]==="UNKNOWN"}
+       <p role="status">Inspect the original conversation and existing recovery holds. Do not retry an uncertain send.</p>
+      {/if}
+      <button type="button" class="lp-focus-button" disabled={!nativeDesktop||!!operatorLockBusy[current.id]}
+       onclick={recoverInterruptedOutbox}>Recover interrupted outbox lock</button>
+      {#if operatorLockNotice[current.id]}<p role="status">{operatorLockNotice[current.id]}</p>{/if}
       {#if !bookmarkAvailable[current.id]}
        {#key current.id}
         <form aria-label="Register existing chat link" autocomplete="off" onsubmit={registerInitialChatBookmark}>
