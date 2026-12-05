@@ -33,4 +33,22 @@ for(const [pattern,label] of [
  [/run\("desktop:build"[\s\S]*?if\(failures===0\)\{/,'frontend failure skips Cargo'],
  [/for\(const \[label,args\] of \[[\s\S]*?if\(failures\)break;/,'failed Cargo stops later Cargo checks']
 ]){assert.match(preflight,pattern,label);checks++;}
+// Every optimization-affected source suite must remain in full preflight.
+const full=preflight.slice(preflight.indexOf("const checks="),preflight.indexOf("// A focused"));
+const suites=[...full.matchAll(/"(test:[^"]+)"/g)].map(match=>match[1]);
+eq(new Set(suites).size,suites.length,'no repeated full-preflight suite');
+const rootScripts=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8')).scripts;
+const desktopScripts=JSON.parse(await readFile(new URL('../apps/desktop/package.json',import.meta.url),'utf8')).scripts;
+for(const suite of suites){
+ assert.ok(Object.hasOwn(rootScripts,suite)||Object.hasOwn(desktopScripts,suite),suite+' must exist');checks++;
+}
+for(const suite of [
+ 'test:permission','test:workspace-registry','test:workspace-browser','test:helium-companion',
+ 'test:chat-companion','test:prompt-supervisor','test:conversation-reply','test:code-mode',
+ 'test:workspace-health-scheduler','test:trusted-health-snapshot',
+ 'test:nonblocking-dispatch-planner','test:nonblocking-dispatch-coordinator',
+ 'test:adaptive-event-supervisor','test:trusted-adaptive-snapshot','test:adaptive-dispatch-integration',
+ 'test:durable-evaluation-queue','test:durable-response-bridge','test:durable-response-runtime',
+ 'test:progress-response-integration','test:prompt-outbox','test:desktop-source','test:gateway-stage-verify'
+]){assert.ok(suites.includes(suite),suite+' missing from full preflight');checks++;}
 console.log('Script entrypoint parser: PASS ('+checks+' assertions; synthetic commands)');

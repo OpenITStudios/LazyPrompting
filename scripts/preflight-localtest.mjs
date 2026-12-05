@@ -4,10 +4,17 @@ import {fileURLToPath} from "node:url";
 import {dirname,resolve} from "node:path";
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const checks=[
- ["repository",["test:repository","test:chat-goal-bridge","test:chat-goal-oauth","test:chat-goal-host-intent","test:goal-contract-guardian","test:workspace-goal-native","test:chat-plugin-native-preflight-source","test:script-entrypoints","test:chat-fixture","test:browser-extension-fixture","test:chatgpt-send-candidate","test:chat-companion","test:helium-companion","test:desktop-source",
+ ["repository",["test:repository","test:permission","test:chat-goal-bridge","test:chat-goal-oauth","test:chat-goal-host-intent","test:goal-contract-guardian","test:workspace-goal-native","test:chat-plugin-native-preflight-source","test:script-entrypoints","test:chat-fixture","test:browser-extension-fixture","test:chatgpt-send-candidate","test:chat-companion","test:helium-companion","test:desktop-source",
   "test:existing-chat-transport-gate","test:prompt-recovery-policy",
   "test:chat-bookmark-source","test:operator-continuation","test:fixture-mcp-bridge","test:native-window-fixture","test:native-fixture-source","test:fixture-extension-integrity","test:github-progress-scope","test:github-head-race","test:github-goal-review","test:github-goal-mcp","test:goal-review-scope-hardening","test:goal-review-reconciliation","test:structured-worker-feedback","test:trusted-goal-review","test:goal-review-real-storage","test:verified-goal-runtime","test:scoped-goal-evidence","test:verified-goal-runtime-github","test:native-goal-turn-receipt-source","test:codex-terminal-events","test:codex-terminal-wiring-source","test:goal-run-terminal-events","test:goal-run-process-transport","test:goal-run-scope-fingerprint","test:goal-run-pause","test:native-goal-pause-source","test:gateway-stage-verify"]],
- ["gateway",["test:mcp","test:gateway","test:protocol","test:desktop-browser-state","test:browser-action-outbox","test:prompt-outbox","test:prompt-supervisor","test:conversation-reply","test:prompt-budget-context","test:ten-workspace-outbox","test:mcp-client-setup","test:goal-admission","test:mcp-stdio-handshake","test:universal-agent-contract","test:universal-agent-runtime","test:universal-agent-adapters","test:universal-agent-file-backed","test:workspace-isolation","test:workspace-browser","test:trusted-runtime","test:code-mode","test:code-mode-usage"]],
+ ["gateway",["test:mcp","test:gateway","test:protocol","test:desktop-browser-state","test:browser-action-outbox","test:prompt-outbox","test:prompt-supervisor","test:conversation-reply","test:prompt-budget-context","test:ten-workspace-outbox","test:mcp-client-setup","test:goal-admission","test:mcp-stdio-handshake","test:universal-agent-contract","test:universal-agent-runtime","test:universal-agent-adapters","test:universal-agent-file-backed","test:workspace-isolation","test:workspace-registry","test:workspace-browser","test:trusted-runtime","test:code-mode","test:code-mode-usage"]],
+ // Retained scheduler/response seams have their own synthetic coverage.
+ // They do not prove live ChatGPT transport or installed runtime behavior.
+ ["scheduler",["test:workspace-health-scheduler","test:trusted-health-snapshot",
+  "test:nonblocking-dispatch-planner","test:nonblocking-dispatch-coordinator",
+  "test:adaptive-event-supervisor","test:trusted-adaptive-snapshot","test:adaptive-dispatch-integration",
+  "test:durable-evaluation-queue","test:durable-response-bridge",
+  "test:durable-response-runtime","test:progress-response-integration"]],
  ["desktop",["test:work-admission","test:browser-address","test:browser-shortcuts","test:webview-status","test:view-coordinator","test:embedded-view-bridge","test:viewer-queue"]]
 ];
 // A focused source-regression lane for normal development. Full validation

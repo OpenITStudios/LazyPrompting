@@ -2,7 +2,7 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** full-system-optimization — architecture and legacy reduction (stage 01).
+**Work:** full-system-optimization — integration review (stage 11).
 **State:** ACTIVE; SOURCE_INTEGRATION. Current revision is not native/runtime acceptance.
 
 ## Selected product and holds
@@ -66,7 +66,9 @@ Acceptance: reduce redundant work, preserve product/public contracts, UI behavio
 Packaging increment: retain all five root npm dependencies; MCP SDK/Ext Apps/esbuild/Zod still serve retained probe/goal paths and Acorn serves gateway parsing. Installed gateway stages only reachable source and Acorn assets, not the full npm tree. Stage pinned Windows Node binary by streaming 64 KiB chunks into exclusive temporary output while hashing the exact copied bytes; reject pin mismatch before publication, retain cleanup and immutable existing target. Check existing output before source graph traversal, avoid rereading the entry wrapper for its hash. Regression source covers multichunk exact bytes, pin mismatch and exclusive destination. No manifest/version/lockfile change, build or packaging execution. Actual installer size and peak memory NOT_EXECUTED. Exact staging path admitted separately.
 Packaging closure: independent installer preflight hashes staged files and parser assets by stream (64 KiB chunks); bounds manifest reading to 1 MiB before JSON parse, reuses source bytes for parity/import discovery and verifies the exact wrapper, reachable static/literal-dynamic dependency closure, all three required Acorn assets, no extra manifest entries or unlisted staged files/directories. Existing pins, independent native cold integrity and source parity remain. Current source closure is under src/; future paths outside that contract need explicit packaging review. No dependency removal, version/lockfile change or installer execution; regression source covers missing static/deferred imports, complete parser assets, oversized manifest, altered wrapper, duplicate executable and unlisted resources. Tests and resource measurements NOT_EXECUTED. Exact verifier owner admitted separately.
 
-Next source unit: full integration review including remaining stale source assertions, actual import closure and held PC-local validation checklist. No version bump/release. Preserve independent checks and repeat only on material findings.
+Integration review increment: compare pinned tree with root/desktop npm script targets (126 root and 13 desktop scripts, no missing referenced .mjs entrypoints in the inspected pattern inventory); all existing preflight aliases resolve. Found 8 directly changed permission/registry/scheduler suites omitted from full preflight; include those plus five immediate synthetic scheduler/response consumer suites, 72→85 unique full-lane entries. Focused 14-suite lane unchanged. Regression source checks alias existence, uniqueness and affected coverage; update active localtest readiness count and clarify curated scope. Exact preflight owner admitted separately (82→88 permission cases). No local/cloud execution. Initial whole-closure connector traversal exceeded per-call limit; continue bounded source inventory, review stale tests and cross-module regressions before source closure.
+
+Next source unit: complete bounded production import and cross-consumer regression review; retain explicit PC-local validation and live transport holds. No version bump/release. Preserve independent checks and repeat only on material findings.
 
 ## Earlier Windows desktop QA — 21 November 2026
 
