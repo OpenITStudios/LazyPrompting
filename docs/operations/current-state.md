@@ -2,10 +2,12 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** system-integration — INT-01 native goal status consistency; INT-02 recovery admission review.
+**Work:** system-integration — INT-02 recovery receipt consistency; INT-01 scoped source closure retained.
 **State:** source integration active; previous terminology and optimization source phases remain closed at their recorded proof levels.
 
 ## System integration — current increment
+
+- **INT-02 first source increment:** Existing uncertain-delivery reconciliation now rejects malformed/cross-workspace pending identities and non-string handles, rechecks the trusted session after the outbox read before lookup or cached ACK return, and preserves the prior post-lookup verification and scoped outbox acknowledgement. Existing fixture suite expanded; NOT_EXECUTED. No live transport, new state, retry or binding permission. Helium metadata preflight continues to block pending effects; an advisory link cannot settle them. Next inspect restart classification and recovery-only status consumers; do not relax execution admission.
 
 - **INT-01:** Native goal status now rejects malformed or missing pending-task identities instead of projecting them as clear. The existing checkpoint writer initializes a null task ID; valid task IDs remain pending even when paused or stopped. The existing native status validator, Helium preflight and Code Mode consume this same projection. No schema, capability, state store or execution grant added. Regression cases authored in `tests/workspace-goal-native.test.mjs`; NOT_EXECUTED.
 - **INT-02:** Helium metadata selection still blocks pending drafts, unresolved outbox effects, pending tasks and STOPPED goals. Preserve this behavior. A separate recovery-only observation design must establish exact session ownership and permitted receipt semantics before any admission change; no bypass or automated retry.
