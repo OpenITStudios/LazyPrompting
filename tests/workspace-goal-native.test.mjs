@@ -187,3 +187,28 @@ test("Code Mode combines native-scoped goal health with a pure status read",asyn
   }finally{await gateway.close();}
  }finally{await rm(root,{recursive:true,force:true});}
 });
+
+test("native goal status never projects a malformed pending task as clear",async t=>{
+ const root=await mkdtemp(join(tmpdir(),"lp-native-goal-task-"));
+ t.after(()=>rm(root,{recursive:true,force:true}));
+ const workspaceId="workspace-01";
+ const {contract}=await call("preview",root,{goalId:"goal-01",request:proposal()});
+ await call("commit",root,{contract,approval:approval(contract)});
+ const checkpoint=new CheckpointStore(join(root,"goal-contracts",workspaceId,"checkpoint.json"));
+ const initial=await checkpoint.read();
+ const status=()=>call("status",root,{workspaceId});
+ assert.equal((await status()).pendingTask,false);
+ for(const pendingTaskId of [undefined,""," ","bad/id","a".repeat(129),0,false,{},["task-01"]]){
+  await checkpoint.writeAtomically({...initial,pendingTaskId});
+  await assert.rejects(status,/GOAL_CHECKPOINT_SCOPE_INVALID/);
+ }
+ for(const phase of ["PAUSED","STOPPED","RECONCILE_REQUIRED"]){
+  await checkpoint.writeAtomically({...initial,phase,pendingTaskId:"task-01"});
+  const receipt=await status();
+  assert.equal(receipt.phase,phase);
+  assert.equal(receipt.pendingTask,true);
+  assert.equal(receipt.nextPromptAllowed,false);
+ }
+ await checkpoint.writeAtomically(initial);
+ assert.equal((await status()).pendingTask,false);
+});

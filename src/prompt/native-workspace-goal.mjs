@@ -33,13 +33,16 @@ function project(workspaceId,checkpoint){
     !Number.isSafeInteger(checkpoint.version)||checkpoint.version<0||
     !["PAUSED","STOPPED","DONE","READY","DISPATCH_PENDING","WAITING",
       "RECONCILE_REQUIRED"].includes(checkpoint.phase)||
-    !["UNBOUND","BOUND_VERIFIED"].includes(checkpoint.chatState))
+    !["UNBOUND","BOUND_VERIFIED"].includes(checkpoint.chatState)||
+    // An invalid or missing task ID must never project as an idle workspace.
+    (checkpoint.pendingTaskId!==null&&
+     (typeof checkpoint.pendingTaskId!=="string"||!ID.test(checkpoint.pendingTaskId))))
   throw Error("GOAL_CHECKPOINT_SCOPE_INVALID");
  return {source:"NATIVE_WORKSPACE_GOAL",schemaVersion:1,
   workspaceId,goalId:goal.goalId,goalRevision:goal.revision,
   checkpointVersion:checkpoint.version,
   phase:checkpoint.phase,chatState:checkpoint.chatState,
-  pendingTask:typeof checkpoint.pendingTaskId==="string"&&checkpoint.pendingTaskId.length>0,
+  pendingTask:checkpoint.pendingTaskId!==null,
   requiresReconciliation:["DISPATCH_PENDING","WAITING","RECONCILE_REQUIRED"].includes(checkpoint.phase),
   operatorApproved:true,sourceVerified:false,chatTurnVerified:false,
   qa:"NOT_EXECUTED",nextPromptAllowed:false};
