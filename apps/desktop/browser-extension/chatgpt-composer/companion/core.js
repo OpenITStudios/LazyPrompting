@@ -43,6 +43,7 @@
   function mutationKind(records){
     let flags=0;
     for(const record of records){
+      if(flags===(ALL|METER_VALUE_CHANGE))break;
       const target=record.target?.nodeType===1?record.target:record.target?.parentElement;
       if(!target?.closest)continue;
       // Ordinary streamed text needs just one combined signal lookup.
@@ -60,11 +61,14 @@
         }else if(record.type==="childList"){
           if(scalar)flags|=METER_CHANGE;
           for(const node of record.addedNodes??[]){
-            if(scalar||node.nodeType===1&&(node.matches(METER_VALUE)||node.querySelector(METER_VALUE)))flags|=METER_CHANGE;
-            if(token||node.nodeType===1&&(node.matches(METER_TOKEN)||node.querySelector(METER_TOKEN)))flags|=METER_VALUE_CHANGE;
+            if(!(flags&METER_CHANGE)&&(scalar||node.nodeType===1&&(node.matches(METER_VALUE)||node.querySelector(METER_VALUE))))flags|=METER_CHANGE;
+            if(!(flags&METER_VALUE_CHANGE)&&(token||node.nodeType===1&&(node.matches(METER_TOKEN)||node.querySelector(METER_TOKEN))))flags|=METER_VALUE_CHANGE;
+            if((flags&(METER_CHANGE|METER_VALUE_CHANGE))===(METER_CHANGE|METER_VALUE_CHANGE))break;
           }
-          for(const node of record.removedNodes??[]){
-            if(node.nodeType===1&&(node.matches(METER_VALUE)||node.querySelector(METER_VALUE)))flags|=METER_CHANGE;
+          if(!(flags&METER_CHANGE))for(const node of record.removedNodes??[]){
+            if(node.nodeType===1&&(node.matches(METER_VALUE)||node.querySelector(METER_VALUE))){
+              flags|=METER_CHANGE;break;
+            }
           }
         }
         continue;
@@ -85,17 +89,21 @@
         for(const node of nodes??[]){
           if(node.nodeType!==1)continue;
           if(node.matches(OWNED)){if(nodes===record.removedNodes)flags|=UI;continue;}
-          if(!insideTurn&&nodes===record.removedNodes&&node.querySelector(OWNED))flags|=UI;
-          if(!insideTurn&&(node.matches(TURN)||node.querySelector(TURN)))flags|=STRUCTURE;
-          if(!insideTurn&&(node.matches(METER)||node.querySelector(METER))){
-            flags|=METER_CHANGE;
-            if(nodes===record.addedNodes&&(node.matches(METER)?node:node.querySelector(METER))?.querySelector(METER_TOKEN))flags|=METER_VALUE_CHANGE;
+          // A batch needs each dirty category only once. New meter-value
+          // evidence is independent of invalidation by removal.
+          if(!(flags&UI)&&!insideTurn&&nodes===record.removedNodes&&node.querySelector(OWNED))flags|=UI;
+          if(!(flags&STRUCTURE)&&!insideTurn&&(node.matches(TURN)||node.querySelector(TURN)))flags|=STRUCTURE;
+          if(!insideTurn&&(!(flags&METER_CHANGE)||nodes===record.addedNodes&&!(flags&METER_VALUE_CHANGE))){
+            const meter=node.matches(METER)?node:node.querySelector(METER);
+            if(meter){
+              flags|=METER_CHANGE;
+              if(nodes===record.addedNodes&&!(flags&METER_VALUE_CHANGE)&&meter.querySelector(METER_TOKEN))flags|=METER_VALUE_CHANGE;
+            }
           }
-          if(node.matches(SIGNAL)||node.querySelector(SIGNAL))flags|=STATUS;
-          if(!insideTurn&&(node.matches('#prompt-textarea,form,[data-testid="composer-text-input"]')||node.querySelector('#prompt-textarea,form,[data-testid="composer-text-input"]')))flags|=UI;
+          if(!(flags&STATUS)&&(node.matches(SIGNAL)||node.querySelector(SIGNAL)))flags|=STATUS;
+          if(!(flags&UI)&&!insideTurn&&(node.matches('#prompt-textarea,form,[data-testid="composer-text-input"]')||node.querySelector('#prompt-textarea,form,[data-testid="composer-text-input"]')))flags|=UI;
         }
       }
-      if(flags===(ALL|METER_VALUE_CHANGE))break;
     }
     return flags;
   }

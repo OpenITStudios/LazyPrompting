@@ -146,6 +146,29 @@ assert.equal(lookups,1,"ordinary streamed text needs one ancestor lookup");
 const attrTarget={nodeType:1,closest:()=>null,matches:()=>false};
 for(const [attributeName,oldValue] of [["data-testid","response-error"],["data-testid","conversation-turn-error"],["aria-disabled","true"]])
  assert.equal(C.mutationKind([{type:"attributes",target:attrTarget,attributeName,oldValue}]),C.STATUS);
+// Already detected categories do not need another subtree scan.
+const childChange=(addedNodes=[],removedNodes=[])=>({type:"childList",target:attrTarget,addedNodes,removedNodes});
+const categoryNode={nodeType:1,matches:()=>false,querySelector:selector=>
+ selector.includes('conversation-turn-')||selector.includes('[role="alert"]')||
+ selector.includes("#prompt-textarea")?{}:null};
+const remainingQueries=[];
+const quietNode={nodeType:1,matches:()=>false,querySelector:selector=>{
+ remainingQueries.push(selector);return null;
+}};
+assert.equal(C.mutationKind([childChange([categoryNode]),childChange([quietNode])]),
+ C.STRUCTURE|C.STATUS|C.UI);
+assert.deepEqual(remainingQueries,["#chatgpt-usage-overlay"]);
+let meterLookups=0;
+const meter={querySelector:()=>({})};
+const meterWrapper={nodeType:1,matches:()=>false,querySelector:selector=>{
+ if(selector==="#chatgpt-usage-overlay"){meterLookups++;return meter;}
+ return null;
+}};
+assert.equal(C.mutationKind([childChange([], [meterWrapper])]),C.METER_CHANGE);
+meterLookups=0;
+assert.equal(C.mutationKind([childChange([], [meterWrapper]),childChange([meterWrapper])]),
+ C.METER_CHANGE|C.METER_VALUE_CHANGE);
+assert.equal(meterLookups,2,"one meter subtree lookup per relevant node");
 const V=sandbox.__lpHistoryVisibility;
 // Strict fallback restores newly recent turns without a scroll deferral.
 const makeTurn=()=>{const classes=new Set();return {classList:{contains:k=>classes.has(k),add:k=>classes.add(k),remove:k=>classes.delete(k)}};};
