@@ -960,5 +960,105 @@
       }
     },
     "expected": "deny"
+  },
+  {
+    "name": "companion worker read",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "PLAN",
+      "mode": "read",
+      "action": "source-read",
+      "path": "apps/desktop/browser-extension/chatgpt-composer/companion/native-worker.mjs"
+    },
+    "expected": "allow"
+  },
+  {
+    "name": "companion worker write requires trusted exact approval",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/browser-extension/chatgpt-composer/companion/native-worker.mjs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "apps/desktop/browser-extension/chatgpt-composer/companion/native-worker.mjs"
+        ]
+      }
+    },
+    "expected": "ask"
+  },
+  {
+    "name": "companion worker write without approval",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/browser-extension/chatgpt-composer/companion/native-worker.mjs"
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "companion worker write other branch",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "main",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/browser-extension/chatgpt-composer/companion/native-worker.mjs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "apps/desktop/browser-extension/chatgpt-composer/companion/native-worker.mjs"
+        ]
+      }
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "companion worker wrong approval path",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/browser-extension/chatgpt-composer/companion/native-worker.mjs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "apps/desktop/browser-extension/chatgpt-composer/companion/native-session.js"
+        ]
+      }
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "adjacent companion session remains unowned",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/browser-extension/chatgpt-composer/companion/native-session.js",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "apps/desktop/browser-extension/chatgpt-composer/companion/native-session.js"
+        ]
+      }
+    },
+    "expected": "deny"
   }
 ]
