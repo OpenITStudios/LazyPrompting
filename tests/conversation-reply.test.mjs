@@ -1,5 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
 import {prepareRepositoryOpening,prepareConversationAssessment,
  prepareConversationReply,reviewConversationWithHost} from "../src/prompt/conversation-reply.mjs";
 import {planNextPrompt} from "../src/prompt/prompt-supervisor.mjs";
@@ -207,6 +208,57 @@ test("authorized host reasoning hook is one-shot, advisory, and optional",async(
 });
 
 
+
+test("brief JSON and fingerprint match, including exact UTF-8 budget",()=>{
+ const c={...context(),latestReply:"Quoted \"value\"\n界"};
+ const p=prepareConversationAssessment(c);
+ const serialized=p.brief.split("\n").at(-2);
+ assert.equal(createHash("sha256").update(serialized).digest("hex"),p.inputFingerprint);
+ assert.equal(JSON.parse(serialized).latestReply,c.latestReply);
+ assert.equal(Object.hasOwn(p,"acceptanceCount"),false);
+ const unit=prepareConversationAssessment({...c,latestReply:"x"});
+ const extra=12000-Buffer.byteLength(unit.brief,"utf8");
+ const full={...c,latestReply:"界"+"x".repeat(extra-2)};
+ const bounded=prepareConversationAssessment(full);
+ assert.equal(bounded.ready,true);
+ assert.equal(Buffer.byteLength(bounded.brief,"utf8"),12000);
+ const over={...full,latestReply:full.latestReply+"x"};
+ assert.equal(prepareConversationAssessment(over).reason,"FULL_REPLY_REVIEW_REQUIRED");
+ assert.equal(prepareConversationReply({context:over,assessment:{}}).reason,
+  "FULL_REPLY_REVIEW_REQUIRED");
+});
+
+test("assessment rubric follows normalized acceptance and rejects malformed context",()=>{
+ const c={...context(),acceptance:[" Keep geometry quality ","Keep geometry quality","Avoid extra modules"]};
+ const a={...proposal(c,"ACCEPT_DESIGN","REVISION","ALIGNED","Review the proposed design."),
+  quality:{acceptanceCoverage:["ADDRESSED","ADDRESSED"],findings:[]}};
+ assert.equal(prepareConversationReply({context:c,assessment:a,requireQuality:true}).ready,true);
+ assert.equal(prepareConversationReply({context:c,assessment:{...a,quality:{
+  acceptanceCoverage:["ADDRESSED","ADDRESSED","ADDRESSED"],findings:[]}},requireQuality:true}).reason,
+  "INVALID_QUALITY_RUBRIC");
+ assert.equal(prepareConversationAssessment({...c,
+  supersededDecisions:[" Preserve the existing pipeline "]}).reason,
+  "CONTRADICTORY_DECISION_CONTEXT");
+ assert.equal(prepareConversationAssessment({...c,acceptance:Array(1)}).reason,
+  "INVALID_CONVERSATION_SCOPE");
+ for(const q of [{acceptanceCoverage:Array(2),findings:[]},
+  {acceptanceCoverage:["ADDRESSED","ADDRESSED"],findings:Array(1)}]){
+  assert.equal(prepareConversationReply({context:c,assessment:{...a,quality:q},
+   requireQuality:true}).reason,"INVALID_QUALITY_RUBRIC");
+ }
+});
+
+test("host review revalidates the current context after asynchronous reasoning",async()=>{
+ const c={...context(),sessionId:"session-01",taskId:"task-01",
+  responseId:"response-01",contextRevision:2};
+ const a={...proposal(c,"REQUEST_EVIDENCE","PROPOSAL","UNCERTAIN",
+  "Provide the actual source evidence."),quality:quality(c)};
+ const result=await reviewConversationWithHost({context:c,analyze:async()=>{
+  c.contextRevision++;
+  return a;
+ }});
+ assert.equal(result.reason,"INVALID_OR_STALE_REPLY_ASSESSMENT");
+});
 
 test("same reply in a different turn or session invalidates its assessment",()=>{
  const c={...context(),sessionId:"session-01",taskId:"task-01",
