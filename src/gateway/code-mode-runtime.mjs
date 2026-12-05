@@ -92,7 +92,7 @@ const METADATA = Object.freeze({
   "workspace_goal.status": {
     name:"workspace_goal.status",effect:"READ",
     requiresNativeWorkspaceLease:true,
-    description:"Read one native-approved ChatGPT goal status in the already owned workspace; no send, worker, QA or permission grant",
+    description:"Read one native-approved chat goal status in the already owned workspace; no send, worker, QA or permission grant",
     inputSchema:{type:"object",properties:{},additionalProperties:false}
   },
   "helium.binding": {
@@ -108,7 +108,7 @@ const METADATA = Object.freeze({
   },
   "handoff.prepare": {
     name:"handoff.prepare",effect:"HOST_SCOPED_DRAFT",
-    description:"Stage exactly one native operator-reviewed manual draft in an existing owned workspace, never send to ChatGPT",
+    description:"Stage exactly one native operator-reviewed manual draft in an existing owned workspace, never send to the chat host",
     requiresNativeEffectBroker:true,
     inputSchema:{type:"object",properties:{
       goal:{type:"string",maxLength:2000},
@@ -132,7 +132,7 @@ const METADATA = Object.freeze({
   },
   "handoff.continue": {
     name:"handoff.continue",effect:"HOST_SCOPED_DRAFT",
-    description:"Replace only the exact pending native manual draft using an operator-pasted, unverified reply; never send or attest ChatGPT output",
+    description:"Replace only the exact pending native manual draft using an operator-pasted, unverified reply; never send or attest chat output",
     requiresNativeEffectBroker:true,requiresNativeWorkspaceLease:true,
     inputSchema:{type:"object",properties:{
       previousFingerprint:{type:"string",pattern:"^[a-f0-9]{64}$"},
@@ -526,7 +526,7 @@ export async function executeCodeMode(source, {invoke,search,describe,
             if(reviewAttempted)fail("CODE_MODE_REVIEW_LIMIT");
             // Pure Code Mode validation for Codex reasoning over an
             // operator-supplied reply. The authenticated native inbox is
-            // only a draft scope; it does NOT authenticate ChatGPT content.
+            // only a draft scope; it does NOT authenticate chat content.
             if(!/^workspace-(0[1-9]|10)$/.test(handoffWorkspaceId??"")||
                attachedHandoffStatus===null||
                attachedHandoffStatus.state!=="PENDING_REVIEW")

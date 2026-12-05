@@ -222,7 +222,7 @@ try{
    continue;
   }
   // Native-bootstrapped source-only Goal Contract intake. A native operator
-  // confirmation is still required before commit; there is no ChatGPT send.
+  // confirmation is still required before commit; there is no chat send.
   if(req.method==="lazyprompting/workspaceGoal"&&native){
    const p=req.params;
    if(!p||typeof p!=="object"||Array.isArray(p)||
@@ -236,7 +236,7 @@ try{
    }
    continue;
   }
-  // Authenticated native-only operator review; NOT ChatGPT QA.
+  // Authenticated native-only operator review; NOT chat-host QA.
   if(req.method==="lazyprompting/operatorChatReview"&&native){
    const p=req.params;
    if(!p||typeof p!=="object"||Array.isArray(p)||
@@ -278,7 +278,7 @@ try{
    continue;
   }
   // Native-only, read-only canonical outbox check before offering a
-  // destructive ChatGPT cleanup review. No effect is reserved or released.
+  // destructive chat cleanup review. No effect is reserved or released.
   if(req.method==="lazyprompting/workspaceCleanupPending"&&native){
     const p=req.params;
     if(!p||typeof p!=="object"||Array.isArray(p)||

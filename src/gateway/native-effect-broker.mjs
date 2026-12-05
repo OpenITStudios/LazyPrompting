@@ -67,7 +67,7 @@ export async function prepareManualHandoff(args,{workspaceId,invoke}={}){
 }
 
 // Continue only the exact existing native draft. The unverified reply is
-// explicitly supplied by an operator/client; this broker never reads ChatGPT.
+// explicitly supplied by an operator/client; this broker never reads the chat host.
 // Code Mode's 4 KiB source and 8 KiB native frame cap further bound input.
 export function validateManualContinuationArguments(args){
  if(!isRecord(args)||Object.keys(args).some(key=>!CONTINUATION_ALLOWED.has(key))||
