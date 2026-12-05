@@ -162,6 +162,10 @@
     {
       "path": "scripts/verify-repository.mjs",
       "owner": "validation"
+    },
+    {
+      "path": "apps/desktop/src-tauri/src/gateway_session.rs",
+      "owner": "native-gateway"
     }
   ],
   "permissions": {

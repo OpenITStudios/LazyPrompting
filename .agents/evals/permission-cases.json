@@ -660,5 +660,105 @@
       }
     },
     "expected": "deny"
+  },
+  {
+    "name": "native gateway session read",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "PLAN",
+      "mode": "read",
+      "action": "source-read",
+      "path": "apps/desktop/src-tauri/src/gateway_session.rs"
+    },
+    "expected": "allow"
+  },
+  {
+    "name": "native gateway session write requires trusted exact approval",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/src-tauri/src/gateway_session.rs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "apps/desktop/src-tauri/src/gateway_session.rs"
+        ]
+      }
+    },
+    "expected": "ask"
+  },
+  {
+    "name": "native gateway session write without approval",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/src-tauri/src/gateway_session.rs"
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "native gateway session write other branch",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "main",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/src-tauri/src/gateway_session.rs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "apps/desktop/src-tauri/src/gateway_session.rs"
+        ]
+      }
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "native gateway session wrong approval path",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/src-tauri/src/gateway_session.rs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "apps/desktop/src-tauri/src/gateway_child.rs"
+        ]
+      }
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "adjacent native gateway child remains unowned",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/src-tauri/src/gateway_child.rs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "apps/desktop/src-tauri/src/gateway_child.rs"
+        ]
+      }
+    },
+    "expected": "deny"
   }
 ]
