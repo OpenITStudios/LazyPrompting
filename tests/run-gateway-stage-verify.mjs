@@ -4,6 +4,9 @@ import {mkdtemp,mkdir,readFile,rm,writeFile,unlink} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
+import {createReadStream,createWriteStream} from 'node:fs';
+import {pipeline} from 'node:stream/promises';
+import {runInNewContext} from 'node:vm';
 import {verifyGatewayStage,NODE_SHA256,LICENSE_SHA256} from '../scripts/verify-gateway-stage.mjs';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const base=await mkdtemp(join(tmpdir(),'lazy-stage-check-'));
@@ -27,6 +30,25 @@ try{
  ],"Acorn import graph includes multiline/static/dynamic edges without false positives");
  assert.throws(()=>collectGatewayImports('const path="./hidden.mjs"; import(path);'),
   /DYNAMIC_IMPORT_UNRESOLVED/,"unknown runtime import must fail closed");n++;
+ // Exercise the actual source streaming helper with synthetic binary data.
+ // No Windows executable, installation or release is produced.
+ const stagingCode=await readFile(new URL('../scripts/stage-gateway-resources.mjs',import.meta.url),'utf8');
+ const helperStart=stagingCode.indexOf('async function stagePinnedNode(');
+ const helperEnd=stagingCode.indexOf('\nif(!licensePath',helperStart);
+ assert.ok(helperStart>=0&&helperEnd>helperStart);
+ const stagePinnedNode=runInNewContext(stagingCode.slice(helperStart,helperEnd)+'\nstagePinnedNode',
+  {createHash,createReadStream,createWriteStream,pipeline,Error});
+ const binary=Buffer.from(Array.from({length:128*1024+17},(_,i)=>i%251));
+ const inputNode=join(base,'source-node.bin'),outputNode=join(base,'copied-node.bin');
+ await writeFile(inputNode,binary);
+ eq(await stagePinnedNode(inputNode,outputNode,hash(binary)),hash(binary),'streamed pin');
+ eq(await readFile(outputNode),binary,'exact multi-chunk binary copy');
+ await assert.rejects(stagePinnedNode(inputNode,outputNode,hash(binary)),{code:'EEXIST'});n++;
+ await assert.rejects(stagePinnedNode(inputNode,join(base,'bad-pin.bin'),hash('wrong')),
+  /NODE_SHA256_MISMATCH/);n++;
+ assert.ok(stagingCode.includes('if(!published)await rm(temporary,{recursive:true,force:true})'));
+ assert.ok(stagingCode.indexOf('const digest=await stagePinnedNode(')<stagingCode.indexOf('await rename(temporary,target)'));
+ assert.ok(stagingCode.indexOf('GATEWAY_STAGE_ALREADY_EXISTS')<stagingCode.indexOf('await collect(source)'));
  const stage=join(base,'apps/desktop/src-tauri/resources/gateway');
  await fail('GATEWAY_STAGE_MISSING');
  await mkdir(join(stage,'src/gateway'),{recursive:true});

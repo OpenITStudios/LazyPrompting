@@ -2,6 +2,8 @@
 // Usage: node scripts/stage-gateway-resources.mjs <absolute-node-executable> <absolute-node-license>
 import {readFile,mkdir,mkdtemp,rename,rm,writeFile,realpath,stat,lstat} from "node:fs/promises";
 import {createHash} from "node:crypto";
+import {createReadStream,createWriteStream} from "node:fs";
+import {pipeline} from "node:stream/promises";
 import {resolve,dirname,relative,isAbsolute,join,sep} from "node:path";
 import {fileURLToPath} from "node:url";
 import {collectGatewayImports} from "./gateway-import-graph.mjs";
@@ -15,9 +17,18 @@ if(process.platform!=="win32"||process.arch!=="x64"||!nodePath||!isAbsolute(node
  throw Error("WINDOWS_X64_NODE_BINARY_REQUIRED");
 const nodeReal=await realpath(nodePath);
 if(!(await stat(nodeReal)).isFile())throw Error("NODE_NOT_FILE");
-const nodeBytes=await readFile(nodeReal);
-const digest=createHash("sha256").update(nodeBytes).digest("hex");
-if(digest!==expectedHash)throw Error("NODE_SHA256_MISMATCH");
+async function stagePinnedNode(sourcePath,destination,expected){
+ const hash=createHash("sha256");
+ // Hash the same chunks that are copied. The temporary directory is
+ // published only after the exact pin is confirmed; no whole-binary buffer.
+ await pipeline(createReadStream(sourcePath,{highWaterMark:64*1024}),
+  async function* (chunks){
+   for await(const chunk of chunks){hash.update(chunk);yield chunk;}
+  },createWriteStream(destination,{flags:"wx"}));
+ const digest=hash.digest("hex");
+ if(digest!==expected)throw Error("NODE_SHA256_MISMATCH");
+ return digest;
+}
 if(!licensePath||!isAbsolute(licensePath))throw Error("NODE_LICENSE_REQUIRED");
 const license=await readFile(licensePath);
 const licenseHash=createHash("sha256").update(license).digest("hex");
@@ -63,7 +74,6 @@ async function collect(file){
  }
  entries.push({path:resourcePath,text});
 }
-await collect(source);
 // Fail closed on an existing target: never delete a prior staged distribution.
 // A release packager must explicitly own replacement and signing.
 try {
@@ -76,19 +86,21 @@ await mkdir(dirname(target),{recursive:true});
 const temporary=await mkdtemp(join(dirname(target),".gateway-stage-"));
 let published=false;
 try {
+ const digest=await stagePinnedNode(nodeReal,join(temporary,"node.exe"),expectedHash);
+ await collect(source);
  for(const {path,text} of entries){
   const destination=join(temporary,path);
   await mkdir(dirname(destination),{recursive:true});
   await writeFile(destination,text);
  }
- await writeFile(join(temporary,"node.exe"),nodeBytes);
  await writeFile(join(temporary,"NODE-LICENSE.txt"),license);
- await writeFile(join(temporary,"mcp-gateway.mjs"),'import "./src/gateway/mcp-gateway.mjs";\n');
+ const entry='import "./src/gateway/mcp-gateway.mjs";\n';
+ await writeFile(join(temporary,"mcp-gateway.mjs"),entry);
  const fileHashes={"NODE-LICENSE.txt":licenseHash};
  for(const {path,text} of entries){
   fileHashes[path]=createHash("sha256").update(text).digest("hex");
  }
- fileHashes["mcp-gateway.mjs"]=createHash("sha256").update(await readFile(join(temporary,"mcp-gateway.mjs"))).digest("hex");
+ fileHashes["mcp-gateway.mjs"]=createHash("sha256").update(entry).digest("hex");
  await writeFile(join(temporary,"manifest.json"),JSON.stringify({nodeSha256:digest,files:fileHashes},null,2)+"\n");
  // Publish only after all files are written. Existing target is never overwritten.
  await rename(temporary,target);
