@@ -85,7 +85,7 @@ export class CheckpointStore {
     });
   }
   // Goal intake uses the existing per-goal checkpoint owner. The caller MUST
-  // inject an authenticated native operator-approval callback. No ChatGPT
+  // inject an authenticated native operator-approval callback. No chat host
   // conversation is bound and no worker or prompt is dispatched here.
   async initializeApprovedGoal({contract,outbox,authorize}={}) {
     if (!verifyGoalContract(contract) || contract.revision!==1 ||

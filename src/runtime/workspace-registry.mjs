@@ -206,7 +206,7 @@ export class WorkspaceRegistry {
    nextPromptAllowed:false};
  }
  // Read the existing durable binding without exposing other workspaces.
- // This is a source snapshot, never a ChatGPT session or execution grant.
+ // This is a source snapshot, never a chat session or execution grant.
  async readSourceBinding({workspaceId,sessionId}={}){
   if(!ID.test(workspaceId??"")||!ID.test(sessionId??""))
    return {status:"BLOCKED",reason:"INVALID_WORKSPACE_IDENTITY",
