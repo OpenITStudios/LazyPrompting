@@ -32,6 +32,26 @@ function valid(w){
    !w.branch.includes("..")&&!w.branch.startsWith("/")&&!w.branch.endsWith("/")&&SHA.test(w.headSha??""))&&
  Number.isSafeInteger(w.contextRevision)&&w.contextRevision>=0&&goalBindingValid(w);
 }
+// One collection validator for disk reads and proposed transitions.
+function validWorkspaces(workspaces){
+ if(!Array.isArray(workspaces)||workspaces.length>10)return false;
+ const workspaceIds=new Set(),sessionIds=new Set(),repositories=new Set(),taskIds=new Set();
+ for(const w of workspaces){
+  if(!valid(w)||workspaceIds.has(w.workspaceId)||sessionIds.has(w.sessionId))return false;
+  workspaceIds.add(w.workspaceId);sessionIds.add(w.sessionId);
+  if(w.repository!==undefined){
+   const repository=w.repository.toLowerCase();
+   if(repositories.has(repository))return false;
+   repositories.add(repository);
+  }
+  for(let i=0;i<w.taskIds.length;i++){
+   const taskId=w.taskIds[i];
+   if(!Object.hasOwn(w.taskIds,i)||taskIds.has(taskId))return false;
+   taskIds.add(taskId);
+  }
+ }
+ return true;
+}
 export class WorkspaceRegistry {
  constructor(path){
   if(typeof path!=="string"||!path.trim())throw new Error("REGISTRY_PATH_REQUIRED");
@@ -41,14 +61,7 @@ export class WorkspaceRegistry {
   try{
    const data=JSON.parse(await readFile(this.path,"utf8"));
    if(data?.schemaVersion!==1||!Number.isSafeInteger(data.version)||data.version<0||
-      !Array.isArray(data.workspaces)||data.workspaces.length>10||
-      data.workspaces.some(w=>!valid(w))||
-      new Set(data.workspaces.map(w=>w.workspaceId)).size!==data.workspaces.length||
-      new Set(data.workspaces.map(w=>w.sessionId)).size!==data.workspaces.length||
-      new Set(data.workspaces.filter(w=>w.repository!==undefined)
-       .map(w=>w.repository.toLowerCase())).size!==
-       data.workspaces.filter(w=>w.repository!==undefined).length||
-      new Set(data.workspaces.flatMap(w=>w.taskIds)).size!==data.workspaces.reduce((n,w)=>n+w.taskIds.length,0))
+      !validWorkspaces(data.workspaces))
      throw new Error("CORRUPT_WORKSPACE_REGISTRY");
    return data;
   }catch(e){if(e?.code==="ENOENT")return {schemaVersion:1,version:0,workspaces:[]};throw e;}
@@ -62,14 +75,7 @@ export class WorkspaceRegistry {
    if(current.version!==expectedVersion)return {ok:false,reason:"STALE_REGISTRY_VERSION"};
    const next=change(structuredClone(current));
    if(!next||next.schemaVersion!==1||next.version!==current.version+1||
-      !Array.isArray(next.workspaces)||next.workspaces.length>10||
-      next.workspaces.some(w=>!valid(w))||
-      new Set(next.workspaces.map(w=>w.workspaceId)).size!==next.workspaces.length||
-      new Set(next.workspaces.map(w=>w.sessionId)).size!==next.workspaces.length||
-      new Set(next.workspaces.filter(w=>w.repository!==undefined)
-       .map(w=>w.repository.toLowerCase())).size!==
-       next.workspaces.filter(w=>w.repository!==undefined).length||
-      new Set(next.workspaces.flatMap(w=>w.taskIds)).size!==next.workspaces.reduce((n,w)=>n+w.taskIds.length,0))
+      !validWorkspaces(next.workspaces))
      throw new Error("INVALID_REGISTRY_TRANSITION");
    const tmp=this.path+"."+randomUUID()+".tmp";
    let fd;

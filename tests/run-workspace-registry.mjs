@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {mkdtemp,rm} from "node:fs/promises";
+import {mkdtemp,rm,readFile,writeFile} from "node:fs/promises";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
 import {WorkspaceRegistry} from "../src/runtime/workspace-registry.mjs";
@@ -62,5 +62,46 @@ try{
   repository:"openitstudios/lazyprompting"};
  await assert.rejects(()=>store.register(3,duplicate),/WORKSPACE_IDENTITY_CONFLICT/);
  assert.equal((await store.read()).version,3);
+
+ // The same collection invariants apply to reads and proposed transitions.
+ const registryPath=join(dir,"registry.json");
+ const baseline=await readFile(registryPath,"utf8");
+ const canonical=JSON.parse(baseline);
+ const invalidCollections=[
+  ws=>{ws[1].workspaceId=ws[0].workspaceId;},
+  ws=>{ws[1].sessionId=ws[0].sessionId;},
+  ws=>{ws[1].repository=ws[0].repository.toUpperCase();},
+  ws=>{ws[1].taskIds=[ws[0].taskIds[0]];},
+  ws=>{ws[0].taskIds.push(ws[0].taskIds[0]);},
+  ws=>{ws[1].status="UNKNOWN";},
+  ws=>{while(ws.length<11)ws.push({...ws[0],workspaceId:"w"+ws.length,
+   sessionId:"s"+ws.length,repository:"owner/repo"+ws.length,taskIds:[]});}
+ ];
+ for(const corrupt of invalidCollections){
+  await assert.rejects(()=>store.mutate(3,next=>{
+   corrupt(next.workspaces);next.version++;return next;
+  }),/INVALID_REGISTRY_TRANSITION/);
+  assert.equal(await readFile(registryPath,"utf8"),baseline);
+  const invalid=structuredClone(canonical);
+  corrupt(invalid.workspaces);
+  await writeFile(registryPath,JSON.stringify(invalid));
+  await assert.rejects(()=>store.read(),/CORRUPT_WORKSPACE_REGISTRY/);
+  await writeFile(registryPath,baseline);
+ }
+ // A hole in a proposed task array must never become a persisted null.
+ await assert.rejects(()=>store.mutate(3,next=>{
+  next.workspaces[0].taskIds.length++;
+  next.version++;return next;
+ }),/INVALID_REGISTRY_TRANSITION/);
+ assert.equal(await readFile(registryPath,"utf8"),baseline);
+ // Multiple local Codex workspaces have no repository identity to collide.
+ const localRegistry=new WorkspaceRegistry(join(dir,"local.json"));
+ for(let i=0;i<10;i++){
+  assert.equal((await localRegistry.register(i,{
+   kind:"localCodex",workspaceId:"local-"+i,sessionId:"session-"+i,
+   cwd:dir,taskIds:["task-"+i],status:"READY",contextRevision:0
+  })).ok,true);
+ }
+ assert.equal((await localRegistry.read()).workspaces.length,10);
 }finally{await rm(dir,{recursive:true,force:true});}
 console.log("Workspace registry assertions authored, NOT_EXECUTED");
