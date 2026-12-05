@@ -120,6 +120,20 @@ const cappedDiscovery = await run([
 ].join("\n"));
 assert.equal(cappedDiscovery.code,"CODE_MODE_CALL_LIMIT");
 
+// Keep both the value and complete response envelope within the output budget.
+const outputCode="return (await tools.supervisor.status()).payload;";
+const outputFor=length=>executeCodeMode(outputCode,{
+ invoke:async()=>({status:"OK",structuredContent:{payload:"x".repeat(length)}})
+});
+const boundedOutput=await outputFor(5800);
+assert.equal(boundedOutput.status,"OK");
+assert.equal(boundedOutput.structuredContent.value.length,5800);
+assert.equal(boundedOutput.structuredContent.toolCalls,1);
+assert.ok(JSON.stringify(boundedOutput.structuredContent).length<=6000);
+assert.equal((await outputFor(5998)).code,"CODE_MODE_DATA_LIMIT");
+assert.equal((await outputFor(6000)).code,"CODE_MODE_DATA_LIMIT");
+assert.equal((await run("return 1/0;")).structuredContent.value,null);
+
 // Retired Code Mode operations cannot be discovered or dispatched.
 for (const code of ["return await tools.api_goal.status();","return await tools.api_goal.start();"])
  assert.equal((await run(code)).code,"CODE_MODE_CAPABILITY_DENIED");

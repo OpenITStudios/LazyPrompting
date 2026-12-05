@@ -325,11 +325,12 @@ export async function executeCodeMode(source, {invoke,search,describe,
     if (depth > MAX_DEPTH) fail("CODE_MODE_DEPTH_LIMIT");
     if (Date.now() > deadline) fail("CODE_MODE_DEADLINE");
   };
-  const copy = (value, limit = MAX_TOOL_RESULT) => {
+  const boundedJson = (value, limit = MAX_TOOL_RESULT) => {
     const json = JSON.stringify(value);
     if (typeof json !== "string" || json.length > limit) fail("CODE_MODE_DATA_LIMIT");
-    return JSON.parse(json);
+    return json;
   };
+  const copy = (value, limit = MAX_TOOL_RESULT) => JSON.parse(boundedJson(value, limit));
 
   async function evaluate(node, vars, depth = 0) {
     check(depth);
@@ -429,11 +430,12 @@ export async function executeCodeMode(source, {invoke,search,describe,
         if (node.optional || node.arguments.some(x => x.type === "SpreadElement")) break;
         const path = toolPath(node.callee);
         if (path !== null) {
-          const builtin = Object.hasOwn(METADATA, path);
-          const registered = getCapability(path);
-          if (!builtin && (!PERMITTED.includes(path) ||
-              !registered || !["READ","PURE"].includes(registered.effect)))
-            fail("CODE_MODE_CAPABILITY_DENIED");
+          if (!Object.hasOwn(METADATA, path)) {
+            const registered = getCapability(path);
+            if (!PERMITTED.includes(path) || !registered ||
+                !["READ","PURE"].includes(registered.effect))
+              fail("CODE_MODE_CAPABILITY_DENIED");
+          }
           if (++calls > MAX_CALLS) fail("CODE_MODE_CALL_LIMIT");
           if (node.arguments.length > 1) fail("CODE_MODE_ARGUMENTS_INVALID");
           const args = node.arguments.length ? await visit(node.arguments[0]) : {};
@@ -741,7 +743,8 @@ export async function executeCodeMode(source, {invoke,search,describe,
     const content = {value,toolCalls:calls,steps:nodes,
       mode:effectAttempted?"HOST_MANUAL_DRAFT":"READ_ONLY",
       ...(effectAttempted?{effectCalls:1,nextPromptAllowed:false}:{})};
-    copy(content, MAX_OUTPUT);
+    // The value is already detached; the envelope only needs a size check.
+    boundedJson(content, MAX_OUTPUT);
     return {status:"OK",structuredContent:content};
   } catch (e) {
     const code = String(e?.message ?? "");
