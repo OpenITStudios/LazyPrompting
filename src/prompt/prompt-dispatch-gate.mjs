@@ -1,4 +1,4 @@
-// Host-supplied send/observe callbacks; never assumes access to ChatGPT Web UI.
+// Host-supplied send/observe callbacks; never assumes access to the selected chat website UI.
 // The caller must persist a pending prompt before sending and reconcile uncertain delivery.
 export class PromptDispatchGate {
  constructor({store,sendPrompt,verifySession,policy=null,singleDispatchPerTask=false}={}){

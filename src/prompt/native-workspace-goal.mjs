@@ -5,7 +5,7 @@ import {createGoalContract,verifyGoalContract,matchesNativeGoalApproval} from ".
 
 // Private, native-bootstrapped gateway service: NOT a public MCP capability.
 // The existing CheckpointStore and PromptOutbox remain the only disk owners.
-// No ChatGPT transport, source attestation, worker dispatch or new scheduler.
+// No chat transport, source attestation, worker dispatch or new scheduler.
 const WS=/^workspace-(0[1-9]|10)$/;
 const ID=/^[A-Za-z0-9:_-]{1,128}$/;
 const exact=(value,keys)=>value!==null&&typeof value==="object"&&

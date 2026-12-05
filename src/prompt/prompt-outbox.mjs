@@ -63,7 +63,7 @@ function validApiRun(x){
   (x.lastResponseId===null||API_RESP.test(x.lastResponseId??""))&&
   API_DECISIONS.includes(x.lastDecision);
 }
-// A user-clicked ordinary ChatGPT send is never an authenticated turn.
+// A user-clicked ordinary chat send is never an authenticated turn.
 // Persist only digests and opaque IDs; no chat URLs or message bodies.
 function validOperatorChatAttempt(x){
  if(!x||typeof x!=="object"||Array.isArray(x)||
@@ -78,7 +78,7 @@ function validOperatorChatAttempt(x){
 }
 const operatorChatKey=x=>[x.workspaceId,x.conversationDigest,x.promptDigest].join(":");
 const operatorChatPending=x=>x.state==="ATTEMPT_UNVERIFIED";
-// A linked identity is still not a ChatGPT send or an authenticated answer.
+// A linked identity is still not a chat send or an authenticated answer.
 const pluginPending=x=>["RESERVED_UNVERIFIED","IDENTITY_BOUND_UNVERIFIED","RECONCILE_REQUIRED"].includes(x.state);
 const PLUGIN_BIND_CODE=/^[0-9a-f]{48}$/;
 const PLUGIN_BIND_LIFETIME=10*60*1000;
@@ -90,7 +90,7 @@ const pluginDigest=value=>typeof value==="string"&&value.length===64&&
 const pluginCode=value=>typeof value==="string"&&value.length===48&&PLUGIN_BIND_CODE.test(value);
 const pluginTurn=value=>typeof value==="string"&&value.length===36&&UUID.test(value);
 // Read-only diagnosis of a pending native intent. These values cannot
-// create, release, retry or authenticate a ChatGPT turn. Wall-clock
+// create, release, retry or authenticate a chat turn. Wall-clock
 // anomalies require review, never an inferred fresh binding window.
 function pluginPendingDiagnostic(row,now){
  if(!row)return "NO_PENDING";
@@ -299,7 +299,7 @@ export class PromptOutbox {
   try{await mkdir(this.lock,{mode:0o700});}
   catch(error){
    // A competing writer or a crash-held lock fails closed.
-   // Never auto-retry an operator's unknown ChatGPT send.
+   // Never auto-retry an operator's unknown chat send.
    if(error?.code==="EEXIST")throw Error("OUTBOX_LOCK_BUSY");
    throw error;
   }
@@ -468,7 +468,7 @@ export class PromptOutbox {
  async bindChatPluginIdentity(input={}){
   // The binding code is insufficient alone: all native-owned goal and chat
   // dimensions must still match the originally reserved, unresolved row.
-  // Neither this comparison nor OAuth identity is a ChatGPT turn receipt.
+  // Neither this comparison nor OAuth identity is a chat turn receipt.
   if(!input||typeof input!=="object"||Array.isArray(input)||
     Object.keys(input).sort().join(",")!==
      "bind,conversationDigest,goalDigest,principalTag,workspaceId"||
@@ -527,7 +527,7 @@ export class PromptOutbox {
    safeToRetry:false,autoReleaseAllowed:false,
    deliveryVerified:false,resultVerified:false,nextPromptAllowed:false};
  }
- // Host-owned at-most-once admission for the explicit operator ChatGPT
+ // Host-owned at-most-once admission for the explicit operator chat
  // send action. Reservation persists across restart without asserting delivery.
  // A different operator-reviewed prompt remains possible.
  async reserveOperatorChatAttempt(input={}){
@@ -566,7 +566,7 @@ export class PromptOutbox {
   });
  }
  // Only the native, operator-pasted manual continuation may review a
- // pending ChatGPT UI attempt. This is NEVER a verified model response.
+ // pending chat UI attempt. This is NEVER a verified model response.
  async reviewOperatorChatAttempt(input={}){
   if(!input||typeof input!=="object"||Array.isArray(input)||
      Object.keys(input).sort().join(",")!==

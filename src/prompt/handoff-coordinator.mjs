@@ -1,7 +1,7 @@
 import {createHash} from "node:crypto";
 import {prepareChatHandoff,verifyChatHandoff} from "./chat-handoff.mjs";
 import {prepareChatContinuation} from "./chat-continuation.mjs";
-// Host owns session creation, verification and archival; no ChatGPT Web scraping.
+// Host owns session creation, verification and archival; no scraping the selected chat website.
 export class HandoffCoordinator {
  constructor({registry,ledger,outbox,createSession,verifyNewSession}={}){
   if(!registry||typeof registry.read!=="function"||typeof registry.switchSession!=="function"||

@@ -12,7 +12,8 @@ The operator approved neutral product terminology on 5 December 2026. This incre
 ## Incremental naming audit
 
 - `src/prompt/` alphabetical batch 1: `adaptive-event-supervisor.mjs` through `goal-guardian.mjs` (12 files). Eight already contain none of the legacy naming patterns; four updated in comments or generated prompt wording. Direct continuation and conversation-reply assertions updated. No schema, fingerprints, authorization, limits, dispatch or STOP logic changes. Fixed brief byte overhead is still derived from the actual wording; no tests executed.
-- Next unread prompt module: `goal-review-reconciliation.mjs`. Continue in small source groups. Record scope and any deliberately retained contract identifiers; do not claim complete branch coverage from a partial scan.
+- `src/prompt/` alphabetical batch 2: `goal-review-reconciliation.mjs` through `prompt-recovery.mjs` (12 files). Eight already contain none of the legacy naming patterns; four updated in source comments only. Non-comment lines are unchanged. Total reviewed: 24 of 39 prompt modules, with no remaining naming-pattern matches in those 24 at this source level. No tests executed.
+- Next unread prompt module: `prompt-supervisor.mjs`. Continue in small source groups. Record scope and any deliberately retained contract identifiers; do not claim complete branch coverage from a partial scan.
 
 ## Selected product and holds
 
