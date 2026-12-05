@@ -1,4 +1,4 @@
-// App-session navigation history only. Never read ChatGPT content or persist
+// App-session navigation history only. Never read chat content or persist
 // arbitrary browsing URLs to disk. The native browser owns real navigation.
 const WORKSPACE=/^workspace-(0[1-9]|10)$/;
 export function safeHistoryUrl(value){

@@ -79,7 +79,7 @@
 .lp-public-github p{margin:0;color:var(--lp-muted);overflow-wrap:anywhere}
 .lp-public-github code{font-size:11px;word-break:break-all}
 
-/* Main ChatGPT view is protected; supporting tabs are bounded and closable. */
+/* Main chat view is protected; supporting tabs are bounded and closable. */
 .lp-browser-tabs{display:flex;align-items:center;gap:5px;overflow-x:auto;min-height:32px}
 .lp-browser-tabs button{background:#151b25;color:var(--lp-muted);border:1px solid var(--lp-border);border-radius:7px;padding:7px 10px;font-size:11px;white-space:nowrap;cursor:pointer}
 .lp-browser-tabs button.active{background:#27354a;border-color:#5384ad;color:var(--lp-text)}

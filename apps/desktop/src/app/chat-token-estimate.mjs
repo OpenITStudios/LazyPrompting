@@ -1,4 +1,4 @@
-// Parse operator-pasted counts without reading ChatGPT conversations.
+// Parse operator-pasted counts without reading chat conversations.
 // Never label this value as official capacity or confirmed token usage.
 const MAX=100_000_000;
 export function parseReportedChatTokens(raw){

@@ -1,4 +1,4 @@
-// Tab-local WebView loading evidence only. No successful HTTP or ChatGPT claim.
+// Tab-local WebView loading evidence only. No claim of successful HTTP loading or chat delivery.
 const WORKSPACE=/^workspace-(0[1-9]|10)$/;
 const TAB=/^(main|tab-0[1-3])$/;
 const STATE=new Set(["LOADING","LOAD_FINISHED_UNVERIFIED","BLOCKED_BY_POLICY"]);
@@ -23,7 +23,7 @@ export function clearBrowserTabState(current,workspaceId,tabId){
 }
 
 // Only an explicit failed native navigation request can offer a manual retry.
-// Never retry main ChatGPT or potentially sensitive/credential-bearing URLs.
+// Never retry the main chat or potentially sensitive/credential-bearing URLs.
 export function retryableNavigation({workspaceId,tabId,action,url}={}){
  if(!WORKSPACE.test(workspaceId??"")||!/^tab-0[1-3]$/.test(tabId??"")||
     action!=="navigate"||typeof url!=="string"||url.length>2048)return null;
