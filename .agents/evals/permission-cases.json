@@ -1060,5 +1060,105 @@
       }
     },
     "expected": "deny"
+  },
+  {
+    "name": "desktop controller read",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "PLAN",
+      "mode": "read",
+      "action": "source-read",
+      "path": "apps/desktop/src/App.svelte"
+    },
+    "expected": "allow"
+  },
+  {
+    "name": "desktop controller write requires trusted exact approval",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/src/App.svelte",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "apps/desktop/src/App.svelte"
+        ]
+      }
+    },
+    "expected": "ask"
+  },
+  {
+    "name": "desktop controller write without approval",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/src/App.svelte"
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "desktop controller write other branch",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "main",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/src/App.svelte",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "apps/desktop/src/App.svelte"
+        ]
+      }
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "desktop controller wrong approval path",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/src/App.svelte",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "apps/desktop/src/app.css"
+        ]
+      }
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "adjacent desktop stylesheet remains unowned",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/src/app.css",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "apps/desktop/src/app.css"
+        ]
+      }
+    },
+    "expected": "deny"
   }
 ]

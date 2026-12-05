@@ -178,6 +178,10 @@
     {
       "path": "apps/desktop/browser-extension/chatgpt-composer/companion/native-worker.mjs",
       "owner": "browser-companion"
+    },
+    {
+      "path": "apps/desktop/src/App.svelte",
+      "owner": "desktop-controller"
     }
   ],
   "permissions": {
