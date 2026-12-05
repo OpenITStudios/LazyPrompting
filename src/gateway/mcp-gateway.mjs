@@ -7,8 +7,6 @@ import {negotiateProtocol} from "./protocol-contract.mjs";
 import {connectNativeHost,readNativePreparedAgentRun,readNativeAgentSourceBinding,evaluateNativeAgentAction,finishNativeAgentCallbacks,
   invokeNativeCodeEffect,finishNativeCodeEffect} from "./native-ipc.mjs";
 import {normalizeNativeAgentSourceBinding} from "../agent/native-source-binding.mjs";
-import {createDesktopCodexRuntime} from "../transport/desktop-codex-runtime.mjs";
-import {runReadOnlyGoal} from "../transport/goal-codex-runner.mjs";
 import {ActiveGoalRegistry} from "../runtime/active-goal-registry.mjs";
 import {PromptOutbox} from "../prompt/prompt-outbox.mjs";
 import {handleNativeWorkspaceGoal} from "../prompt/native-workspace-goal.mjs";
@@ -341,8 +339,10 @@ try{
     }
     let ready, failed;
     const startup=new Promise((resolve,reject)=>{ready=resolve;failed=reject;});
-    // Each admitted run owns a distinct checkpoint and subprocess.
-    void runReadOnlyGoal(params,{onReady:ready}).catch(failed).finally(release);
+    // Load the runner only for an admitted goal; import failure follows the same cleanup path.
+    void import("../transport/goal-codex-runner.mjs")
+     .then(({runReadOnlyGoal})=>runReadOnlyGoal(params,{onReady:ready}))
+     .catch(failed).finally(release);
     try{
      await startup;
      reply(id,{status:"STARTING"});
@@ -354,6 +354,7 @@ try{
    }
    try {
     if(!codex){
+     const {createDesktopCodexRuntime}=await import("../transport/desktop-codex-runtime.mjs");
      codex=await createDesktopCodexRuntime(params);
      codexConfig={dataDir:params.dataDir,executable:params.executable};
     }
