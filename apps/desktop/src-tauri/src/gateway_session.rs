@@ -494,7 +494,7 @@ impl GatewaySession {
     }
 
     // Dormant native-private plugin intent path. An approved Rust owner must
-    // verify operator scope, workspace, ChatGPT session and STOP before use.
+    // verify operator scope, workspace, chat session and STOP before use.
     // This method is not exposed as MCP or a Tauri command.
     #[cfg(windows)]
     pub(crate) fn chat_plugin_intent_outbox(
@@ -550,7 +550,7 @@ impl GatewaySession {
         Ok(receipt)
     }
 
-    // The installed native host reserves the exact operator-reviewed ChatGPT
+    // The installed native host reserves the exact operator-reviewed chat
     // UI send in the canonical app-local PromptOutbox before WebView.eval.
     // This private request never permits a send or returns chat output.
     #[cfg(windows)]
@@ -590,7 +590,7 @@ impl GatewaySession {
 
     // The same host-owned outbox admits an operator's *manual review*.
     // This releases a pending UI attempt without claiming authenticated
-    // ChatGPT delivery. Only native main-window continuation can call it.
+    // chat delivery. Only native main-window continuation can call it.
     #[cfg(windows)]
     pub(crate) fn review_operator_chat_send(
         &self,

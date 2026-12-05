@@ -22,7 +22,7 @@ pub(crate) fn listed_goal_state(raw: &str) -> &'static str {
     }
 }
 // Sanitize the EXISTING native goal_run.report task projection. It remains a
-// runner checkpoint, not independent QA or an authenticated ChatGPT turn.
+// runner checkpoint, not independent QA or an authenticated chat turn.
 pub(crate) fn listed_goal_tasks(status: &Value) -> Result<Vec<Value>, String> {
     let tasks = status["tasks"]
         .as_array()

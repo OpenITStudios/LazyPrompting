@@ -389,8 +389,8 @@ pub(crate) async fn code_mode_receipt(
     .map_err(|_| "GOAL_CODE_MODE_RECEIPT_UNAVAILABLE".to_owned())?
 }
 
-// Native-only source preflight for a possible future ChatGPT goal pairing.
-// Codex V1 review approval is NOT approval to use the ChatGPT plugin.
+// Native-only source preflight for a possible future chat goal pairing.
+// Codex V1 review approval is NOT approval to use the chat-host integration.
 fn plugin_codex_scope_reviewed(status: &Value) -> bool {
     status["source"] == "NATIVE_CODEX_V1_RUN_STATUS"
         && status["mode"] == "READ_ONLY"
@@ -469,7 +469,7 @@ pub(crate) fn chat_plugin_source_preflight(
 }
 
 // Read-only operator projection of existing Codex v1 files. This does not
-// create goals, resume workers, verify QA or bind a ChatGPT workspace.
+// create goals, resume workers, verify QA or bind a chat workspace.
 const MAX_LISTED_GOALS: usize = 10;
 const MAX_DISCOVERED_GOALS: usize = 256;
 fn list_goal_run_statuses_at(root: &Path) -> Result<Value, String> {
