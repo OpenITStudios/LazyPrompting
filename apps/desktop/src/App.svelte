@@ -1550,6 +1550,38 @@
     :"Open an ordinary conversation before saving its link.";
   }finally{bookmarkBusy=false;}
  }
+ async function registerInitialChatBookmark(event:SubmitEvent){
+  event.preventDefault();
+  const form=event.currentTarget;
+  if(!(form instanceof HTMLFormElement)||!nativeDesktop||bookmarkBusy||mounting||
+     mountedSlots.includes(current.id)||bookmarkAvailable[current.id])return;
+  const id=current.id;
+  const url=new FormData(form).get("operatorUrl");
+  if(typeof url!=="string"||!url||url.length>256)return;
+  bookmarkBusy=true;
+  chatNotices[id]="";
+  try{
+   const receipt=await invoke<{status:string;workspaceId:string;source:string;
+    sessionVerified:boolean;nextPromptAllowed:boolean}>("save_chat_bookmark",{workspaceId:id,operatorUrl:url});
+   if(receipt?.workspaceId!==id||receipt.source!=="OPERATOR_REPORTED_URL_ONLY"||
+      receipt.sessionVerified!==false||receipt.nextPromptAllowed!==false||
+      !["BOOKMARK_SAVED","BOOKMARK_ALREADY_SAVED","DECLINED"].includes(receipt.status))
+    throw Error("INVALID_BOOKMARK_RECEIPT");
+   if(receipt.status==="DECLINED"){chatNotices[id]="Bookmark not saved.";return;}
+   form.reset();
+   await refreshBookmark(id);
+   embeddedErrors[id]="";
+   chatNotices[id]="Local link saved. Open the same conversation in Helium; session is not verified.";
+  }catch(error){
+   const reason=String(error);
+   chatNotices[id]=reason.includes("BOOKMARK_OPERATOR_INITIAL_ONLY")||reason.includes("BOOKMARK_ALREADY_BOUND")
+    ?"An existing bookmark conflicts. Keep the saved link and review recovery before changing it."
+    :reason.includes("HELIUM_")||reason.includes("CHAT_CLEANUP_")
+    ?"Recovery checks are not clear. Review the existing workspace status."
+    :"Could not confirm the bookmark. Refresh its status before retrying.";
+   await refreshBookmark(id);
+  }finally{bookmarkBusy=false;}
+ }
  async function reopenChatBookmark(){
   if(!nativeDesktop||bookmarkBusy||mounting)return;
   bookmarkBusy=true;const id=current.id;
@@ -1892,6 +1924,16 @@
      <details class="lp-workspace-recovery" aria-label="Plugin intent recovery without WebView">
       <summary>Recovery tools</summary>
       <p>Check existing plugin holds without opening or sending a message.</p>
+      {#if !bookmarkAvailable[current.id]}
+       {#key current.id}
+        <form aria-label="Register existing chat link" autocomplete="off" onsubmit={registerInitialChatBookmark}>
+         <p>Paste an existing ordinary conversation URL for this workspace. This saves a local bookmark only.</p>
+         <input type="url" name="operatorUrl" aria-label="Existing conversation URL" placeholder="https://chatgpt.com/c/…" maxlength="256" required disabled={!nativeDesktop||bookmarkBusy||mounting}/>
+         <button type="submit" class="lp-focus-button" disabled={!nativeDesktop||bookmarkBusy||mounting}>Save chat link</button>
+        </form>
+       {/key}
+      {/if}
+      {#if chatNotices[current.id]}<p role="status">{chatNotices[current.id]}</p>{/if}
       <button type="button" class="lp-focus-button"
        disabled={!nativeDesktop||!!pluginHoldBusy[current.id]}
        onclick={()=>refreshChatPluginHold(current.id)}>Check plugin hold</button>

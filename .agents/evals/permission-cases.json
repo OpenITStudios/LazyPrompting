@@ -1622,5 +1622,86 @@
       }
     },
     "expected": "deny"
+  },
+  {
+    "name": "native chat bookmark source read",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "PLAN",
+      "mode": "read",
+      "action": "source-read",
+      "path": "apps/desktop/src-tauri/src/chat_bookmarks.rs"
+    },
+    "expected": "allow"
+  },
+  {
+    "name": "native chat bookmark source write requires trusted exact approval",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/src-tauri/src/chat_bookmarks.rs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "apps/desktop/src-tauri/src/chat_bookmarks.rs"
+        ]
+      }
+    },
+    "expected": "ask"
+  },
+  {
+    "name": "native chat bookmark source write without approval",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/src-tauri/src/chat_bookmarks.rs"
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "native chat bookmark source write other branch",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "main",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/src-tauri/src/chat_bookmarks.rs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          "apps/desktop/src-tauri/src/chat_bookmarks.rs"
+        ]
+      }
+    },
+    "expected": "deny"
+  },
+  {
+    "name": "native chat bookmark wrong approval path",
+    "request": {
+      "repository": "OpenITStudios/LazyPrompting",
+      "branch": "Local",
+      "lane": "DEVELOP",
+      "mode": "write",
+      "action": "source-write",
+      "path": "apps/desktop/src-tauri/src/chat_bookmarks.rs",
+      "approval": {
+        "kind": "EXPLICIT_USER_MESSAGE",
+        "reference": "fixture-user-message",
+        "paths": [
+          ".agents/permissions/path-access.json"
+        ]
+      }
+    },
+    "expected": "deny"
   }
 ]

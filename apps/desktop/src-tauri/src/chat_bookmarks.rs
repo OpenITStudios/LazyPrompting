@@ -444,6 +444,25 @@ fn save_at(root: &Path, id: &str, url: &str) -> Result<(), String> {
     write_record_at(root, id, &value)
 }
 
+// Caller holds the canonical bookmark lock. A manually supplied URL may
+// initialize a bookmark, never replace an existing conversation or its holds.
+// A same-URL repeat is a no-op, including after an uncertain acknowledgement.
+fn save_initial_operator_bookmark_at(root: &Path, id: &str, url: &str) -> Result<bool, String> {
+    crate::workspace_id::validate(id)?;
+    let parsed = Url::parse(url).map_err(|_| "BOOKMARK_INVALID_URL")?;
+    if chat_url(&parsed).as_deref() != Some(url) {
+        return Err("BOOKMARK_INVALID_URL".into());
+    }
+    if let Some(current) = read_record_at(root, id)? {
+        if current.chat_url == url {
+            return Ok(false);
+        }
+        return Err("BOOKMARK_OPERATOR_INITIAL_ONLY".into());
+    }
+    save_at(root, id, url)?;
+    Ok(true)
+}
+
 fn update_rollover_at(
     root: &Path, id: &str, actual: &Url, action: &str, estimate: Option<u32>,
 ) -> Result<Value, String> {
@@ -591,8 +610,61 @@ pub async fn chat_bookmark_status(
 pub async fn save_chat_bookmark(
     webview: tauri::Webview,
     workspace_id: String,
+    operator_url: Option<String>,
 ) -> Result<Value, String> {
     let root = main_only(&webview)?;
+    crate::workspace_id::validate(&workspace_id)?;
+    if let Some(url) = operator_url {
+        // Explicit local URL registration. Never read a Helium tab or infer
+        // that the operator owns a provider session from a pasted address.
+        if url.len() > 256 {
+            return Err("BOOKMARK_INVALID_URL".into());
+        }
+        let parsed = Url::parse(&url).map_err(|_| "BOOKMARK_INVALID_URL")?;
+        if chat_url(&parsed).as_deref() != Some(url.as_str()) {
+            return Err("BOOKMARK_INVALID_URL".into());
+        }
+        let app = webview.app_handle().clone();
+        let owner = crate::goal_runs::approval_owner(&app)?;
+        let id = workspace_id.clone();
+        let reviewed_url = url.clone();
+        let reviewed_root = root.clone();
+        let approved = tauri::async_runtime::spawn_blocking(move || {
+            // Do not hold the bookmark lock across an OS confirmation.
+            {
+                let _lock = LOCK.lock().map_err(|_| "BOOKMARK_BUSY")?;
+                if read_record_at(&reviewed_root, &id)?.is_some_and(|record| record.chat_url != reviewed_url) {
+                    return Err("BOOKMARK_OPERATOR_INITIAL_ONLY".to_owned());
+                }
+            }
+            let message = format!(
+                "Save this existing ordinary chat link for {id}?\n\n{reviewed_url}\n\nLocal bookmark only. No navigation, session verification or send is authorized."
+            );
+            crate::operator_confirmation::confirm(owner,
+                "LazyPrompting | Register initial chat bookmark", &message).map_err(str::to_owned)
+        }).await.map_err(|_| "BOOKMARK_REVIEW_WORKER_FAILED")??;
+        if !approved {
+            return Ok(json!({"status":"DECLINED","workspaceId":workspace_id,
+                "sessionVerified":false,"source":"OPERATOR_REPORTED_URL_ONLY","nextPromptAllowed":false}));
+        }
+        // Same read-only recovery gate as Helium binding. It does not open a
+        // browser or authorize execution. Recheck after the operator dialog.
+        crate::workspace_goal_native::helium_binding_preflight(&app, &workspace_id).await?;
+        let id = workspace_id.clone();
+        let created = tauri::async_runtime::spawn_blocking(move || {
+            let _lock = LOCK.lock().map_err(|_| "BOOKMARK_BUSY")?;
+            // A new draft may arrive after preflight. Never wait on the inbox
+            // while holding the bookmark lock (existing try_lock discipline).
+            if app.state::<crate::chat_manual_handoff::PendingManualHandoffs>()
+                .cleanup_has_pending(&id)? {
+                return Err("CHAT_CLEANUP_MANUAL_DRAFT_PENDING".to_owned());
+            }
+            save_initial_operator_bookmark_at(&root, &id, &url)
+        }).await.map_err(|_| "BOOKMARK_WRITE_FAILED")??;
+        return Ok(json!({"status":if created {"BOOKMARK_SAVED"} else {"BOOKMARK_ALREADY_SAVED"},
+            "workspaceId":workspace_id,"sessionVerified":false,
+            "source":"OPERATOR_REPORTED_URL_ONLY","nextPromptAllowed":false}));
+    }
     let label = crate::embedded_webview::label_for(&workspace_id)?;
     let view = webview
         .app_handle()
@@ -873,6 +945,27 @@ mod tests {
         ] {
             assert!(chat_url(&Url::parse(bad).unwrap()).is_none(), "{bad}");
         }
+    }
+    #[test]
+    fn initial_operator_bookmark_never_overwrites_existing_chat_or_holds() {
+        let mut nonce=[0u8;16];
+        getrandom::getrandom(&mut nonce).unwrap();
+        let tag:String=nonce.iter().map(|x|format!("{x:02x}")).collect();
+        let root=std::env::temp_dir().join(format!("lp-initial-bookmark-{}-{tag}",std::process::id()));
+        let a="https://chatgpt.com/c/12345678-abcd-4def-9012-123456789abc";
+        let b="https://chatgpt.com/c/aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa";
+        assert!(save_initial_operator_bookmark_at(&root,"workspace-01","https://chatgpt.com/").is_err());
+        assert!(save_initial_operator_bookmark_at(&root,"workspace-01",&format!("{a}?temporary-chat=true")).is_err());
+        assert_eq!(save_initial_operator_bookmark_at(&root,"workspace-01",a),Ok(true));
+        assert_eq!(save_initial_operator_bookmark_at(&root,"workspace-02",a).unwrap_err(),"BOOKMARK_ALREADY_BOUND");
+        let digest=chat_digest(a);
+        assert_eq!(candidate_workspace_at(&root,&digest).unwrap().as_deref(),Some("workspace-01"));
+        update_rollover_at(&root,"workspace-01",&Url::parse(a).unwrap(),"CONFIRM_FULL",None).unwrap();
+        let original=fs::read(path_at(&root,"workspace-01").unwrap()).unwrap();
+        assert_eq!(save_initial_operator_bookmark_at(&root,"workspace-01",a),Ok(false));
+        assert_eq!(save_initial_operator_bookmark_at(&root,"workspace-01",b).unwrap_err(),"BOOKMARK_OPERATOR_INITIAL_ONLY");
+        assert_eq!(fs::read(path_at(&root,"workspace-01").unwrap()).unwrap(),original);
+        let _=fs::remove_dir_all(root);
     }
     #[test]
     fn plugin_binding_digest_requires_canonical_ordinary_chat_url() {

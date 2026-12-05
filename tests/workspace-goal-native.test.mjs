@@ -291,3 +291,23 @@ test("Helium recovery preflight preserves canonical holds and rechecks the draft
  assert.equal((section.match(/gateway\.workspace_goal\(/g)??[]).length,1);
  assert.doesNotMatch(section,/\.commit\(|\.send\(|\.reserve\(/);
 });
+
+test("initial operator bookmark uses existing command and recovery gate without embedded navigation",async()=>{
+ const native=await readFile(new URL("../apps/desktop/src-tauri/src/chat_bookmarks.rs",import.meta.url),"utf8");
+ const ui=await readFile(new URL("../apps/desktop/src/App.svelte",import.meta.url),"utf8");
+ const start=native.indexOf("pub async fn save_chat_bookmark(");
+ const end=native.indexOf("let label = crate::embedded_webview::label_for",start);
+ assert.ok(start>=0&&end>start);
+ const branch=native.slice(start,end);
+ assert.match(branch,/operator_url: Option<String>/);
+ const confirm=branch.indexOf("crate::operator_confirmation::confirm(");
+ const gate=branch.indexOf("helium_binding_preflight(&app, &workspace_id).await?");
+ const write=branch.indexOf("save_initial_operator_bookmark_at(&root, &id, &url)");
+ assert.ok(confirm>=0&&confirm<gate&&gate<write);
+ assert.match(branch,/"sessionVerified":false/);
+ assert.match(branch,/"nextPromptAllowed":false/);
+ assert.doesNotMatch(branch,/control_browser\(|get_webview\(|\.navigate\(|\.eval\(/);
+ assert.match(ui,/invoke<[\s\S]*?>\("save_chat_bookmark",\{workspaceId:id,operatorUrl:url\}\)/);
+ assert.match(ui,/\{#key current.id\}[\s\S]*?onsubmit=\{registerInitialChatBookmark\}/);
+ assert.match(ui,/await invoke\("save_chat_bookmark",\{workspaceId:id\}\)/);
+});
