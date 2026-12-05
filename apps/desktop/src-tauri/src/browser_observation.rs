@@ -864,7 +864,7 @@ mod tests {
         assert_eq!(output["mode"], "delta");
     }
     #[test]
-    fn public_host_admission_rejects_local_and_chatgpt_addresses() {
+    fn public_host_admission_rejects_local_and_selected_provider_addresses() {
         for text in [
             "https://127.0.0.1/",
             "https://[::1]/",

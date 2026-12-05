@@ -59,7 +59,7 @@ pub(crate) fn run() -> Result<(), String> {
         return Err("HELIUM_LEGACY_BROWSER_UNAVAILABLE".into());
     }
     // Same authenticated pipe, verified executable identity, source owner,
-    // workspace lease, operator consent and ChatGPT main policy as stdio MCP.
+    // workspace lease, operator consent and main chat policy as stdio MCP.
     let reply = crate::browser_mcp_pipe::request(request)?;
     let output = serde_json::to_string(&reply).map_err(|_| "BROWSER_CLI_RESPONSE_INVALID")?;
     println!("{output}");

@@ -147,7 +147,7 @@ fn aggregate(samples: &[Measurement]) -> Result<BrowserMemorySnapshot, &'static 
         private_commit_mib: complete.then(|| mib(private)),
         working_set_mib: complete.then(|| mib(working)),
         renderer_private_commit_mib: (missing_renderers == 0).then(|| mib(renderer_private)),
-        result_verified: false, // Not ChatGPT delivery, task QA or proof of savings
+        result_verified: false, // Not chat delivery, task QA or proof of savings
     })
 }
 
