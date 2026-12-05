@@ -381,7 +381,7 @@ assert.deepEqual(await ambiguousPeer.workspaceTarget(),{requestId:8,chatDigest:d
 assert.equal((await ambiguousPeer.workspaceResult(8,null,"AMBIGUOUS_TABS")).status,"BLOCKED");
 ambiguousPeer.close();
 assert.ok(worker.includes('chrome.tabs.query({url:"https://chatgpt.com/c/*"})'));
-assert.ok(worker.includes('matches.length>1'));
+assert.ok(worker.includes('if(match)return {failure:"AMBIGUOUS_TABS"}'));
 assert.ok(worker.includes('requestAttach(id,target.chatDigest)'));
 assert.ok(worker.includes('entry.digest!==target.chatDigest'));
 assert.ok(!worker.includes("chrome.tabs.create("));
@@ -390,6 +390,51 @@ assert.ok(nativeSource.includes("SELECTION_TTL"));
 // Exercise the actual worker cancellation functions with isolated deferred
 // connection/selection operations. This is not a Chrome or native test.
 const {runInNewContext}=await import("node:vm");
+// Preserve capacity-before-ambiguity, unique exact selection, and the
+// loading/pending-URL hold. Stop scanning metadata at the 65th eligible tab.
+let selectionTabs=[],eligibilityChecks=0,digestChecks=0;
+const matchingTabFixture=runInNewContext(
+ worker.slice(worker.indexOf("async function matchingTab("),worker.indexOf("async function selectWorkspace("))+
+ "\nmatchingTab",{
+ chrome:{tabs:{query:async()=>selectionTabs}},
+ eligible:url=>{eligibilityChecks++;return typeof url==="string";},
+ chatDigest:async url=>{digestChecks++;return url;}
+ });
+const tab=(id,url="target",status="complete")=>({id,url,status,incognito:false});
+selectionTabs=Array.from({length:80},(_,i)=>tab(i));
+assert.equal((await matchingTabFixture("target")).failure,"TAB_CAPACITY");
+assert.equal(eligibilityChecks,65);
+assert.equal(digestChecks,0);
+selectionTabs=[tab(1),tab(2),tab(3,"different")];
+assert.equal((await matchingTabFixture("target")).failure,"AMBIGUOUS_TABS");
+assert.equal(digestChecks,2);
+selectionTabs=[tab(1,"different"),tab(2)];
+assert.equal((await matchingTabFixture("target")).tab.id,2);
+selectionTabs=[tab(2,"target","loading")];
+assert.equal((await matchingTabFixture("target")).failure,"ATTACHMENT_UNAVAILABLE");
+selectionTabs=[{...tab(2),pendingUrl:"other"}];
+assert.equal((await matchingTabFixture("target")).failure,"ATTACHMENT_UNAVAILABLE");
+selectionTabs=[{...tab(2),incognito:true}];
+assert.equal((await matchingTabFixture("target")).failure,"NO_MATCHING_TAB");
+
+// Cancellation after permission resolution but before key loading must
+// not start file/crypto work or a native connection.
+let permissionReply,keyReads=0,portsOpened=0;
+const cancelledActivation=runInNewContext(`
+ let peer=null,attempt=null;
+ const chrome={permissions:{contains:()=>new Promise(resolve=>{permissionReply(resolve);})}};
+ const loadInstallationKey=async()=>{keyRead();throw Error("UNEXPECTED_KEY_READ");};
+ const runtime={connectNative:()=>{portOpened();throw Error("UNEXPECTED_PORT");}};
+ const close=()=>{attempt=null;};
+ ${worker.slice(worker.indexOf("async function activate()"),worker.indexOf("// Coalesce a wake page"))}
+ ({activate,cancel:()=>{attempt=null;}})
+`,{permissionReply:resolve=>{permissionReply=resolve;},keyRead:()=>{keyReads++;},portOpened:()=>{portsOpened++;}});
+const cancelledBeforeKey=cancelledActivation.activate();
+cancelledActivation.cancel();
+permissionReply(true);
+await assert.rejects(cancelledBeforeKey,/HELIUM_PAIR_CANCELLED/);
+assert.equal(keyReads,0);
+assert.equal(portsOpened,0);
 const readInstallKey=runInNewContext(
  worker.slice(worker.indexOf("async function loadInstallationKey"),worker.indexOf("async function activate()"))+
  "\nloadInstallationKey",

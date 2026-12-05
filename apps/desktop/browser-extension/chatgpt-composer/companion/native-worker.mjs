@@ -133,6 +133,7 @@ async function activate(){
  try{
   if(!await chrome.permissions.contains({permissions:["nativeMessaging"]}))
    throw Error("HELIUM_PAIR_UNAVAILABLE");
+  if(attempt!==reservation)throw Error("HELIUM_PAIR_CANCELLED");
   const credential=await loadInstallationKey();
   if(attempt!==reservation)throw Error("HELIUM_PAIR_CANCELLED");
   const port=runtime.connectNative(HOST);
@@ -165,16 +166,20 @@ function connectForDemand(){
 // not page content. Never open, navigate or choose a duplicate chat.
 async function matchingTab(digest){
  const tabs=await chrome.tabs.query({url:"https://chatgpt.com/c/*"});
- const eligibleTabs=tabs.filter(t=>t.incognito===false&&Number.isInteger(t.id)&&eligible(t.url));
- if(eligibleTabs.length>64)return {failure:"TAB_CAPACITY"};
- const matches=[];
- for(const tab of eligibleTabs){
-  if(await chatDigest(tab.url)===digest)matches.push(tab);
-  if(matches.length>1)return {failure:"AMBIGUOUS_TABS"};
+ const eligibleTabs=[];
+ for(const tab of tabs){
+  if(tab.incognito!==false||!Number.isInteger(tab.id)||!eligible(tab.url))continue;
+  if(eligibleTabs.length===64)return {failure:"TAB_CAPACITY"};
+  eligibleTabs.push(tab);
  }
- if(matches.length===0)return {failure:"NO_MATCHING_TAB"};
- const tab=matches[0];
- return tab.status==="complete"&&!tab.pendingUrl?{tab}:{failure:"ATTACHMENT_UNAVAILABLE"};
+ let match=null;
+ for(const tab of eligibleTabs){
+  if(await chatDigest(tab.url)!==digest)continue;
+  if(match)return {failure:"AMBIGUOUS_TABS"};
+  match=tab;
+ }
+ if(!match)return {failure:"NO_MATCHING_TAB"};
+ return match.status==="complete"&&!match.pendingUrl?{tab:match}:{failure:"ATTACHMENT_UNAVAILABLE"};
 }
 
 async function selectWorkspace(owner){
@@ -266,6 +271,10 @@ async function handle(message,sender){
   const entry=entries.get(sender.tab.id),route=entry?.route;
   if(!route||route.documentId!==sender.documentId||entry.bindingRevision!==message.revision||
      await chatDigest(sender.url)!==entry.digest)return {status:"IGNORED"};
+  // A navigation/disconnect may have invalidated this route during hashing.
+  // Do not enqueue an obsolete advisory on the replacement peer.
+  if(entry.cancelled||entries.get(route.tabId)!==entry||entry.owner!==peer||
+     entry.bindingRevision!==message.revision)return {status:"IGNORED"};
   return queue(async owner=>{
    if(entry.cancelled||entries.get(route.tabId)!==entry||entry.owner!==owner||
       entry.bindingRevision!==message.revision)return {status:"IGNORED"};
@@ -288,7 +297,7 @@ chrome.tabs.onReplaced.addListener((_added,removed)=>invalidate(removed));
 chrome.tabs.onUpdated.addListener((id,change,tab)=>{
  // Loading or URL change invalidates the prior exact document, including SPA.
  if(change.status==="loading"||Object.hasOwn(change,"url"))invalidate(id);
- if((change.status==="complete"||(Object.hasOwn(change,"url")&&tab?.status==="complete"))&&tab?.incognito===false&&eligible(tab.url)&&!peer?.isOpen()&&!attempt)
+ if(!peer?.isOpen()&&!attempt&&(change.status==="complete"||(Object.hasOwn(change,"url")&&tab?.status==="complete"))&&tab?.incognito===false&&eligible(tab.url))
   void connectForDemand().catch(()=>{});
 });
 chrome.permissions.onRemoved.addListener(p=>{
