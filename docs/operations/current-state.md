@@ -2,10 +2,16 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** extension-mcp-reliability — shared runtime composition.
+**Work:** extension-mcp-reliability — native binding receipt publication order.
 **State:** Source hardening at the reviewed scope; runtime acceptance BLOCKED / NOT_EXECUTED.
 
 This is the **single active continuation owner**.
+
+## Extension–MCP reliability — native binding receipt publication order
+
+The existing Helium native frame owner defers workspace-result waiter completion until signed reply encoding succeeds and the existing observation snapshot is published. This closes the immediate ensure-to-compact-observe publication race; no extra snapshot, poll, store, permission or protocol. A publication/encoding failure cannot report a successful native selection receipt through that waiter. The existing selection test now checks that the waiter is not resolved before publication and the exact workspace/revision is present afterward. Tests/build/install NOT_EXECUTED.
+
+STOP at scoped native source correction. The receipt remains metadata-only and does not establish browser watch delivery, continued route liveness, provider identity or atomic execution admission. Generic runtime native wiring, trusted evaluator recovery, permitted provider transport and PC-local acceptance remain held.
 
 ## Extension–MCP reliability — shared runtime composition
 
