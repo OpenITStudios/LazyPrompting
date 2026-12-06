@@ -37,15 +37,15 @@ export function projectBrowserWorkSummary({
  if(cleanupState==="PENDING_REVIEW"){
   if(hasDraft)
    return view("hold","Reconcile","Resolve manual handoff draft",
-    "A staged draft requires review or dismissal before old-chat deletion. The native host also checks this hold.");
+    "A staged draft requires review or dismissal before clearing the previous-chat reminder. The native host also checks this hold.");
   if(sendStatus!=="NO_PENDING")
    return view("hold","Reconcile","Check pending workspace effects",
     "Native send status is not confirmed clear. Refresh the status before cleanup.");
   if(oldChatReviewed)
-   return view("review","Cleanup","Delete old chat manually",
-    "The old URL was reviewed. Use the chat service's own Delete flow, then record the result locally. This is not server verification.");
-  return view("review","Cleanup","Previous chat ready for review",
-   "The old URL is preserved. Confirm Chat B, GitHub continuity and outstanding work before opening Chat A.");
+   return view("review","Cleanup","Prior deletion report recovered",
+    "Only report a deletion that already occurred under the previous approval. No new deletion is requested or verified.");
+  return view("review","Cleanup","Keep previous chat",
+   "Review the replacement link, GitHub continuity and outstanding work before dismissing the local reminder. Retain the previous conversation.");
  }
  if(chatState==="FULL_CONFIRMED")
   return view("hold","Recover","Chat full — prepare New Chat",

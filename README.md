@@ -49,8 +49,8 @@ bookmark change is not a deletion candidate. Marking a chat Full prepares
 rollover in the same action; proactive moves use one **Prepare New Chat +
 copy Codex request** action (rather than separate Prepare and Copy clicks).
 An ordinary preparation can be cancelled. Native Send once is blocked while prepared. A second replacement or local bookmark removal is held until
-that pending cleanup is explicitly settled, preventing loss of the original
-deletion target. A re-save of Chat B is idempotent. Another workspace's
+that pending reminder is explicitly settled, preserving the original
+conversation reference. A re-save of Chat B is idempotent. Another workspace's
 bookmark is never considered a valid target.
 
 The Work panel now presents one derived sequence: **Bind → Monitor →
@@ -61,38 +61,11 @@ is pending, or its native review mutex is busy. The protected chat service page
 URL is checked again after the preflight, rather than binding a chat that
 navigated during review.
 
-The Work panel displays **Previous Chat Cleanup** after Chat B is saved.
-The operator may **Keep previous chat** (only dismissing the local reminder)
-or **Review and open old chat**. Before the latter, the native host reads
-the existing canonical PromptOutbox's unresolved workspace effects, checks
-the exact bound old/new URL relationship, and asks for an explicit Windows
-Yes/No confirmation that Chat B is usable and GitHub contains the
-necessary goal, decisions, holds and remaining work. The host rechecks
-the URL binding and outbox after confirmation, then returns only the
-previous chat URL to the main window for opening in a **supporting tab**.
-It never navigates away from the protected Chat B main tab. The supporting-tab
-operation reports failure rather than implying the old chat was opened; the
-operator may copy the reviewed URL for manual use. After a locally reported
-deletion, the application only attempts to close its known review tab when
-the tab registry and active chat service URL still match; otherwise it leaves
-other tabs untouched.
-
-Chat deletion is **manual** using the service's menu and final confirmation.
-The first Windows review now persists an operator-reviewed receipt for
-the exact A → B pair inside the same bookmark record. Without that review,
-**I deleted old chat** is refused; the review remains valid across a native
-app restart only for that exact pair. After deleting through the chat service, the
-operator selects **I deleted old chat** and confirms the exact old URL. The
-application then clears the local cleanup candidate with the label
-`OPERATOR_REPORTED_DELETED`. This is not independent server verification;
-failure, cancellation or ambiguous state leaves cleanup pending. No automatic
-delete, archive, bulk operation, account API call, session interception,
-background service, additional plugin or model has been introduced.
+The Work panel offers **Previous Chat Retention** after the legacy Chat B bookmark is saved. Keep the previous conversation by default; **Keep previous chat** dismisses the local reminder only after native confirmation of the exact old/new link and checkpoint continuity, with pending-effect checks before and after confirmation. Existing earlier deletion approvals can be recovered only for recording a deletion that already occurred. No new deletion approval, automatic review tab, chat deletion, archive action or account API is provided. Legacy reports are still local and unverified. No session is verified or resumed by clearing the reminder. Failure or cancellation keeps the reminder pending.
 
 Existing native Send once and FULL guards remain unchanged. A clean
 outbox is necessary but **not** independent GitHub or chat service completion
-proof; the operator must explicitly review those facts. No native Windows,
-WebView2 or live Chat deletion tests have been performed.
+proof; the operator must explicitly review those facts. Native Windows, WebView2 and live account validation for the current source remain NOT_EXECUTED.
 
 ## Architecture at a glance
 

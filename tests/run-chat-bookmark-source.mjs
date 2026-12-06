@@ -98,9 +98,15 @@ yes(bookmark.includes("rollover_prepared: bool")&&
  bookmark.includes('update_rollover_at(&root,"workspace-01",&original,"PREPARE_ROLLOVER",None)'),
  "explicit rollover intent, not ordinary bookmark movement, creates a candidate");
 yes(bookmark.includes("reviewed_for_manual_delete: bool")&&
- bookmark.includes("mark_cleanup_reviewed_at(&root,&workspace_id,&latest,&previous)")&&
- bookmark.includes("CHAT_CLEANUP_REVIEW_REQUIRED"),
- "native-reviewed old/new receipt is persisted before reported deletion");
+ bookmark.includes("previously_reviewed_cleanup_at(&root,&workspace_id,&latest)? != reviewed")&&
+ bookmark.includes("CHAT_CLEANUP_REVIEW_RETIRED")&&
+ bookmark.includes("CHAT_CLEANUP_REVIEW_REQUIRED")&&
+ !bookmark.includes("fn mark_cleanup_reviewed_at("),
+ "legacy approval is read-only; new deletion approval is retired");
+const settle=bookmark.slice(bookmark.indexOf("pub async fn settle_previous_chat_cleanup("),bookmark.indexOf("#[cfg(test)]",bookmark.indexOf("pub async fn settle_previous_chat_cleanup(")));
+yes(settle.includes("cleanup_candidate_at(&root,&workspace_id,&now)? != candidate")&&
+ (settle.match(/cleanup_effects_clear\(&app,&workspace_id\)\?/g)??[]).length===2,
+ "both local settlement actions recheck effects and exact pair");
 yes(bookmark.includes("OPERATOR_ROLLOVER_PREPARED")&&
  bookmark.includes('record.rollover_prepared = true'),
  "native Send once stays held after preparation");
@@ -150,12 +156,10 @@ yes(summary.includes('cleanupState==="PENDING_REVIEW"')&&
  summary.includes('chatState==="FULL_CONFIRMED"')&&
  summary.includes('oldChatReviewed'),
  "one presentation owner derives rollover and cleanup steps");
-yes(ui.includes('await tabAction("open_support_tab",undefined,old)')&&
- ui.includes("if(!closed)cleanupNotice[id]")&&
- ui.includes('loc.source==="NATIVE_TAB_REGISTRY"')&&
- ui.includes("loc.tabId===reviewTab")&&
- ui.includes('loc.url===previous||loc.url==="https://chatgpt.com/"'),
- "support-tab review and closure report actual tab-controller result");
+yes(!ui.includes('await tabAction("open_support_tab",undefined,old)')&&
+ !ui.includes("cleanupReviewTab")&&!ui.includes("copyReviewedOldChatUrl")&&
+ ui.includes("Prior review recovered."),
+ "retired deletion workflow cannot create or close a review tab");
 yes(ui.includes("rolloverRefreshQueued[id]"),
  "busy status hydration has a queued read rather than a stale result");
 yes(css.includes(".lp-work-summary-step"),
@@ -179,9 +183,10 @@ yes(ui.includes('if(!await updateChatRollover("PREPARE_ROLLOVER"))return;')&&
  ui.includes('r.sendBlocked===(r.state==="FULL_CONFIRMED"||r.state==="ESTIMATE_CAP_HOLD"||r.rolloverPrepared)')&&
  bookmark.includes('OPERATOR_CHAT_ESTIMATE_CAP_HOLD'),
  "one Work panel preserves prepared/sendBlocked native state");
-yes(ui.includes("Review and open old chat")&&
- ui.includes("I deleted old chat")&&ui.includes("Keep previous chat"),
- "Work offers operator-controlled cleanup");
+yes(ui.includes("Recover prior review")&&
+ ui.includes("Report prior deletion")&&ui.includes("Keep previous chat")&&
+ !ui.includes("Review and open old chat"),
+ "Work prefers retention; legacy report recovery remains available");
 yes(ui.includes('onclick={()=>settlePreviousChatCleanup("KEEP")}')&&
  ui.includes('onclick={()=>settlePreviousChatCleanup("REPORTED_DELETED")}'),
  "cleanup UI does not automatically issue a deletion action");

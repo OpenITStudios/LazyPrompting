@@ -36,7 +36,7 @@ struct Bookmark {
     cleanup_candidate: Option<CleanupCandidate>,
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct CleanupCandidate {
     previous_chat_url: String,
@@ -523,19 +523,15 @@ fn cleanup_candidate_at(root: &Path, id: &str, actual: &Url) -> Result<CleanupCa
     Ok(candidate)
 }
 
-// Persist the reviewed exact old/new pair only after native OS Yes.
-// On restart, old candidates without this field remain unreviewed.
-fn mark_cleanup_reviewed_at(
-    root: &Path, id: &str, actual: &Url, previous_url: &str,
-) -> Result<(), String> {
+// Historical approvals are read-only. Never mint a new deletion review.
+fn previously_reviewed_cleanup_at(
+    root: &Path, id: &str, actual: &Url,
+) -> Result<CleanupCandidate, String> {
     let candidate = cleanup_candidate_at(root, id, actual)?;
-    if candidate.previous_chat_url != previous_url {
-        return Err("CHAT_CLEANUP_STALE_TARGET".into());
+    if !candidate.reviewed_for_manual_delete {
+        return Err("CHAT_CLEANUP_REVIEW_RETIRED".into());
     }
-    let mut record = read_record_at(root, id)?.ok_or("CHAT_CLEANUP_BOOKMARK_MISSING")?;
-    let current = record.cleanup_candidate.as_mut().ok_or("CHAT_CLEANUP_NOT_PENDING")?;
-    current.reviewed_for_manual_delete = true;
-    write_record_at(root, id, &record)
+    Ok(candidate)
 }
 
 // Local bookkeeping ONLY. Never asserts remote chat service deletion.
@@ -873,12 +869,13 @@ pub(crate) fn cleanup_effects_clear(app: &tauri::AppHandle, workspace: &str) -> 
     Ok(())
 }
 
+// Preserve the old command only to recover an already-approved legacy report.
+// No new approval, browser tab action or bookmark write is possible here.
 #[tauri::command]
 pub async fn review_previous_chat_cleanup(
     window: tauri::WebviewWindow, workspace_id: String,
 ) -> Result<Value,String> {
     if window.label()!="main" {return Err("CHAT_CLEANUP_MAIN_WINDOW_REQUIRED".into());}
-    let owner=window.hwnd().map_err(|_|"CHAT_CLEANUP_WINDOW_UNAVAILABLE")?.0 as usize;
     let app=window.app_handle().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let label=crate::embedded_webview::label_for(&workspace_id)?;
@@ -886,41 +883,18 @@ pub async fn review_previous_chat_cleanup(
         let actual=view.url().map_err(|_|"CHAT_CLEANUP_URL_UNAVAILABLE")?;
         let root=app.path().app_local_data_dir()
             .map_err(|_|"CHAT_CLEANUP_DATA_DIR_UNAVAILABLE")?.join("chat-bookmarks");
-        let previous={
+        let reviewed={
             let _lock=LOCK.lock().map_err(|_|"BOOKMARK_BUSY")?;
-            cleanup_candidate_at(&root,&workspace_id,&actual)?.previous_chat_url
+            previously_reviewed_cleanup_at(&root,&workspace_id,&actual)?
         };
         cleanup_effects_clear(&app,&workspace_id)?;
-        let message=format!(
-            "Old chat:\n{previous}\n\n\
-             Confirm ALL before continuing:\n\
-             1. Chat B is the correct new chat and is usable.\n\
-             2. You reviewed the GitHub checkpoint, decisions, holds and remaining work.\n\
-             3. No work outside the native outbox is still unresolved.\n\n\
-             YES returns only the old URL for manual deletion through the chat service's own interface.\n\
-             LazyPrompting will not delete a remote chat or claim completion."
-        );
-        if !crate::operator_confirmation::confirm(owner,
-            "LazyPrompting | Review old chat for deletion",&message)? {
-            return Ok(json!({"source":"NATIVE_OPERATOR_CLEANUP","workspaceId":workspace_id,
-                "status":"CANCELLED","serverDeletionVerified":false,"nextPromptAllowed":false}));
-        }
-        // Recheck after the OS dialog; URL or native outbox may have changed.
-        let now=view.url().map_err(|_|"CHAT_CLEANUP_URL_UNAVAILABLE")?;
-        {
-            let _lock=LOCK.lock().map_err(|_|"BOOKMARK_BUSY")?;
-            if cleanup_candidate_at(&root,&workspace_id,&now)?.previous_chat_url!=previous {
-                return Err("CHAT_CLEANUP_STALE_TARGET".into());
-            }
-        }
-        cleanup_effects_clear(&app,&workspace_id)?;
-        {
-            let _lock=LOCK.lock().map_err(|_|"BOOKMARK_BUSY")?;
-            let latest=view.url().map_err(|_|"CHAT_CLEANUP_URL_UNAVAILABLE")?;
-            mark_cleanup_reviewed_at(&root,&workspace_id,&latest,&previous)?;
+        let _lock=LOCK.lock().map_err(|_|"BOOKMARK_BUSY")?;
+        let latest=view.url().map_err(|_|"CHAT_CLEANUP_URL_UNAVAILABLE")?;
+        if previously_reviewed_cleanup_at(&root,&workspace_id,&latest)? != reviewed {
+            return Err("CHAT_CLEANUP_STALE_TARGET".into());
         }
         Ok(json!({"source":"NATIVE_OPERATOR_CLEANUP","workspaceId":workspace_id,
-            "status":"REVIEWED_FOR_MANUAL_DELETE","previousChatUrl":previous,
+            "status":"REVIEWED_FOR_MANUAL_DELETE","previousChatUrl":reviewed.previous_chat_url,
             "serverDeletionVerified":false,"nextPromptAllowed":false}))
     }).await.map_err(|_|"CHAT_CLEANUP_REVIEW_WORKER_FAILED")?
 }
@@ -945,39 +919,37 @@ pub async fn settle_previous_chat_cleanup(
         // KEEP may be chosen directly from the reminder; the native owner
         // resolves the old URL. A deletion report always requires the exact
         // URL returned by the separate reviewed-for-manual-delete command.
-        let previous_chat_url={
+        let candidate={
             let _lock=LOCK.lock().map_err(|_|"BOOKMARK_BUSY")?;
             let candidate=cleanup_candidate_at(&root,&workspace_id,&actual)?;
-            if action=="KEEP" && previous_chat_url.is_empty() {
-                candidate.previous_chat_url
-            } else if candidate.previous_chat_url==previous_chat_url {
-                if action=="REPORTED_DELETED" && !candidate.reviewed_for_manual_delete {
-                    return Err("CHAT_CLEANUP_REVIEW_REQUIRED".into());
-                }
-                previous_chat_url
-            } else {
+            if !(action=="KEEP" && previous_chat_url.is_empty())
+                && candidate.previous_chat_url!=previous_chat_url {
                 return Err("CHAT_CLEANUP_STALE_TARGET".into());
             }
+            if action=="REPORTED_DELETED" && !candidate.reviewed_for_manual_delete {
+                return Err("CHAT_CLEANUP_REVIEW_REQUIRED".into());
+            }
+            candidate
         };
-        if action=="REPORTED_DELETED" {
-            cleanup_effects_clear(&app,&workspace_id)?;
-        }
+        let previous_chat_url=&candidate.previous_chat_url;
+        cleanup_effects_clear(&app,&workspace_id)?;
         let prompt=if action=="REPORTED_DELETED" {
             format!("Did you manually delete this exact OLD chat in the chat service and check its removal from your history?\n\n{previous_chat_url}\n\nYES clears only the local reminder. Server deletion cannot be verified by LazyPrompting.")
         } else {
-            format!("Keep this OLD chat and dismiss the local cleanup reminder?\n\n{previous_chat_url}\n\nNo account chat will be deleted.")
+            format!("Keep this OLD chat and dismiss the local reminder?\n\n{previous_chat_url}\n\nReplacement link:\n{}\n\nConfirm that you reviewed the GitHub checkpoint, decisions and remaining work. No account chat will be deleted; this does not verify or resume the session.", candidate.replacement_chat_url)
         };
         if !crate::operator_confirmation::confirm(owner,
             "LazyPrompting | Confirm old chat cleanup",&prompt)? {
             return Ok(json!({"source":"NATIVE_OPERATOR_CLEANUP","workspaceId":workspace_id,
                 "status":"CANCELLED","serverDeletionVerified":false,"nextPromptAllowed":false}));
         }
-        let now=view.url().map_err(|_|"CHAT_CLEANUP_URL_UNAVAILABLE")?;
-        if action=="REPORTED_DELETED" {
-            cleanup_effects_clear(&app,&workspace_id)?;
-        }
         let _lock=LOCK.lock().map_err(|_|"BOOKMARK_BUSY")?;
-        settle_cleanup_at(&root,&workspace_id,&now,&previous_chat_url,&action)
+        cleanup_effects_clear(&app,&workspace_id)?;
+        let now=view.url().map_err(|_|"CHAT_CLEANUP_URL_UNAVAILABLE")?;
+        if cleanup_candidate_at(&root,&workspace_id,&now)? != candidate {
+            return Err("CHAT_CLEANUP_STALE_TARGET".into());
+        }
+        settle_cleanup_at(&root,&workspace_id,&now,previous_chat_url,&action)
     }).await.map_err(|_|"CHAT_CLEANUP_SETTLE_WORKER_FAILED")?
 }
 
@@ -1180,11 +1152,23 @@ mod tests {
         // A guessed URL or UI-reported deletion cannot skip native review.
         assert_eq!(settle_cleanup_at(&root,"workspace-01",&active,a,"REPORTED_DELETED")
             .unwrap_err(),"CHAT_CLEANUP_REVIEW_REQUIRED");
-        assert_eq!(mark_cleanup_reviewed_at(&root,"workspace-01",&active,c)
+        let path=path_at(&root,"workspace-01").unwrap();
+        let unreviewed=fs::read(&path).unwrap();
+        assert_eq!(previously_reviewed_cleanup_at(&root,"workspace-01",&active)
+            .err().unwrap(),"CHAT_CLEANUP_REVIEW_RETIRED");
+        assert_eq!(fs::read(&path).unwrap(),unreviewed);
+        // Simulate a legacy record approved before retirement, not a new approval.
+        let mut legacy=read_record_at(&root,"workspace-01").unwrap().unwrap();
+        legacy.cleanup_candidate.as_mut().unwrap().reviewed_for_manual_delete=true;
+        write_record_at(&root,"workspace-01",&legacy).unwrap();
+        let reviewed=fs::read(&path).unwrap();
+        let recovered=previously_reviewed_cleanup_at(&root,"workspace-01",&active).unwrap();
+        assert_eq!(recovered.previous_chat_url,a);
+        assert_eq!(recovered.replacement_chat_url,b);
+        assert_eq!(fs::read(&path).unwrap(),reviewed);
+        assert!(previously_reviewed_cleanup_at(&root,"workspace-01",&Url::parse(c).unwrap()).is_err());
+        assert_eq!(settle_cleanup_at(&root,"workspace-01",&active,c,"REPORTED_DELETED")
             .unwrap_err(),"CHAT_CLEANUP_STALE_TARGET");
-        mark_cleanup_reviewed_at(&root,"workspace-01",&active,a).unwrap();
-        assert!(read_record_at(&root,"workspace-01").unwrap()
-            .unwrap().cleanup_candidate.unwrap().reviewed_for_manual_delete);
         let result=settle_cleanup_at(&root,"workspace-01",&active,a,"REPORTED_DELETED").unwrap();
         assert_eq!(result["status"],"OPERATOR_REPORTED_DELETED");
         assert_eq!(result["serverDeletionVerified"],false);

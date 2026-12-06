@@ -2,28 +2,20 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** scope-reduction — RET-03B.2 saved-link recovery.
+**Work:** scope-reduction — RET-03B.3 retain previous chat.
 **State:** Source hardening at the reviewed scope; runtime acceptance BLOCKED / NOT_EXECUTED.
 
 This is the **single active continuation owner**.
 
-## Scope reduction — RET-03B.2
+## Scope reduction — RET-03B.3
 
-Closed-workspace recovery uses an explicit savedOnly option of the existing main-window restore command. Read a unique strict saved link under the canonical bookmark lock; receipt is SAVED_LINK_ONLY with sessionVerified/nextPromptAllowed false. Operator can copy it into Helium even when recovery is held, without opening an embedded view, activating a browser, binding, navigating, changing state or releasing STOP. Clipboard fallback is a local text notice; selected workspace is rechecked before copying. Mounted legacy restore and default command behavior remain intact. No new MCP capability, store, dependency or version. Existing UI button is adapted, not redesigned.
+Retire new previous-chat deletion approvals and their automatic supporting-tab opening/closing. Keep previous conversation as the primary local action. Preserve the existing exact old/new candidate, native confirmation and pending-effect checks; recheck both effects and pair under the bookmark lock before settlement. Previously approved legacy deletion reports remain recoverable, read-only until explicit confirmed local report. No remote deletion, automatic settlement, bookmark schema change, new transport, session verification or STOP release. UI uses the existing Work panel and retains a legacy report recovery option. The mounted view dependency remains for exact old/new verification. Source regression assertions retain negative hold/identity checks and cover retired approval and legacy receipt recovery.
 
-**Proof:** pinned source review; native and source checks authored; tests/build/install/performance NOT_EXECUTED. Next: replacement/rollover and old-chat retention contract still requires exact old/new session proof and canonical outbox/goal/lease reconciliation. Manual saved-link read is not automatic restoration, nor does it close held-send recovery or embedded consumer retirement. No PC/cloud/CI substitution or live transport activation.
+**Proof:** source only; tests/build/install/performance NOT_EXECUTED. True session replacement and embedded retirement still require supported exact session/continuity evidence and atomic admission. Do not integrate a second state store or treat a bookmark as session proof. STOP at reviewed source scope; next decision is compatible session/held-send recovery design or separately authorized PC validation.
 
-## Scope reduction — RET-03B.1 (previous source closure)
+## Scope reduction — RET-01 through RET-03B.2 (previous source closures)
 
-Forget Link protects local rollover history and known recovery/goal holds; see [prior checkpoint](https://github.com/OpenITStudios/LazyPrompting/blob/714f7b379e70de6e6de498d09a287b4d18edb6fc/docs/operations/current-state.md#scope-reduction--ret-03b1). Cross-owner atomic admission remains unproven.
-
-## Scope reduction — RET-03A (previous source closure)
-
-Four logical workspace checks were decoupled from embedded labels; see [prior checkpoint](https://github.com/OpenITStudios/LazyPrompting/blob/60468cc7f2aabbb235cea9b86e8b0d90c2597e49/docs/operations/current-state.md#scope-reduction--ret-03a). Live digest and authorization gates remain.
-
-## Scope reduction — RET-01/02 (previous source closures)
-
-Legacy MCP/Host Probe and redundant lifecycle/provider-selection seams were retired. See the [pinned prior checkpoint](https://github.com/OpenITStudios/LazyPrompting/blob/29d2fa41c0053e98b5768d44380bf630d288159d/docs/operations/current-state.md#scope-reduction--ret-02) for details and preserved contracts. Keep public gateway aliases, CLI denial semantics, dependencies and 1.9.70 staging pending external-use evidence. All runtime holds remain.
+Legacy entrypoints, redundant compatibility and logical-view dependencies retired; Forget Link protected and closed-workspace saved-link recovery added. See [pinned previous checkpoint](https://github.com/OpenITStudios/LazyPrompting/blob/47c18576c4893483174d877ffd089b9ff6f6909a/docs/operations/current-state.md) for scope and proof. Preserve aliases, CLI, old staging pending external evidence, existing fixtures and all holds.
 
 ## System integration — previous source closure
 

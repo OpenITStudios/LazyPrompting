@@ -111,7 +111,6 @@
  let tokenEstimateInputs=$state<Record<string,string>>({});
  let codexRecoveryRequests=$state<Record<string,string>>({});
  let cleanupReviewUrl=$state<Record<string,string>>({});
- let cleanupReviewTab=$state<Record<string,string>>({});
  let cleanupBusy=$state<Record<string,boolean>>({});
  let cleanupNotice=$state<Record<string,string>>({});
  let chatNotices=$state<Record<string,string>>({});
@@ -429,7 +428,7 @@
    delete companionSignals[id];
    delete rolloverStatuses[id];delete rolloverNotices[id];
    delete rolloverRefreshQueued[id];
-   delete cleanupReviewUrl[id];delete cleanupReviewTab[id];delete cleanupNotice[id];
+   delete cleanupReviewUrl[id];delete cleanupNotice[id];
    scheduleChatWatch?.();
    delete tabs[id];delete browserLoads[id];delete failedNavigation[id];
    delete observationStatus[id];delete observationText[id];delete observationNotice[id];
@@ -694,7 +693,6 @@
    // Any tab transition invalidates a previously offered manual retry.
    delete failedNavigation[id];
    if(command==="close_support_tab"&&tabId){
-    if(cleanupReviewTab[id]===tabId)delete cleanupReviewTab[id];
     delete tabZoom[zoomKey(id,tabId)];
     browserLoads=clearBrowserTabState(browserLoads,id,tabId);
    }
@@ -1488,51 +1486,26 @@
   const id=current.id;
   if(!nativeDesktop||cleanupBusy[id]||operatorSending[id]||mounting||
      !mountedSlots.includes(id)||rolloverStatuses[id]?.cleanupState!=="PENDING_REVIEW")return;
-  cleanupBusy[id]=true;delete cleanupReviewUrl[id];delete cleanupReviewTab[id];
+  cleanupBusy[id]=true;delete cleanupReviewUrl[id];
   try{
-   // Host verifies exact old/new bookmark, canonical outbox and native OS
-   // confirmation. This is NOT a remote delete request.
    const r=await invoke<{source:string;workspaceId:string;status:string;
     previousChatUrl?:string;serverDeletionVerified:boolean;nextPromptAllowed:boolean}>(
     "review_previous_chat_cleanup",{workspaceId:id});
+   const old=r?.previousChatUrl;
    if(r?.source!=="NATIVE_OPERATOR_CLEANUP"||r.workspaceId!==id||
       r.serverDeletionVerified!==false||r.nextPromptAllowed!==false||
-      !["CANCELLED","REVIEWED_FOR_MANUAL_DELETE"].includes(r.status))
+      r.status!=="REVIEWED_FOR_MANUAL_DELETE"||
+      typeof old!=="string"||!/^https:\/\/chatgpt\.com\/c\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(old))
      throw Error("INVALID_CLEANUP_REVIEW_RECEIPT");
-   if(r.status==="CANCELLED"){
-    cleanupNotice[id]="Review cancelled. The old chat remains unchanged.";
-    return;
-   }
-   const old=r.previousChatUrl;
-   if(!/^https:\/\/chatgpt\.com\/c\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(old??""))
-     throw Error("INVALID_OLD_CHAT_URL");
-   cleanupReviewUrl[id]=old!;
-   // Never change the protected main Chat B. The existing tab controller
-   // owns the native open/receipt and reports failure to this workflow.
-   if(workspaceState.selectedId!==id){
-    cleanupNotice[id]="Old chat was reviewed. Select this workspace again to open it; Chat B is unchanged.";
-    return;
-   }
-   const opened=await tabAction("open_support_tab",undefined,old);
-   if(opened&&tabs[id]?.activeTab&&tabs[id].activeTab!=="main"){
-    cleanupReviewTab[id]=tabs[id].activeTab;
-    cleanupNotice[id]="Old chat review tab opened. Delete only Chat A in the chat service, then report the result here.";
-   }else{
-    cleanupNotice[id]="Review approved, but opening Chat A failed. Copy its exact link below and open it manually; no chat was deleted.";
-   }
-  }catch{
+   if(workspaceState.selectedId!==id||!mountedSlots.includes(id))return;
+   cleanupReviewUrl[id]=old;
+   cleanupNotice[id]="Prior review recovered. Report only a deletion that already occurred; no new deletion is requested.";
+  }catch(error){
    delete cleanupReviewUrl[id];
-   cleanupNotice[id]="Cleanup held: verify Chat B and the GitHub checkpoint, then reconcile any pending work. Nothing was deleted.";
+   cleanupNotice[id]=String(error).includes("CHAT_CLEANUP_REVIEW_RETIRED")
+    ?"No prior deletion approval. Keep the previous chat."
+    :"Prior review unavailable. Keep existing recovery holds.";
   }finally{cleanupBusy[id]=false;}
- }
- async function copyReviewedOldChatUrl(){
-  const id=current.id,old=cleanupReviewUrl[id];
-  if(!old)return;
-  try{
-   if(!navigator.clipboard?.writeText)throw Error("CLIPBOARD_UNAVAILABLE");
-   await navigator.clipboard.writeText(old);
-   cleanupNotice[id]="Exact old-chat link copied. Review the destination before choosing Delete in the chat service.";
-  }catch{cleanupNotice[id]="Copy the old-chat URL shown below manually.";}
  }
  async function settlePreviousChatCleanup(action:"REPORTED_DELETED"|"KEEP"){
   const id=current.id,previous=cleanupReviewUrl[id]??"";
@@ -1557,28 +1530,6 @@
    chatNotices[id]=r.status==="OPERATOR_REPORTED_DELETED"
     ?"Old-chat deletion was reported by the operator. Local reminder cleared; server deletion remains unverified."
     :"Previous chat retained; local cleanup reminder dismissed.";
-   const reviewTab=cleanupReviewTab[id];
-   delete cleanupReviewTab[id];
-   // Never close an unrelated supporting tab after a slot has been
-   // reused or navigated to another site. The tab registry checks the
-   // active view and the native location must still be Chat A (or its
-   // Chat home redirect following manual deletion).
-   if(r.status==="OPERATOR_REPORTED_DELETED"&&reviewTab&&
-      workspaceState.selectedId===id&&tabs[id]?.activeTab===reviewTab&&
-      tabs[id]?.tabs.includes(reviewTab)){
-    let safeToClose=false;
-    try{
-     const loc=await invoke<{source:string;workspaceId:string;tabId:string;url:string}>(
-      "browser_active_action",{workspaceId:id,action:"location"});
-     safeToClose=loc.source==="NATIVE_TAB_REGISTRY"&&loc.workspaceId===id&&
-       loc.tabId===reviewTab&&
-       (loc.url===previous||loc.url==="https://chatgpt.com/");
-    }catch{/* No identity proof; do not close. */}
-    if(safeToClose){
-     const closed=await tabAction("close_support_tab",reviewTab);
-     if(!closed)cleanupNotice[id]="Close the old local review tab manually; native close was not confirmed.";
-    }else cleanupNotice[id]="Local review tab changed or is unavailable. Leave it open; close it manually if needed.";
-   }
    void refreshRolloverStatus(id);
   }catch{
    cleanupNotice[id]="Cleanup outcome unknown or held. Inspect the original chat service history; do not repeat any deletion automatically.";
@@ -2257,28 +2208,31 @@
          {#if rolloverNotices[current.id]}<p role="status">{rolloverNotices[current.id]}</p>{/if}
          {#if rolloverStatuses[current.id]?.cleanupState==="PENDING_REVIEW"}
           <section class="lp-chat-cleanup" aria-label="Previous chat cleanup">
-           <strong>Previous Chat Cleanup</strong>
-           <p>Chat B is bookmarked. First review the GitHub checkpoint, decisions and pending work. Deletion of old Chat A is manual in the chat service.</p>
+           <strong>Previous Chat Retention</strong>
+           <p>Keep the previous conversation. Review the GitHub checkpoint, decisions and pending work before dismissing the local reminder.</p>
            <button class="lp-focus-button" type="button"
             disabled={!nativeDesktop||!!cleanupBusy[current.id]||
               !!operatorSending[current.id]||!!operatorAttemptBusy[current.id]||
               operatorAttemptStatus[current.id]!=="NO_PENDING"||
               !!chatWatching[current.id]||!!manualDrafts[current.id]}
-            onclick={reviewPreviousChatCleanup}>Review and open old chat</button>
-           <button class="lp-focus-button" type="button"
-            disabled={!!cleanupBusy[current.id]||!!operatorSending[current.id]}
             onclick={()=>settlePreviousChatCleanup("KEEP")}>Keep previous chat</button>
-           {#if cleanupReviewUrl[current.id]}
-            <p>Old chat: <code>{cleanupReviewUrl[current.id]}</code></p>
+           <details>
+            <summary>Prior deletion report (legacy)</summary>
+            <p>Only for a deletion approved before this workflow was retired.</p>
             <button class="lp-focus-button" type="button"
-              onclick={copyReviewedOldChatUrl}>Copy old chat link</button>
-            <p>In the chat service, open the old chat's menu (•••), choose Delete, then confirm. Chat B stays in the protected main tab.</p>
-            <div class="lp-chat-rollover-actions">
+             disabled={!nativeDesktop||!!cleanupBusy[current.id]||
+              !!operatorSending[current.id]||!!operatorAttemptBusy[current.id]||
+              operatorAttemptStatus[current.id]!=="NO_PENDING"||
+              !!chatWatching[current.id]||!!manualDrafts[current.id]}
+             onclick={reviewPreviousChatCleanup}>Recover prior review</button>
+            {#if cleanupReviewUrl[current.id]}
+             <p>Old chat: <code>{cleanupReviewUrl[current.id]}</code></p>
              <button class="lp-focus-button" type="button"
-              disabled={!!cleanupBusy[current.id]}
-              onclick={()=>settlePreviousChatCleanup("REPORTED_DELETED")}>I deleted old chat</button>
-            </div>
-           {/if}
+              disabled={!!cleanupBusy[current.id]||!!operatorSending[current.id]||!!manualDrafts[current.id]||
+               operatorAttemptStatus[current.id]!=="NO_PENDING"}
+              onclick={()=>settlePreviousChatCleanup("REPORTED_DELETED")}>Report prior deletion</button>
+            {/if}
+           </details>
            {#if cleanupNotice[current.id]}<p role="status">{cleanupNotice[current.id]}</p>{/if}
           </section>
          {/if}
