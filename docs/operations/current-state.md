@@ -2,10 +2,16 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** extension-mcp-reliability — evaluation admission after progress reads.
+**Work:** extension-mcp-reliability — consistent progress replay.
 **State:** Source hardening at the reviewed scope; runtime acceptance BLOCKED / NOT_EXECUTED.
 
 This is the **single active continuation owner**.
+
+## Extension–MCP reliability — consistent progress replay
+
+The existing progress store accepts duplicate current-response events only if the replayed verified progressMade agrees with the persisted counter (zero for progress, positive for no progress). Conflicting replay fails before writing and leaves the existing evaluation pending. Authored store regressions cover both directions, saturated counter and unchanged bytes; integration regressions cover an interrupted progress-committed/queue-pending state and later matching recovery. No new store, schema, callback, permission or transport. Tests/build/install NOT_EXECUTED.
+
+STOP at scoped source correction. This establishes progress verdict consistency, not exactly-once evaluator invocation or full-result recovery. Those require a trusted idempotent evaluator; atomic admission, permitted provider transport and PC-local acceptance remain held.
 
 ## Extension–MCP reliability — evaluation admission after progress reads
 

@@ -27,7 +27,13 @@ export class DurableProgressReview {
   try{
    const data=await this.read();let item=data.items.find(x=>x.workspaceId===workspaceId);
    if(item&&item.sessionId!==sessionId)throw Error("PROGRESS_SESSION_CHANGED_REVIEW_REQUIRED");
-   if(item&&item.responseId===responseId)return {duplicate:true,noProgressCycles:item.noProgressCycles};
+   if(item&&item.responseId===responseId){
+    // A reset means progress; an increment (including saturation) means no
+    // progress. The persisted counter therefore proves the last boolean.
+    if(progressMade!==(item.noProgressCycles===0))
+     throw Error("PROGRESS_REPLAY_CONFLICT");
+    return {duplicate:true,noProgressCycles:item.noProgressCycles};
+   }
    if(!item){if(data.items.length>=10)throw Error("PROGRESS_CAPACITY");item={workspaceId,sessionId,responseId,noProgressCycles:0};data.items.push(item);}
    item.responseId=responseId;item.noProgressCycles=progressMade?0:Math.min(3,item.noProgressCycles+1);
    await writeStateFile(this.path,JSON.stringify(data)+"\n");

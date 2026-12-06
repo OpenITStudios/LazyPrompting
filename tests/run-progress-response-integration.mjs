@@ -91,5 +91,44 @@ try{
   assert.equal((await rt.progressSnapshot())[0].noProgressCycles,1);
   assert.equal(observeCalls,recovery?0:1,"recovery must not observe or send again");
  }
+ // Recreate the interrupted state: progress committed, queue completion
+ // absent. A conflicting replay must not settle the queue or alter progress.
+ for(const recorded of [false,true]){
+  const key=recorded?"reset":"increment",workspaceId="w-"+key,sessionId="s-"+key;
+  const queuePath=join(dir,key+"-q.json"),progressPath=join(dir,key+"-p.json");
+  const q=new DurableEvaluationQueue(queuePath),p=new DurableProgressReview(progressPath);
+  const identity={workspaceId,sessionId,responseId:"r"};
+  await q.enqueue(identity);
+  await p.record({...identity,verified:true,progressMade:recorded});
+  const before=await p.read();
+  let verdict=!recorded,calls=0;
+  const rt=createDurableResponseRuntime({
+   outbox:{
+    read:async()=>({items:[{...identity,promptId:"p",responseHandle:"h",state:"RESPONSE_VERIFIED"}]}),
+    pending:async()=>[],reconcile:async()=>{throw Error("UNEXPECTED_RECONCILE");}
+   },
+   queuePath,progressPath,leasePath:join(dir,key+"-lease"),
+   verifySession:async()=>true,
+   observeResponse:async()=>{throw Error("UNEXPECTED_OBSERVATION");},
+   evaluate:async input=>{
+    calls++;assert.equal(input.recovery,true);
+    assert.equal(input.workspaceId,workspaceId);assert.equal(input.sessionId,sessionId);
+    assert.equal(input.responseId,"r");
+    return {verified:true,progressMade:verdict};
+   }
+  });
+  const request={workspaces:[{workspaceId,sessionId}]};
+  const held=await rt.inspect(request);
+  assert.equal(held.results[0].status,"EVALUATION_REQUIRED");
+  assert.equal((await rt.pendingEvaluations()).length,1);
+  assert.deepEqual(await p.read(),before);
+  verdict=recorded;
+  const resumed=await rt.inspect(request);
+  assert.equal(resumed.results[0].status,"EVALUATED");
+  assert.equal(resumed.results[0].recovered,true);
+  assert.equal((await rt.pendingEvaluations()).length,0);
+  assert.deepEqual(await p.read(),before);
+  assert.equal(calls,2,"the injected evaluator still owns idempotent replay");
+ }
 }finally{await rm(dir,{recursive:true,force:true});}
 console.log("Progress response integration source tests authored, NOT_EXECUTED");
