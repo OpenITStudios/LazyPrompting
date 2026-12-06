@@ -14,6 +14,21 @@ LazyPrompting is a Windows app with **ten browser workspaces for ordinary persis
 - Native host owns process identity, approvals, scope, grants, cancellation and durable recovery. Neither renderer state, model output nor MCP initialization constitutes authorization.
 - Deterministic decisions come before model inference; per-goal context, concurrency, tokens, retries and STOP conditions are bounded.
 
+## Approved desktop UI/UX — Main Workspace (design locked)
+
+User-approved on 6 December 2026. This is the **target presentation contract**, not a statement that the current source implements it. Baseline source: `7117fcaf2404b1863f0fc23ecc117a9fffb4f4d2`. Preserve approved UI during other work. Do not alter this design or add visible controls without explicit user approval; implementation itself requires separate authorization.
+
+- Keep the 10 Browser workspaces in an always-visible 178 px desktop sidebar. No Focus, sidebar footer, legend, or Recovery tools in the main view. Preserve backend recovery, permission and STOP; design their appropriate access under Work & Recovery separately.
+- Inter first, Segoe UI/system fallback. Shared section heading row: 14 px/500, 20 px line height, 20 px vertical and horizontal spacing (61 px including separator). Workspaces and selected Browser headings share the same baseline and divider. Workspace count is 12 px/400 and aligned to the status-dot center column.
+- Browser rows: 36 px height, 6 px gap, 12 px horizontal padding, 10 px icon/text gap, 13 px/500 navigation; familiar neutral outline Browser icon, subtle selected background without outline. Solid 6 px dots: green Working (#63c49b), red Error (#e77c80), gray Inactive (#9298a2). Status tooltip on hover (300 ms) and keyboard access; accessible name includes status. No additional status symbols or permanent legend.
+- Top bar: one global connection indicator, green Connected, red Error, gray Disconnected. Hover detail uses only the user-facing names **Client** and **Browser** with their statuses. No duplicate status indicator in the selected Browser header. Do not confuse connection with execution readiness or display stale/unknown activity as verified inactive.
+- Information panel: Inactive shows a neutral 48 px browser icon tile, title **Browser inactive**, description **Open the browser to start a session.**, and solid blue text-only **Open**. Working has no central icon, title, description or Open; only the sidebar indicates Working. Error has no Open and retains contextual issue information (no invented cause; detailed recovery design remains separate).
+- Preserve neutral dark visual identity, original product logo, consistent tooltip surface and timing, readable contrast and distinct hover/pressed/focus/disabled states. No extra decorative elements or arbitrary changes to approved geometry or typography.
+
+The final approved standalone inert HTML prototype is `LazyPrompting_01_Main_Workspace_Locked.html` (SHA-256 `367ea04c94947cd89bdc39bd7526e060cde1baf5b25ee6c2e0e84a2c84483a38`); its design checkpoint and rendered examples are in the user's private Drive workspace. Offline prototype checks covered all 10 simulated Browser states and header alignment at three viewport sizes; this is not installed UI, native/Helium proof or backend status mapping. Repository application source, runtime and engineering readiness holds remain unchanged.
+
+UI design sequence: 01 Main Workspace — **APPROVED / DESIGN LOCKED**; 02 Connections; 03 Work & Recovery; 04 In-chat Toolbar; 05 Extension Popup; 06 Confirmation & Permission; 07 Legacy Interface evaluation. Subsequent design discussion must preserve the locked scope. No release, native testing or source implementation is authorized by this checkpoint.
+
 ## Source and evidence boundaries
 
 Source contains legacy desktop browser controls, Rust MCP/IPC host, Node gateway, supervised Codex goal runs, preview integration and tests. The Helium-only migration is tracked in current state; legacy source is not target architecture. The former source-only handoff description is historical: selected native Windows and staged-gateway checks are recorded in the [archived checkpoint](docs/operations/history/2026-11-10-full-checkpoint.md). This statement **does not** certify the current revision or full installed ten-workspace end-to-end acceptance.
