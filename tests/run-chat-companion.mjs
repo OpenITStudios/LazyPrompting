@@ -424,3 +424,30 @@ assert.ok(history.includes("const NATIVE=Boolean("));
 assert.equal(LN.retryControl(uniqueRetry,{querySelectorAll:()=>[]}),null);
 assert.ok(toolbar.includes("meterPending"));
 assert.ok(toolbar.includes("timerText.firstChild.data=value"));
+
+// Locked toolbar source regression: timer only while generation is active;
+// hidden timer never collapses the reserved grid column.
+{
+ const timerSource=toolbar.slice(toolbar.indexOf("  function cancelTimerTick()"),toolbar.indexOf("  function build()"));
+ const value={firstChild:{data:"00:00"}};
+ let ticks=0,clears=0,now=0;
+ const state={timerTick:null,timerState:"idle",startedAt:null,elapsed:null,timerText:value,
+  timerBox:{hidden:true,dataset:{}},bar:{isConnected:true},document:{hidden:false},
+  performance:{now:()=>now},setTimeout:()=>++ticks,clearTimeout:()=>{clears++;}};
+ const {observeTimer}=runInNewContext(timerSource+"\\n({observeTimer})".replace("\\n","\n"),state);
+ observeTimer(true,false);assert.equal(state.timerBox.hidden,false);
+ now=1250;observeTimer(false,false);assert.equal(state.timerBox.hidden,true);assert.equal(state.timerTick,null);
+ observeTimer(true,false);assert.equal(state.timerBox.hidden,false);
+ now=2000;observeTimer(false,true);assert.equal(state.timerBox.hidden,true);assert.equal(state.timerTick,null);
+ assert.equal(ticks,2);assert.equal(clears,2);
+ assert.ok(css.includes("grid-template-columns:minmax(0,1fr) 88px"));
+ assert.ok(toolbar.includes('timerBox.hidden=timerState!=="active"'));
+}
+{
+ const source=toolbar.slice(toolbar.indexOf("  function chatCount("),toolbar.indexOf("  function refreshStatus("));
+ const count=runInNewContext(source+"\nchatCount",{});
+ const node=i=>({getAttribute:()=> "conversation-turn-"+i});
+ assert.equal(count([node(1),node(2)]).label,"#2");
+ assert.equal(count([node(5),node(6)]).label,"—");
+ assert.equal(count([node(1),node(3)]).label,"—");
+}

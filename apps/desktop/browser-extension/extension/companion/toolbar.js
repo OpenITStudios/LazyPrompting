@@ -65,6 +65,25 @@
     brand.append(icon);
     return brand;
   }
+  // Familiar outline icons; no asset loader or dependency.
+  function metricIcon(kind){
+    const ns="http://www.w3.org/2000/svg";
+    const svg=document.createElementNS(ns,"svg");
+    svg.setAttribute("viewBox","0 0 24 24");
+    svg.setAttribute("aria-hidden","true");
+    svg.setAttribute("focusable","false");
+    const path=document.createElementNS(ns,"path");
+    path.setAttribute("d",{
+      layers:"m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5",
+      chat:"M20 15a3 3 0 0 1-3 3H9l-5 3V6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3ZM8 8h8M8 12h5",
+      clock:"M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0",
+      retry:"M20 10a8 8 0 1 0-2 8M20 4v6h-6"
+    }[kind]);
+    path.setAttribute("fill","none");path.setAttribute("stroke","currentColor");
+    path.setAttribute("stroke-width","1.6");path.setAttribute("stroke-linecap","round");
+    path.setAttribute("stroke-linejoin","round");
+    svg.append(path);return svg;
+  }
   function plusIcon(){
     const ns="http://www.w3.org/2000/svg";
     const svg=document.createElementNS(ns,"svg");
@@ -137,12 +156,11 @@
   }
   function paintTimer(){
     if(!timerBox||document.hidden||!bar.isConnected){cancelTimerTick();return;}
-    timerBox.hidden=timerState==="idle";
-    if(timerState==="idle"){cancelTimerTick();return;}
+    timerBox.hidden=timerState!=="active";
+    if(timerState!=="active"){cancelTimerTick();return;}
     if(timerBox.dataset.state!==timerState){
       timerBox.dataset.state=timerState;
-      timerIcon.textContent=timerState==="active"?"◷":timerState==="error"?"!":"■";
-      timerBox.title=timerState==="active"?"Elapsed time since generation detected":timerState==="error"?"Response error; observed elapsed time":"Generation ended; observed elapsed time";
+      timerBox.title="Elapsed time since generation detected";
     }
     if(startedAt===null){cancelTimerTick();updateTimerNumber();}
     else if(timerTick===null){updateTimerNumber();timerTick=setTimeout(tickTimer,1000);}
@@ -169,21 +187,20 @@
     strip.setAttribute("role","group");
     strip.setAttribute("aria-label","LazyPrompting context monitoring");
     const contextMetric=el("span","lp-metric lp-context-metric");
-    const dot=el("span","lp-context-dot");
-    dot.setAttribute("aria-hidden","true");
     context=el("strong","lp-context","—");
     context.title="Automatic estimate unavailable. No private provider API is called.";
-    contextMetric.append(dot,el("span","lp-metric-label","Context"),context);
+    contextMetric.append(metricIcon("layers"),el("span","lp-metric-label","Context"),context);
     const chatMetric=el("span","lp-metric lp-chat-metric");
     chats=el("strong","lp-chat-count","—");
     chats.title="Full chat message count cannot be confirmed.";
-    chatMetric.append(el("span","lp-metric-label","Chat"),chats);
+    chatMetric.append(metricIcon("chat"),el("span","lp-metric-label","Chat"),chats);
     status=el("span","lp-status","");
     status.hidden=true;status.setAttribute("role","group");
     statusText=el("span","lp-status-text","");
     statusText.setAttribute("role","status");
     retryButton=button("Retry",retryGeneration,"Retry failed response");
     retryButton.className="lp-retry";
+    retryButton.prepend(metricIcon("retry"));
     retryButton.hidden=true;
     status.append(statusText,retryButton);
     const statusSpacer=el("span","lp-status-spacer");
@@ -195,7 +212,7 @@
     strip.append(appIcon(),el("span","lp-sep"),contextMetric,
       el("span","lp-sep"),chatMetric,statusSpacer,status,newButton);
     timerBox=el("span","lp-response-timer");timerBox.hidden=true;
-    timerIcon=el("span","lp-timer-icon");timerIcon.setAttribute("aria-hidden","true");
+    timerIcon=metricIcon("clock");timerIcon.setAttribute("class","lp-timer-icon");
     timerText=el("strong","lp-timer-value","00:00");
     timerBox.append(timerIcon,timerText);
     bar.append(strip,timerBox);
@@ -206,7 +223,7 @@
     const first=index(list[0]);
     const complete=(first===0||first===1)&&list.every((n,i)=>index(n)===i+first);
     return complete?
-      {label:list.length+"x",title:list.length+" contiguous indexed messages loaded from the start of this chat."}:
+      {label:"#"+list.length,title:list.length+" contiguous indexed messages loaded from the start of this chat."}:
       {label:"—",title:list.length+" messages currently loaded, but complete message count is not verified."};
   }
   function refreshStatus(flags=C.ALL){
@@ -254,14 +271,17 @@
     }
     const hidden=chosen.id==="none";
     if(status.hidden!==hidden)status.hidden=hidden;
-    if(statusText.textContent!==chosen.label)statusText.textContent=chosen.label;
+    const displayLabel=chosen.id==="error"?"Response error":chosen.id==="possible-chat"?"Possible chat limit":chosen.id==="possible-usage"?"Possible usage limit":chosen.label;
+    if(statusText.textContent!==displayLabel)statusText.textContent=displayLabel;
     if(status.dataset.level!==chosen.level)status.dataset.level=chosen.level;
     if(status.title!==chosen.title)status.title=chosen.title;
     const showRetry=chosen.retry===true;
     if(retryButton.hidden===showRetry)retryButton.hidden=!showRetry;
     if(retryButton.disabled===showRetry)retryButton.disabled=!showRetry;
-    const dot=bar.querySelector(".lp-context-dot");
-    if(dot&&dot.dataset.level!==chosen.level)dot.dataset.level=chosen.level;
+    // High estimates are planning advisories, not confirmed chat limits.
+    // A response error or generic usage cap does not prove conversation length.
+    const metricLevel=Number.isSafeInteger(tokens)&&tokens>=3_600_000?"advisory":"normal";
+    if(bar.dataset.metricLevel!==metricLevel)bar.dataset.metricLevel=metricLevel;
   }
   function sync(){
     scheduled=null;lastScan=Date.now();
@@ -294,7 +314,7 @@
     dirty=0;usage=null;pageStatus={};reportedHint=null;
     document.documentElement?.classList.remove("lp-companion-has-meter");
     if(bar){
-      bar.dataset.statusKind="none";bar.remove();
+      bar.dataset.statusKind="none";bar.dataset.metricLevel="normal";bar.remove();
       context.textContent="—";context.title="Automatic estimate unavailable. No private provider API is called.";
       chats.textContent="—";chats.title="Full chat message count cannot be confirmed.";
     }

@@ -2,81 +2,54 @@
 main .lp-history-hidden{display:none!important}
 main .lp-verified-history > :nth-last-child(n+7 of :is(article,section)[data-turn="user"],:is(article,section)[data-turn="assistant"]){display:none!important}
 #lp-companion.lp-companion{
-  --lp-bg:#f5f5f6;--lp-fg:#28282b;--lp-sub:#777780;--lp-line:rgba(0,0,0,.12);
-  --lp-card:#fff;--lp-accent:#148967;--lp-warn:#a86c19;--lp-danger:#c54444;
-  color:var(--lp-fg);font:12px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+  --lp-bg:#F5F5F6;--lp-fg:#28282B;--lp-sub:#5F626A;--lp-line:#D0D1D6;
+  --lp-accent:#326FC0;--lp-focus:#326FC0;--lp-warn:#8A5B10;--lp-danger:#A82F37;
+  display:grid;grid-template-columns:minmax(0,1fr) 88px;gap:8px;
+  align-items:start;width:100%;max-width:760px;min-width:0;margin:0;padding:0 0 8px;
+  position:relative;box-sizing:border-box;container-type:inline-size;
+  color:var(--lp-fg);font:12px/20px Inter,"Segoe UI",system-ui,sans-serif}
 #lp-companion.lp-dark{
-  --lp-bg:#29292b;--lp-fg:#f0f0f0;--lp-sub:#aaaab2;
-  --lp-line:rgba(255,255,255,.12);--lp-card:#242426;
-  --lp-accent:#35d2a1;--lp-warn:#efb860;--lp-danger:#fa9292}
-#lp-companion.lp-companion{display:block;width:100%;max-width:100%;min-width:0;
-  margin:0;padding:0 2px 7px;position:relative;box-sizing:border-box;container-type:inline-size;
-  border:0;background:transparent;color:var(--lp-fg)}
-#lp-companion .lp-strip{display:flex;align-items:center;gap:0;
-  width:100%;max-width:660px;min-width:0;min-height:35px;padding:3px 4px 3px 9px;
-  white-space:nowrap;overflow:hidden;border-radius:999px;vertical-align:middle;
-  box-sizing:border-box;border:1px solid var(--lp-line);background:var(--lp-bg)}
-#lp-companion .lp-brand{width:26px;height:26px;min-width:26px;
-  display:grid;place-items:center;margin-right:9px;
-  background:#142745;border-radius:7px}
-#lp-companion .lp-brand svg{width:25px;height:25px;display:block}
-#lp-companion .lp-sep{width:1px;min-width:1px;height:15px;background:var(--lp-line)}
-#lp-companion .lp-metric{display:inline-flex;align-items:center;gap:6px;
-  padding:0 11px;min-height:26px;min-width:0}
-#lp-companion .lp-metric-label{font-size:11px;color:var(--lp-sub)}
-#lp-companion .lp-context,#lp-companion .lp-chat-count{font-size:12px;
-  font-weight:690;font-variant-numeric:tabular-nums}
-#lp-companion .lp-context{min-width:0;overflow:hidden;text-overflow:ellipsis}
-#lp-companion .lp-status-spacer{flex:1 1 auto;min-width:4px}
-#lp-companion .lp-context-dot{width:6px;height:6px;border-radius:50%;
-  background:var(--lp-accent);flex:0 0 auto}
-#lp-companion .lp-context-dot[data-level="advisory"]{background:var(--lp-warn)}
-#lp-companion .lp-context-dot[data-level="switch"],
-#lp-companion .lp-context-dot[data-level="limit"]{background:var(--lp-danger)}
-#lp-companion .lp-status{display:inline-flex;align-items:center;gap:4px;
-  flex:0 1 auto;min-width:0;margin:0 5px;padding:4px 8px;
-  border-radius:7px;font-size:11px;font-weight:650;
-  color:var(--lp-warn);background:color-mix(in srgb,var(--lp-warn) 13%,transparent);
-  max-width:146px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#lp-companion .lp-status-text{min-width:0;overflow:hidden;text-overflow:ellipsis}
-#lp-companion .lp-status[data-level="error"]{
-  color:var(--lp-danger);
-  background:color-mix(in srgb,var(--lp-danger) 12%,transparent);
-  max-width:164px;
-}
-#lp-companion .lp-retry{flex:0 0 auto;border:0;border-left:1px solid var(--lp-line);
-  background:transparent;color:inherit;cursor:pointer;
-  font:700 11px/1.25 system-ui,sans-serif;padding:0 0 0 7px}
-#lp-companion .lp-retry:hover{text-decoration:underline}
-#lp-companion .lp-retry:disabled{opacity:.55;cursor:default}
-#lp-companion .lp-retry[hidden]{display:none!important}
-#lp-companion .lp-status[data-level="limit"],
-#lp-companion .lp-status[data-level="switch"]{
-  color:var(--lp-danger);background:color-mix(in srgb,var(--lp-danger) 12%,transparent)}
-#lp-companion .lp-status[hidden]{display:none!important}
-#lp-companion .lp-new-chat{display:inline-flex;align-items:center;justify-content:center;
-  gap:5px;height:26px;min-width:27px;padding:0 10px;margin-left:7px;flex:0 0 auto;
-  border:1px solid var(--lp-line);border-radius:999px;
-  background:color-mix(in srgb,var(--lp-fg) 9%,transparent);color:var(--lp-fg);
-  cursor:pointer;font:650 11px/1 system-ui,sans-serif}
-#lp-companion .lp-new-chat svg{width:13px;height:13px;display:block}
-#lp-companion .lp-new-chat:hover{background:color-mix(in srgb,var(--lp-fg) 14%,transparent)}
-#lp-companion button:focus-visible{outline:2px solid var(--lp-accent);outline-offset:2px}
-@container(max-width:510px){
-  #lp-companion .lp-metric{padding:0 7px;gap:4px}
-  #lp-companion .lp-brand{margin-right:5px}
-  #lp-companion .lp-status{max-width:98px;padding:4px 5px}
-}
-@container(max-width:390px){
-  #lp-companion .lp-brand{margin-right:3px}
-  #lp-companion .lp-new-chat{padding:0 7px;margin-left:4px}
-  #lp-companion .lp-new-chat-label{display:none}
-  #lp-companion .lp-status{max-width:28px;font-size:0;padding:4px 7px}
-  #lp-companion .lp-status:before{content:"!";font-size:12px}
-  #lp-companion .lp-status[data-level="error"]{max-width:86px;font-size:11px}
-  #lp-companion .lp-status[data-level="error"] .lp-status-text{display:none}
-  #lp-companion .lp-status[data-level="error"]:before{display:none}
-}
+  --lp-bg:#191C21;--lp-fg:#E7E9EE;--lp-sub:#B5BBC5;--lp-line:#2A2E35;
+  --lp-accent:#326FC0;--lp-focus:#82AEF0;--lp-warn:#EFC46B;--lp-danger:#E77C80}
+#lp-companion .lp-strip{
+  box-sizing:border-box;display:flex;align-items:center;flex-wrap:wrap;gap:12px;
+  min-width:0;min-height:46px;padding:4px 12px;border:1px solid var(--lp-line);
+  border-radius:6px;background:var(--lp-bg)}
+#lp-companion .lp-brand{width:22px;height:22px;flex:none;display:grid;place-items:center}
+#lp-companion .lp-brand svg{width:22px;height:22px;display:block}
+#lp-companion .lp-sep{width:1px;height:20px;flex:none;background:var(--lp-line)}
+#lp-companion .lp-metric{display:inline-flex;align-items:center;gap:8px;min-width:0;min-height:20px;white-space:nowrap}
+#lp-companion .lp-context-metric{width:127px}
+#lp-companion .lp-chat-metric{width:85px}
+#lp-companion .lp-metric svg,#lp-companion .lp-retry svg,#lp-companion .lp-new-chat svg,#lp-companion .lp-timer-icon{
+  width:16px;height:16px;display:block;flex:none}
+#lp-companion .lp-metric svg,#lp-companion .lp-metric-label,#lp-companion .lp-timer-icon{color:var(--lp-sub)}
+#lp-companion .lp-context,#lp-companion .lp-chat-count{
+  margin-left:auto;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+#lp-companion[data-metric-level="advisory"] .lp-metric,
+#lp-companion[data-metric-level="advisory"] .lp-metric-label,
+#lp-companion[data-metric-level="advisory"] .lp-metric svg{color:var(--lp-warn)}
+#lp-companion .lp-status-spacer{flex:1 1 0;min-width:0}
+#lp-companion .lp-status{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:16px;min-width:0;color:var(--lp-warn);font-size:13px;font-weight:500}
+#lp-companion .lp-status[data-level="error"],#lp-companion .lp-status[data-level="limit"]{color:var(--lp-danger)}
+#lp-companion .lp-status[hidden],#lp-companion .lp-retry[hidden],#lp-companion .lp-new-chat[hidden]{display:none!important}
+#lp-companion .lp-status-text{overflow-wrap:anywhere;min-width:0}
+#lp-companion .lp-retry,#lp-companion .lp-new-chat{
+  box-sizing:border-box;width:96px;height:36px;flex:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  border-radius:6px;padding:0 8px;cursor:pointer;font:500 13px/20px Inter,"Segoe UI",system-ui,sans-serif}
+#lp-companion .lp-retry{background:color-mix(in srgb,var(--lp-danger) 12%,transparent);border:1px solid color-mix(in srgb,var(--lp-danger) 32%,transparent);color:var(--lp-danger)}
+#lp-companion .lp-retry:hover:not(:disabled){background:color-mix(in srgb,var(--lp-danger) 20%,transparent)}
+#lp-companion .lp-new-chat{background:var(--lp-accent);border:0;color:#FFF}
+#lp-companion .lp-new-chat:hover:not(:disabled){background:#3D7BCE}
+#lp-companion button:disabled{opacity:.55;cursor:default}
+#lp-companion button:focus-visible{outline:2px solid var(--lp-focus);outline-offset:2px}
+#lp-companion .lp-response-timer{box-sizing:border-box;height:46px;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--lp-line);border-radius:6px;background:var(--lp-bg);font:500 13px/20px Inter,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+#lp-companion .lp-response-timer[hidden]{display:none!important}
+#lp-companion .lp-timer-value{font-weight:500}
+/* Grid keeps the timer column reserved even when its element is hidden.
+ * Narrow widths wrap existing controls instead of hiding status text. */
+@container(max-width:570px){#lp-companion .lp-strip{gap:8px}#lp-companion .lp-status-spacer{display:none}#lp-companion .lp-status{margin-left:auto}}
+@container(max-width:390px){#lp-companion .lp-strip{padding:4px 8px}#lp-companion .lp-metric{width:auto}#lp-companion .lp-metric svg{display:none}#lp-companion .lp-new-chat,#lp-companion .lp-retry{width:96px}}
 @media(prefers-reduced-motion:reduce){#lp-companion *{scroll-behavior:auto!important}}
 /* Hide the independently installed Usage Meter's duplicate strip only
  * while its current scalar estimate is readable. The original still owns
@@ -98,16 +71,3 @@ main article[data-turn="assistant"] > div.relative.my-1.min-h-6 > span.text-toke
 main :is(article,section)[data-turn="assistant"] :is(.turn-action-controls,[data-testid$="-action-buttons"]):has(button[data-testid="copy-turn-action-button"]) button:not([data-testid="copy-turn-action-button"]):not([data-testid="retry-button"]):not([data-testid="regenerate-button"]):not([data-testid="regenerate-response-button"]):not([data-testid="stop-button"]):not([aria-label="Retry"]):not([aria-label="Try again"]):not([aria-label="Regenerate"]):not([aria-label="Regenerate response"]):not([aria-label="Stop generating"]):not([aria-label="Stop response"]):not([aria-label="Stop"]){
   display:none!important
 }
-
-/* Compact side indicator; no animation or layout reads on timer ticks. */
-#lp-companion.lp-companion{display:flex;align-items:stretch;gap:6px;max-width:760px}
-#lp-companion .lp-strip{flex:1 1 auto;width:auto;min-width:0;border-radius:10px}
-#lp-companion .lp-response-timer{display:flex;align-items:center;justify-content:center;gap:5px;flex:0 0 86px;box-sizing:border-box;border:1px solid var(--lp-line);border-radius:10px;background:var(--lp-bg);color:var(--lp-fg);font-variant-numeric:tabular-nums;white-space:nowrap}
-#lp-companion .lp-response-timer[hidden]{display:none!important}
-#lp-companion .lp-timer-icon{color:var(--lp-sub);font-size:14px}
-#lp-companion .lp-response-timer[data-state="error"]{color:var(--lp-danger)}
-#lp-companion .lp-timer-value{font-size:13px;font-weight:650}
-
-/* Keep controls reachable in narrow composer layouts, without JS resize work. */
-@container(max-width:510px){#lp-companion .lp-strip{flex-wrap:wrap;overflow:visible;white-space:normal}#lp-companion .lp-metric{flex-shrink:0}#lp-companion .lp-status{max-width:none}#lp-companion .lp-response-timer{flex-basis:76px}}
-@container(max-width:390px){#lp-companion .lp-status[data-level="error"] .lp-status-text{display:inline}#lp-companion .lp-status[data-level="error"]{max-width:none}#lp-companion .lp-status-spacer{display:none}}
