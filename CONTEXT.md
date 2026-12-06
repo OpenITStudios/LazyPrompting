@@ -27,7 +27,7 @@ User-approved on 6 December 2026. This is the **target presentation contract**, 
 
 The final approved standalone inert HTML prototype is `LazyPrompting_01_Main_Workspace_Locked.html` (SHA-256 `367ea04c94947cd89bdc39bd7526e060cde1baf5b25ee6c2e0e84a2c84483a38`); its design checkpoint and rendered examples are in the user's private Drive workspace. Offline prototype checks covered all 10 simulated Browser states and header alignment at three viewport sizes; this is not installed UI, native/Helium proof or backend status mapping. Repository application source, runtime and engineering readiness holds remain unchanged.
 
-UI design sequence: 01 Main Workspace — **APPROVED / DESIGN LOCKED**; 02 Connections — **APPROVED / DESIGN LOCKED**; 03 Work & Recovery — **APPROVED / DESIGN LOCKED**; 04 In-chat Toolbar — **APPROVED / DESIGN LOCKED**; 05 In-chat Connection Indicator — **APPROVED / DESIGN LOCKED** (supersedes Extension Popup); 06 Confirmation & Permission — **APPROVED / DESIGN LOCKED**; 07 Legacy Interface evaluation. Subsequent design discussion must preserve the locked scope. No release, native testing or source implementation is authorized by this checkpoint.
+UI design sequence: 01 Main Workspace — **APPROVED / DESIGN LOCKED**; 02 Connections — **APPROVED / DESIGN LOCKED**; 03 Work & Recovery — **APPROVED / DESIGN LOCKED**; 04 In-chat Toolbar — **APPROVED / DESIGN LOCKED**; 05 In-chat Connection Indicator — **APPROVED / DESIGN LOCKED** (supersedes Extension Popup); 06 Confirmation & Permission — **APPROVED / DESIGN LOCKED**; 07 Legacy Interface evaluation — **APPROVED / DESIGN LOCKED**. Subsequent design discussion must preserve the locked scope. No release, native testing or source implementation is authorized by this checkpoint.
 
 ## Approved UI/UX — Design Foundation (design locked)
 
@@ -168,7 +168,19 @@ Native admission must independently enforce authenticated identity, explicit use
 
 Existing native Windows confirmation, optional Native Messaging provisioning, manual review and recovery paths are current source dependencies. Remove redundant UI only after safe equivalent authorization/recovery routes exist and are verified; this design checkpoint does not authorize deletion, bypass or safety policy changes. No new UI fixture is needed. Supplemental private Drive checkpoint: `LazyPrompting_06_Confirmation_Permission_LOCKED.md` (SHA-256 `405ca7ca35326d21dee3e9260fb836a12956999b9a4bf422a9617f156bc3558c`). Source inspection only; application build, installed Extension and native tests NOT_EXECUTED.
 
-Design progress: 01–06 **APPROVED / DESIGN LOCKED**. Next: 07 Legacy Interface Evaluation. No application implementation, release or localtest authorization is implied.
+Categories 01–06 are **APPROVED / DESIGN LOCKED**. See category 07 for design closure. No application implementation, release or localtest authorization is implied.
+
+## Approved UI/UX — 07 Legacy Interface Evaluation (design locked)
+
+User-approved on 6 December 2026. No new screen. Official Helium is the sole target workspace browser; WebView2 remains the Tauri shell renderer only. Desktop owns the approved Main Workspace and Connections. Helium owns its browser navigation, tabs, history, bookmarks, downloads and site permissions. The Extension owns the approved In-chat Toolbar and In-chat Connection Indicator.
+
+Retire duplicate embedded browser UI, Focus mode, Work/Recovery dashboard, separate progress and routine diagnostics panels from the target presentation. Manual prompt controls, connection popup and repeated approval dialogs are not part of normal target operation. Existing source dependencies must not be deleted until safe equivalents are authorized and verified. Preserve native workspace identity and saved conversation binding (not interchangeable with ordinary browser bookmarks), admission, permission, recovery, uncertain-delivery holds, STOP and public MCP contracts. Do not silently migrate profiles or bypass required consent. See project policy and the active engineering readiness owner.
+
+All seven categories and the Design Foundation are **APPROVED / DESIGN LOCKED** at design scope. The combined category 03 prototype supersedes the earlier central Error-panel presentation in category 01. Category 05's independently centered text is the specific exception to the generic status-group alignment rule. Existing approved category-specific geometry takes precedence over general spacing rules. Categories 06–07 require no additional screens.
+
+Supplemental private Drive checkpoint: `LazyPrompting_07_Legacy_Interface_LOCKED.md` (local authored file SHA-256 `6893005eab70ccea3fc59e1f5a6976a39af4a3fd284aeb64cd76f35f2d416d5f`). Source review only; no application implementation, deletion, build, installed Extension, CI, native test or release. Actual status and metric mapping, provider layout integration, safe permission/recovery/STOP equivalents and legacy consumer migration remain implementation/validation gates. Full unattended provider transport remains blocked at the reviewed engineering state. Existing source readiness and PC-local holds remain unchanged.
+
+Design phase: DONE. STOP at approved design scope; implementation requires separate explicit authorization and dependency reconciliation.
 
 ## Source and evidence boundaries
 
