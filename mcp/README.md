@@ -281,7 +281,7 @@ The native host validates the entire request first, then checks the stdio client
 
 The current `workspace_browser.open` requests binding of one saved existing Helium tab (metadata only); it cannot prove provider/account access or navigate a chat. The chat host consumer auto-send/result transport remains disabled; Codex V1 `goal_run.*` continues to run only its separately approved coding worktrees; the OpenCode execution-worker V2 remains source-only. Native Rust tests and latest Windows installed acceptance must be executed on the new SHA.
 
-The desktop UI also supplies **Save chat link / Reopen saved / Forget link** controls. These operate on a validated URL of an ordinary chat host conversation **only after a user click**. They are not MCP operations, do not capture account sessions or replies, and never send prompts. [Desktop recovery guide](../apps/desktop/README.md#remember-or-reopen-an-existing-chat-conversation).
+The desktop UI also supplies **Save chat link / Copy saved link for Helium / Reopen saved (legacy mounted view) / Forget link** controls. These operate on a validated URL of an ordinary chat host conversation **only after a user click**. Closed-workspace restore reads only the saved URL for manual recovery in Helium; it does not bind a tab or clear any hold. They are not MCP operations, do not capture account sessions or replies, and never send prompts. [Desktop recovery guide](../apps/desktop/README.md#remember-or-reopen-an-existing-chat-conversation).
 
 ## Host probe — retired
 

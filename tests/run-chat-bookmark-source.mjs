@@ -31,6 +31,24 @@ yes(bookmark.includes('url.query().is_some()'),"query excluded, including tempor
 yes(bookmark.includes('url.fragment().is_some()'),"fragment excluded");
 yes(bookmark.includes('id.len() != 36'),"UUID conversation path");
 yes(bookmark.includes('read_at(&root, &id)?.ok_or_else'),"read-only existing bookmark is required to restore");
+const savedRestore=bookmark.slice(bookmark.indexOf("fn saved_restore_link_at("),bookmark.indexOf("pub async fn forget_chat_bookmark("));
+const savedOnlyPath=savedRestore.slice(0,savedRestore.indexOf("let label = crate::embedded_webview::label_for"));
+yes(savedOnlyPath.includes("candidate_workspace_at(root, &chat_digest(&url))")&&
+ savedOnlyPath.includes('if saved_only == Some(true)')&&
+ savedOnlyPath.includes('saved_restore_link_at(&root, &workspace_id)')&&
+ savedOnlyPath.includes('"status":"SAVED_LINK_ONLY"')&&
+ savedOnlyPath.includes('"sessionVerified":false,"nextPromptAllowed":false')&&
+ !savedOnlyPath.includes("control_browser(")&&!savedOnlyPath.includes("ensure_workspace("),
+ "explicit saved-only restore reads exact local bookmark without browser or session effects");
+yes(bookmark.includes("fn saved_restore_link_is_read_only_and_exact()"),
+ "native source fixture covers missing, held, duplicate and corrupt bookmarks");
+yes(ui.includes('savedOnly=!mountedSlots.includes(id)')&&
+ ui.includes('"restore_chat_bookmark",{workspaceId:id,savedOnly}')&&
+ ui.includes('receipt.status!=="SAVED_LINK_ONLY"')&&
+ ui.includes('workspaceState.selectedId!==id||mountedSlots.includes(id)')&&
+ ui.includes('navigator.clipboard.writeText(url)')&&
+ ui.includes("Copy saved link for Helium"),
+ "closed workspace copies an explicit local receipt, not a browser command");
 yes(bookmark.includes('BOOKMARK_ACTIVE_PAGE_PROTECTED'),"active page cannot be silently replaced");
 yes(bookmark.includes('BOOKMARK_ALREADY_BOUND'),"no cross-workspace saved conversation alias");
 yes(bookmark.includes('MoveFileExW'),"Windows atomic source publish");

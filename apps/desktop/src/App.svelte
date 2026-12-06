@@ -1657,16 +1657,46 @@
  }
  async function reopenChatBookmark(){
   if(!nativeDesktop||bookmarkBusy||mounting)return;
-  bookmarkBusy=true;const id=current.id;
+  bookmarkBusy=true;const id=current.id,savedOnly=!mountedSlots.includes(id);
+  chatNotices[id]="";
   try{
-   const receipt=await invoke<{status:string}>("restore_chat_bookmark",{workspaceId:id});
+   const receipt=await invoke<{status:string;workspaceId:string;source?:string;
+    chatUrl?:string;sessionVerified:boolean;nextPromptAllowed?:boolean}>("restore_chat_bookmark",{workspaceId:id,savedOnly});
+   if(receipt?.workspaceId!==id||receipt.sessionVerified!==false)
+    throw Error("INVALID_RESTORE_RECEIPT");
+   if(savedOnly){
+    const url=receipt.chatUrl;
+    if(receipt.status!=="SAVED_LINK_ONLY"||receipt.source!=="LOCAL_URL_BOOKMARK_ONLY"||
+       receipt.nextPromptAllowed!==false||typeof url!=="string"||
+       url.length!==58||!/^https:\/\/chatgpt\.com\/c\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(url))
+     throw Error("INVALID_SAVED_LINK_RECEIPT");
+    // A late result must never copy a different selected workspace's link.
+    if(workspaceState.selectedId!==id||mountedSlots.includes(id))return;
+    embeddedErrors[id]="";
+    try{
+     if(!navigator.clipboard?.writeText)throw Error("CLIPBOARD_UNAVAILABLE");
+     await navigator.clipboard.writeText(url);
+     chatNotices[id]="Saved link copied. Open the original conversation in Helium. No session verified; existing holds remain.";
+    }catch{
+     if(workspaceState.selectedId===id&&!mountedSlots.includes(id))
+      chatNotices[id]="Copy this saved link manually into Helium: "+url+" — no session verified; existing holds remain.";
+    }
+    return;
+   }
+   if(!["ALREADY_DISPLAYED","NAVIGATION_REQUESTED"].includes(receipt.status))
+    throw Error("INVALID_RESTORE_RECEIPT");
    embeddedErrors[id]="";
    chatNotices[id]=receipt.status==="ALREADY_DISPLAYED"
     ?"Saved conversation address is displayed; chat session not verified."
     :"Opening the saved address. Confirm the chat/account in the chat service.";
   }catch{
-   chatNotices[id]="";
-   embeddedErrors[id]="Cannot reopen here: close the active page or open Chat home first.";
+   if(savedOnly){
+    chatNotices[id]="Saved link unavailable. Review the original conversation and refresh bookmark status.";
+    await refreshBookmark(id);
+   }else{
+    chatNotices[id]="";
+    embeddedErrors[id]="Cannot reopen here: close the active page or open Chat home first.";
+   }
   }finally{bookmarkBusy=false;}
  }
  async function forgetChatBookmark(){
@@ -2135,8 +2165,9 @@
       <div class="lp-empty">
        <button type="button" class="lp-focus-button" disabled={!nativeDesktop||mounting||bookmarkBusy} onclick={()=>openLocalPreview()}>Open Chat</button>
        {#if bookmarkAvailable[current.id]}
-        <button type="button" class="lp-focus-button" disabled={!nativeDesktop||mounting||bookmarkBusy} onclick={reopenChatBookmark}>Reopen saved conversation</button>
+        <button type="button" class="lp-focus-button" disabled={!nativeDesktop||mounting||bookmarkBusy} onclick={reopenChatBookmark}>Copy saved link for Helium</button>
        {/if}
+       {#if chatNotices[current.id]}<p class="lp-chat-notice" role="status">{chatNotices[current.id]}</p>{/if}
       </div>
      {/if}
     </div>

@@ -724,12 +724,35 @@ pub async fn save_chat_bookmark(
         "sessionVerified":false,"source":"NATIVE_WEBVIEW_URL_ONLY"}))
 }
 
+// Caller holds the bookmark lock. This is a local recovery snapshot,
+// not a current browser URL, authenticated session, or effect admission.
+fn saved_restore_link_at(root: &Path, id: &str) -> Result<Value, String> {
+    crate::workspace_id::validate(id)?;
+    let url = read_at(root, id)?.ok_or_else(|| "BOOKMARK_NOT_FOUND".to_owned())?;
+    if candidate_workspace_at(root, &chat_digest(&url))?.as_deref() != Some(id) {
+        return Err("HELIUM_BOOKMARK_MISMATCH".into());
+    }
+    Ok(json!({"status":"SAVED_LINK_ONLY","workspaceId":id,
+        "source":"LOCAL_URL_BOOKMARK_ONLY","chatUrl":url,
+        "sessionVerified":false,"nextPromptAllowed":false}))
+}
+
 #[tauri::command]
 pub async fn restore_chat_bookmark(
     webview: tauri::Webview,
     workspace_id: String,
+    saved_only: Option<bool>,
 ) -> Result<Value, String> {
     let root = main_only(&webview)?;
+    crate::workspace_id::validate(&workspace_id)?;
+    if saved_only == Some(true) {
+        // Explicit main-window recovery request. Even a held workspace
+        // may inspect its saved link; no bind, send or hold is changed.
+        return tauri::async_runtime::spawn_blocking(move || {
+            let _lock = LOCK.lock().map_err(|_| "BOOKMARK_BUSY")?;
+            saved_restore_link_at(&root, &workspace_id)
+        }).await.map_err(|_| "BOOKMARK_READ_FAILED")?;
+    }
     let label = crate::embedded_webview::label_for(&workspace_id)?;
     let id = workspace_id.clone();
     let url = tauri::async_runtime::spawn_blocking(move || {
@@ -1289,6 +1312,35 @@ mod tests {
         assert!(read_at(&root, "workspace-01").unwrap().is_none());
         let _ = fs::remove_dir_all(root);
     }
+    #[test]
+    fn saved_restore_link_is_read_only_and_exact() {
+        let mut nonce = [0u8; 16];
+        getrandom::getrandom(&mut nonce).unwrap();
+        let tag: String = nonce.iter().map(|b| format!("{b:02x}")).collect();
+        let root = std::env::temp_dir().join(format!("lp-saved-restore-{tag}"));
+        let id = "workspace-01";
+        let url = "https://chatgpt.com/c/12345678-abcd-4def-9012-123456789abc";
+        assert_eq!(saved_restore_link_at(&root, id).unwrap_err(), "BOOKMARK_NOT_FOUND");
+        assert_eq!(saved_restore_link_at(&root, "workspace-11").unwrap_err(), "INVALID_WORKSPACE");
+        save_at(&root, id, url).unwrap();
+        update_rollover_at(&root, id, &Url::parse(url).unwrap(), "CONFIRM_FULL", None).unwrap();
+        let path = path_at(&root, id).unwrap();
+        let before = fs::read(&path).unwrap();
+        let receipt = saved_restore_link_at(&root, id).unwrap();
+        assert_eq!(receipt, json!({"status":"SAVED_LINK_ONLY","workspaceId":id,
+            "source":"LOCAL_URL_BOOKMARK_ONLY","chatUrl":url,
+            "sessionVerified":false,"nextPromptAllowed":false}));
+        assert_eq!(fs::read(&path).unwrap(), before);
+        let mut duplicate = read_record_at(&root, id).unwrap().unwrap();
+        duplicate.workspace_id = "workspace-02".into();
+        write_record_at(&root, "workspace-02", &duplicate).unwrap();
+        assert_eq!(saved_restore_link_at(&root, id).unwrap_err(), "HELIUM_AMBIGUOUS_BOOKMARK");
+        assert_eq!(fs::read(&path).unwrap(), before);
+        fs::write(&path, b"{}").unwrap();
+        assert!(saved_restore_link_at(&root, id).is_err());
+        let _ = fs::remove_dir_all(root);
+    }
+
     #[test]
     fn helium_candidate_matches_only_one_existing_bookmark() {
         let mut nonce = [0u8;16];

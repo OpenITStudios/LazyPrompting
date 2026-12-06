@@ -2,16 +2,20 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** scope-reduction — RET-03B.1 local bookmark protection.
+**Work:** scope-reduction — RET-03B.2 saved-link recovery.
 **State:** Source hardening at the reviewed scope; runtime acceptance BLOCKED / NOT_EXECUTED.
 
 This is the **single active continuation owner**.
 
-## Scope reduction — RET-03B.1
+## Scope reduction — RET-03B.2
 
-Protect `Forget Link` from discarding a pending cleanup, prepared rollover, capped estimate or retained confirmed-full digest. Require the canonical unresolved-outbox/draft checks and a schema-verified UNINITIALIZED native goal; stopped/initialized goals and unknown status block. Recheck native draft after the goal read. Missing bookmark is a no-op; local denial preserves bytes. Keep existing API and layout; UI reports holds and refreshes local status. No remote deletion or session rebind. Source tests guard local history and denied preflight; existing locks serialize the bookmark only, not a cross-owner transaction. Concurrent goal/outbox/lease admission and actual runtime behavior remain unproven.
+Closed-workspace recovery uses an explicit savedOnly option of the existing main-window restore command. Read a unique strict saved link under the canonical bookmark lock; receipt is SAVED_LINK_ONLY with sessionVerified/nextPromptAllowed false. Operator can copy it into Helium even when recovery is held, without opening an embedded view, activating a browser, binding, navigating, changing state or releasing STOP. Clipboard fallback is a local text notice; selected workspace is rechecked before copying. Mounted legacy restore and default command behavior remain intact. No new MCP capability, store, dependency or version. Existing UI button is adapted, not redesigned.
 
-**Proof:** source review only; tests/build/install/performance NOT_EXECUTED. Next: separate RET-03B restore/replacement design using exact approved session identity, existing handoff ledger and previous-chat retention. Do not weaken pending/STOP or live transport holds, retire embedded consumers, or substitute PC validation. Existing legacy cleanup actions remain until compatible migration and acceptance.
+**Proof:** pinned source review; native and source checks authored; tests/build/install/performance NOT_EXECUTED. Next: replacement/rollover and old-chat retention contract still requires exact old/new session proof and canonical outbox/goal/lease reconciliation. Manual saved-link read is not automatic restoration, nor does it close held-send recovery or embedded consumer retirement. No PC/cloud/CI substitution or live transport activation.
+
+## Scope reduction — RET-03B.1 (previous source closure)
+
+Forget Link protects local rollover history and known recovery/goal holds; see [prior checkpoint](https://github.com/OpenITStudios/LazyPrompting/blob/714f7b379e70de6e6de498d09a287b4d18edb6fc/docs/operations/current-state.md#scope-reduction--ret-03b1). Cross-owner atomic admission remains unproven.
 
 ## Scope reduction — RET-03A (previous source closure)
 
