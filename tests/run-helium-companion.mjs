@@ -144,7 +144,7 @@ console.log("Helium packages one canonical Companion (source-only assertion).");
 
 // Independent Node HMAC fixture for the browser peer. No browser, native
 // listener, credentials, registration or actual runtime acceptance implied.
-const {createHmac,webcrypto}=await import("node:crypto");
+const {createHash,createHmac,webcrypto}=await import("node:crypto");
 const {openMetadataPeer,validPairingCode}=await import("../"+canonical+"companion/native-peer.mjs");
 const id="a".repeat(32),secret=Buffer.alloc(32,0x17),code=secret.toString("base64url");
 assert.equal(code,"FxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxc");
@@ -250,6 +250,23 @@ assert.equal(bad.isOpen(),false);
 
 const worker=await read(canonical+"companion/native-worker.mjs");
 const session=await read(canonical+"companion/native-session.js");
+// Binding requires the same serialized ordinary-chat URL as the native
+// bookmark owner, not the broader local monitoring chat ID.
+const identity=draftVM(worker.slice(worker.indexOf("const eligible="),worker.indexOf("const senderRoute="))+
+ "\n({eligible,chatDigest})",{URL,crypto:webcrypto,TextEncoder,Uint8Array});
+const bindingUrl="https://chatgpt.com/c/12345678-abcd-4def-9012-123456789abc";
+const upperBindingUrl="https://chatgpt.com/c/12345678-ABCD-4DEF-9012-123456789ABC";
+for(const url of [bindingUrl,upperBindingUrl]){
+ assert.equal(identity.eligible(url),true,url);
+ assert.equal(await identity.chatDigest(url),createHash("sha256").update(url).digest("hex"));
+}
+for(const url of [bindingUrl+"?",bindingUrl+"#",bindingUrl+"?x=1",bindingUrl+"#h",
+ bindingUrl+"?temporary-chat=true",bindingUrl+"/extra",bindingUrl.replace("/c/","/C/"),
+ bindingUrl.replace("https:","http:"),bindingUrl.replace("chatgpt.com","chatgpt.com.evil"),
+ bindingUrl.replace("chatgpt.com","chatgpt.com:444"),bindingUrl.replace("chatgpt.com","user@chatgpt.com"),
+ "https://chatgpt.com/","https://chatgpt.com/c/invalid"]){
+ assert.equal(identity.eligible(url),false,url);
+}
 let watch, finishHint, rejectHint;
 const sentHints=[];
 const sessionContext={

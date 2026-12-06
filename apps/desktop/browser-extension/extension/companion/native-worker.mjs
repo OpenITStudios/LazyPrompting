@@ -14,8 +14,9 @@ const fromWake=s=>s?.id===runtime.id&&s.url===wake&&s.frameId===0&&s.documentLif
 const fromPopup=s=>s?.id===runtime.id&&s.url===popup&&!s.tab&&!s.incognito;
 const eligible=url=>{
  try{
-  const u=new URL(url);
-  return u.origin==="https://chatgpt.com"&&!u.username&&!u.password&&/^\/c\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(u.pathname)&&!u.search&&!u.hash;
+  // Match the native bookmark's exact serialized URL, including the
+  // absence of empty query/fragment delimiters. Do not normalize chat IDs.
+  return /^https:\/\/chatgpt\.com\/c\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(new URL(url).href);
  }catch{return false;}
 };
 async function chatDigest(url){

@@ -960,7 +960,15 @@ mod tests {
     fn strict_ordinary_chat_urls_only() {
         let good = "https://chatgpt.com/c/12345678-abcd-4def-9012-123456789abc";
         assert_eq!(chat_url(&Url::parse(good).unwrap()).as_deref(), Some(good));
+        let upper = "https://chatgpt.com/c/12345678-ABCD-4DEF-9012-123456789ABC";
+        assert_eq!(chat_url(&Url::parse(upper).unwrap()).as_deref(), Some(upper));
         for bad in [
+            "https://chatgpt.com/c/12345678-abcd-4def-9012-123456789abc?",
+            "https://chatgpt.com/c/12345678-abcd-4def-9012-123456789abc#",
+            "https://chatgpt.com/c/12345678-abcd-4def-9012-123456789abc?x=1",
+            "https://chatgpt.com/C/12345678-abcd-4def-9012-123456789abc",
+            "https://chatgpt.com:444/c/12345678-abcd-4def-9012-123456789abc",
+            "https://user@chatgpt.com/c/12345678-abcd-4def-9012-123456789abc",
             "https://chatgpt.com/",
             "https://chatgpt.com/?temporary-chat=true",
             "https://chatgpt.com/c/invalid",

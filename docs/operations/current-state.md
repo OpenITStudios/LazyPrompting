@@ -2,16 +2,22 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** extension-mcp-reliability — advisory acknowledgement.
+**Work:** extension-mcp-reliability — exact metadata identity.
 **State:** Source hardening at the reviewed scope; runtime acceptance BLOCKED / NOT_EXECUTED.
 
 This is the **single active continuation owner**.
+
+## Extension–MCP reliability — exact metadata identity
+
+The worker's existing eligibility check now matches the native bookmark's serialized ordinary HTTPS chat URL, including rejection of empty query/fragment delimiters. Case in the chat UUID and the existing exact URL digest remain unchanged. Local monitoring deliberately retains its broader advisory chat ID; it does not establish binding authority. No shared runtime module, new permission, provider session verification, or change to the native bookmark validator. Authored parallel worker and native bookmark regression cases for URL boundaries and digest preservation; tests/build/install NOT_EXECUTED.
+
+Next review: connection lifecycle and supported chat transport feasibility. Live transport, atomic admission and PC-local holds remain.
 
 ## Extension–MCP reliability — advisory acknowledgement
 
 The Helium document advisory sender now caches a hint only after the worker returns `ACKNOWLEDGED`. Fulfilled `IGNORED`, `ERROR`, unknown/missing receipts and rejected messaging invalidate deduplication; they do not automatically retry, change binding, or establish provider/session/dispatch authority. The existing one-in-flight and latest-pending coalescing, exact document URL and watch revision checks remain. Authored regressions cover failed and unknown receipts, rejection, positive deduplication, ambiguous intermediate delivery with a pending prior value, and late old-watch receipt. No polling, new store, capability or UI. Actual native delivery and failure recovery are not verified; unchanged status without a new observation/watch is not automatically republished.
 
-Next review: exact canonical chat identity across monitoring and native binding, without widening binding admission; then connection lifecycle and supported chat transport feasibility. Existing live transport, atomic admission and PC-local holds remain. Source tests/build/install NOT_EXECUTED.
+The subsequent exact metadata identity review above supersedes the prior next step. Existing live transport, atomic admission and PC-local holds remain. Source tests/build/install NOT_EXECUTED.
 
 ## Scope reduction — RET-04
 
