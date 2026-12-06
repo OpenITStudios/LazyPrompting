@@ -2,10 +2,16 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** extension-mcp-reliability — dispatch/evaluation coordination.
+**Work:** extension-mcp-reliability — shared runtime composition.
 **State:** Source hardening at the reviewed scope; runtime acceptance BLOCKED / NOT_EXECUTED.
 
 This is the **single active continuation owner**.
+
+## Extension–MCP reliability — shared runtime composition
+
+The existing generic durable response runtime optionally composes dispatch, durable cursor, trusted adaptive snapshot and uncertain delivery reconciliation using its own outbox, session verifier, queue reader and exclusive lease. It requires trusted policy, send and authoritative lookup callbacks; no caller-supplied separate gate/lease/queue. Lexical storage and lock collisions fail at construction. The original response-only interface stays compatible. Authored ordinary/adaptive integration scenarios cover lease contention across all three operations, independent dispatch while evaluation is held, reconstructed-runtime recovery, unknown send reconciliation without resend, corrupt queue and invalid configuration. No new store, public tool, background loop, provider transport or runtime activation. Tests/build/install NOT_EXECUTED.
+
+STOP at scoped source composition. Actual native host wiring and canonical path/identity proof, atomic native STOP/effect admission, trusted evaluator result recovery and permitted provider transport remain held. The separate verified-goal settlement owner is unchanged; PC-local acceptance NOT_EXECUTED.
 
 ## Extension–MCP reliability — dispatch/evaluation coordination
 
