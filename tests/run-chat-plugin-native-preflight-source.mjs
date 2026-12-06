@@ -7,6 +7,7 @@ const review=await read("apps/desktop/src-tauri/src/chat_plugin_codex_review.rs"
 const main=await read("apps/desktop/src-tauri/src/main.rs");
 const goals=await read("apps/desktop/src-tauri/src/goal_runs.rs");
 const bookmarks=await read("apps/desktop/src-tauri/src/chat_bookmarks.rs");
+const workspaceId=await read("apps/desktop/src-tauri/src/workspace_id.rs");
 const ui=await read("apps/desktop/src/App.svelte");
 assert.ok(main.includes("mod chat_plugin_preflight;"));
 assert.ok(main.includes("mod chat_plugin_codex_review;"));
@@ -25,6 +26,17 @@ const sourcePreflightOnly=native.slice(
  native.indexOf("pub(crate) async fn chat_plugin_scope_preflight("),
  native.indexOf("fn project_pending_status("));
 assert.ok(!sourcePreflightOnly.includes("chat_plugin_intent_outbox("));
+// Logical workspace validation must not depend on a legacy view label.
+assert.ok(sourcePreflightOnly.includes("crate::workspace_id::validate(&workspace_id)?;"));
+const pendingOnly=native.slice(native.indexOf("pub(crate) async fn chat_plugin_pending_status("),native.indexOf("#[cfg(test)]"));
+assert.ok(pendingOnly.includes("crate::workspace_id::validate(&workspace_id)?;"));
+assert.ok(!pendingOnly.includes("get_webview("));
+assert.ok(!pendingOnly.includes("plugin_chat_digest("));
+assert.ok(!native.includes("embedded_webview::"));
+assert.ok(!review.includes("embedded_webview::"));
+assert.ok(review.includes("crate::workspace_id::is_valid(workspace_id)"));
+assert.ok(review.includes("crate::workspace_id::validate(workspace_id)?;"));
+assert.ok(workspaceId.includes("INVALID_WORKSPACE"));
 // The new on-demand status route is deliberately read-only; never
 // admit reserve, bind, hold, release, claim or delivery mutations.
 assert.ok(native.includes('gateway.chat_plugin_intent_outbox('));

@@ -2,18 +2,18 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** scope-reduction — RET-02 compatibility cleanup.
+**Work:** scope-reduction — RET-03A logical workspace validation.
 **State:** Source retirement at the reviewed scope; runtime acceptance BLOCKED / NOT_EXECUTED.
 
-## Scope reduction — RET-02
+## Scope reduction — RET-03A
 
-Retire the gateway's two-line `BackendLifecycle` re-export and the old two-provider selection evaluator, its dedicated synthetic test and npm command. Managed agent backend already imports `src/runtime/backend-lifecycle.mjs`; all eight behavioral lifecycle assertions remain. The retired browser evaluator never granted install authority and is absent from the reviewed desktop entrypoint/import chain. Preserve native provider admission, installation consent, lease/authentication, browser-managed profile, existing safety tests, four-tool MCP catalogs and the official Helium target. The earlier candidate comparison is historical, not a fallback. Repository validation guards against restoring the retired paths. No change to public MCP aliases or CLI parser/denial codes, WebView2 consumers, runtime state, package dependencies, version or UI.
+Remove four validation-only dependencies on embedded WebView labels in native plugin preflight/pending status and Codex review. Use the existing `workspace_id` owner directly; retain exact ten-slot validation, error mapping, main-window checks, live bookmark/digest verification, untrusted review constraints and gateway read-only status. Existing UI, native commands, public MCP catalogs, state and permissions remain unchanged. Source-wiring regression asserts independent validation; native review negatives include invalid workspace IDs. See [migration owner](../architecture/browser-and-mcp-implementation.md).
 
-**Proof:** pinned source/consumer review; external import users and exhaustive inbound-reference coverage are unverified; tests/build/install/performance NOT_EXECUTED. Retain the 1.9.70 staging script pending external package-use evidence. CLI compatibility and `start:mcp`/`start:mcp:gateway` are kept intentionally (unknown external configs; no second runtime). Embedded WebView2 retirement remains gated by bookmark replacement/rollover, held-send recovery and UI consumers; do not bypass these or activate live transport. Next: separately scoped Helium consumer migration design, or PC-local validation with explicit transition.
+**Proof:** pinned source review; tests/build/install/performance NOT_EXECUTED. No embedded runtime deletion or live transport admission. Next: RET-03B requires a separately reviewed bookmark/rollover/restore contract, exact old/new identity, pending effects and STOP guards, and preservation of the old chat. A saved URL or metadata binding is not live session proof. Held-send settlement and browser-control retirement remain blocked. No PC/cloud/CI test substitution.
 
-## Scope reduction — RET-01 (previous source closure)
+## Scope reduction — RET-01/02 (previous source closures)
 
-The standalone three-tool MCP server and arithmetic Host Probe were retired with their dedicated commands/tests. See the [verified previous source checkpoint](https://github.com/OpenITStudios/LazyPrompting/blob/bd84f812135fdbcd95d2ab68d4258bb3fbef99d5/docs/operations/current-state.md#scope-reduction--ret-01) for proof limits, retained contracts and historical links. All runtime holds remain.
+Legacy MCP/Host Probe and redundant lifecycle/provider-selection seams were retired. See the [pinned prior checkpoint](https://github.com/OpenITStudios/LazyPrompting/blob/29d2fa41c0053e98b5768d44380bf630d288159d/docs/operations/current-state.md#scope-reduction--ret-02) for details and preserved contracts. Keep public gateway aliases, CLI denial semantics, dependencies and 1.9.70 staging pending external-use evidence. All runtime holds remain.
 
 ## System integration — previous source closure
 

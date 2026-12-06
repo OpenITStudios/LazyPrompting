@@ -32,7 +32,7 @@ pub(crate) async fn chat_plugin_scope_preflight(
     if webview.label() != "main" {
         return Err("CHAT_PLUGIN_MAIN_WINDOW_REQUIRED".into());
     }
-    crate::embedded_webview::label_for(&workspace_id)?;
+    crate::workspace_id::validate(&workspace_id)?;
     if run_id.len() != 69 {
         return Err("CHAT_PLUGIN_RUN_ID_INVALID".into());
     }
@@ -125,7 +125,7 @@ pub(crate) async fn chat_plugin_pending_status(
     if webview.label() != "main" {
         return Err("CHAT_PLUGIN_MAIN_WINDOW_REQUIRED".into());
     }
-    crate::embedded_webview::label_for(&workspace_id)?;
+    crate::workspace_id::validate(&workspace_id)?;
     let app = webview.app_handle().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let root = app

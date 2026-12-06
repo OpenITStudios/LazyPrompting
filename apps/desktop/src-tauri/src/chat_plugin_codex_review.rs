@@ -97,7 +97,7 @@ fn parse_core(raw: &Value) -> Result<BriefCore<'_>, String> {
         return Err(INVALID.into());
     }
     let workspace_id = scope["workspaceId"].as_str().ok_or(INVALID)?;
-    if crate::embedded_webview::label_for(workspace_id).is_err() {
+    if !crate::workspace_id::is_valid(workspace_id) {
         return Err(INVALID.into());
     }
     let epoch = scope["epoch"].as_u64().filter(|value| {
@@ -254,7 +254,7 @@ pub(crate) fn inspect_chat_plugin_codex_review(
     if run_id.len() != 69 {
         return Err("CHAT_PLUGIN_RUN_ID_INVALID".into());
     }
-    crate::embedded_webview::label_for(workspace_id)?;
+    crate::workspace_id::validate(workspace_id)?;
     let native_goal = crate::goal_runs::chat_plugin_source_preflight(app, run_id)?;
     let native_chat = crate::chat_bookmarks::plugin_chat_digest(app, workspace_id)?;
     inspect_review(brief, workspace_id, run_id, &native_goal, &native_chat, expected_epoch)
@@ -342,6 +342,9 @@ mod tests {
         let mut invalid = Vec::new();
         for (path, value) in [
             ("/scope/workspaceId", json!("workspace-02")),
+            ("/scope/workspaceId", json!("workspace-00")),
+            ("/scope/workspaceId", json!("workspace-11")),
+            ("/scope/workspaceId", json!("browser-01")),
             ("/scope/goalDigest", json!("c".repeat(64))),
             ("/scope/conversationDigest", json!("d".repeat(64))),
             ("/scope/epoch", json!(2)),
