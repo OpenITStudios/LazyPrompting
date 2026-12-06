@@ -2,10 +2,16 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** extension-mcp-reliability — consistent progress replay.
+**Work:** extension-mcp-reliability — missing evaluation result recovery.
 **State:** Source hardening at the reviewed scope; runtime acceptance BLOCKED / NOT_EXECUTED.
 
 This is the **single active continuation owner**.
+
+## Extension–MCP reliability — missing evaluation result recovery
+
+The existing durable response lifecycle now refuses queue completion if the injected evaluator returns null or undefined. It retains the original pending identity and reports EVALUATION_RESULT_UNAVAILABLE; no new store, result schema, permission, transport or retry mechanism. Authored regression reconstructs the runtime across a fresh missing result, a missing replay result and a recovered non-null result; observation occurs only once and the actual recovered result is forwarded. Non-null result formats and no-queue compatibility are unchanged. Tests/build/install NOT_EXECUTED.
+
+STOP at scoped source correction. Neither the existing identity-only queue nor the progress counter contains the full evaluation result. Actual durable result lookup and exactly-once effects remain the responsibility of an admitted trusted evaluator; do not synthesize a result from progress or add speculative storage. Atomic admission, permitted provider transport and PC-local acceptance remain held.
 
 ## Extension–MCP reliability — consistent progress replay
 

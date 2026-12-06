@@ -43,6 +43,10 @@ export class ResponseLifecycle {
     evaluation=await this.evaluate(input,hostIdentity);
    }catch{return hold("EVALUATION_REQUIRED","EVALUATION_OR_SESSION_UNAVAILABLE");}
    if(this.evaluationQueue){
+    // An absent result is not a completed evaluation. Preserve the durable
+    // identity so the trusted evaluator can recover it on a later inspection.
+    if(evaluation===undefined||evaluation===null)
+     return hold("EVALUATION_REQUIRED","EVALUATION_RESULT_UNAVAILABLE");
     try{
      if(!await current())return hold("EVALUATION_COMMIT_REQUIRED","SESSION_AUTHENTICATION_FAILED");
      const receipt=await this.evaluationQueue.complete({workspaceId,sessionId,responseId,verified:true});
