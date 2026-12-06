@@ -2,10 +2,16 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** extension-mcp-reliability — missing evaluation result recovery.
+**Work:** extension-mcp-reliability — preserve dispatch capacity at reservation.
 **State:** Source hardening at the reviewed scope; runtime acceptance BLOCKED / NOT_EXECUTED.
 
 This is the **single active continuation owner**.
+
+## Extension–MCP reliability — preserve dispatch capacity at reservation
+
+The existing prompt dispatch gate validates caller concurrency and trusted host budgets before reserving. The effective outbox limit is the smaller of scheduler-requested concurrency and host concurrency; the original host limit remains the reference for the post-reservation policy check. This prevents a host policy from accidentally expanding a narrower scheduler limit at the locked outbox reservation, while preserving stricter host limits and changed-policy holds. Authored real-outbox fixtures cover both limit directions, unchanged state on denial, valid first dispatch, host policy change and invalid budget inputs. No new lock, queue, schema, permission or transport. Tests/build/install NOT_EXECUTED.
+
+STOP at scoped source correction. Capacity is checked inside the existing outbox transaction; native STOP, lease/session revocation, external effect and cross-store admission are not atomic with this transaction. Full atomic admission, trusted evaluator result recovery, permitted provider transport and PC-local acceptance remain held.
 
 ## Extension–MCP reliability — missing evaluation result recovery
 

@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import {classifyPromptRecovery} from "../src/prompt/prompt-recovery.mjs";
 import {TrustedPromptPolicy} from "../src/prompt/trusted-prompt-policy.mjs";
 import {PromptDispatchGate} from "../src/prompt/prompt-dispatch-gate.mjs";
+import {PromptOutbox} from "../src/prompt/prompt-outbox.mjs";
+import {mkdtemp,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
 const args={workspaceId:"w1",sessionId:"s1"};
 assert.equal(classifyPromptRecovery({...args,items:[]}).status,"READY");
 assert.equal(classifyPromptRecovery({...args,items:[{...args,promptId:"p1",state:"RESERVED"}]}).status,"RECONCILE_REQUIRED");
@@ -83,4 +87,47 @@ for(const invalid of [{workspaceId:["w1"]},{taskId:1},{contextRevision:-1},{prom
  });
  assert.equal((await denied.send({...originalPlan,...invalid})).reason,"INVALID_PROMPT_PLAN");
 }
-console.log("Prompt recovery and pre-send authorization checks passed.");
+// The actual outbox must enforce both the scheduler limit and the host
+// limit under its reservation lock, including work arriving after planning.
+const root=await mkdtemp(join(tmpdir(),"lazy-dispatch-capacity-"));
+try{
+ for(const [requested,hostCap] of [[1,2],[2,1]]){
+  const store=new PromptOutbox(join(root,"cap-"+requested+".json"));
+  let sends=0;
+  const gate=new PromptDispatchGate({store,verifySession:async()=>true,
+   policy:{resolve:async()=>({authorized:true,promptLimit:4,maxConcurrent:hostCap})},
+   sendPrompt:async()=>{sends++;return {accepted:true,receipt:{responseHandle:"h1"}};}
+  });
+  assert.equal((await gate.send(originalPlan,{maxConcurrent:requested})).status,"SENT");
+  const before=await store.read();
+  assert.deepEqual(await gate.send({...originalPlan,workspaceId:"w2",sessionId:"s2",taskId:"t2"},
+   {maxConcurrent:requested}),{status:"NOT_SENT",reason:"GLOBAL_CAPACITY_REACHED"});
+  assert.equal(sends,1);
+  assert.deepEqual(await store.read(),before);
+ }
+ const store=new PromptOutbox(join(root,"changed.json"));
+ let resolutions=0,sends=0;
+ const changing=new PromptDispatchGate({store,verifySession:async()=>true,
+  policy:{resolve:async()=>({authorized:true,promptLimit:4,maxConcurrent:++resolutions===1?2:3})},
+  sendPrompt:async()=>{sends++;throw Error("UNEXPECTED_SEND");}
+ });
+ const held=await changing.send(originalPlan,{maxConcurrent:1});
+ assert.equal(held.reason,"HOST_POLICY_CHANGED_BEFORE_SEND");
+ assert.equal(held.status,"RECONCILE_REQUIRED");
+ assert.equal(sends,0);
+ assert.equal((await store.pending("w1"))[0].promptId,held.promptId);
+ for(const [requested,hostCap,budget,reason] of [
+  [0,2,4,"INVALID_DISPATCH_LIMIT"],[11,2,4,"INVALID_DISPATCH_LIMIT"],
+  [1,"2",4,"INVALID_HOST_BUDGET"],[1,0,4,"INVALID_HOST_BUDGET"],
+  [1,2,0,"INVALID_HOST_BUDGET"]
+ ]){
+  const denied=new PromptDispatchGate({
+   store:{reserve:async()=>{throw Error("UNEXPECTED_RESERVATION");},ack:async()=>{throw Error("UNEXPECTED_ACK");}},
+   verifySession:async()=>true,
+   policy:{resolve:async()=>({authorized:true,promptLimit:budget,maxConcurrent:hostCap})},
+   sendPrompt:async()=>{throw Error("UNEXPECTED_SEND");}
+  });
+  assert.deepEqual(await denied.send(originalPlan,{maxConcurrent:requested}),{status:"NOT_SENT",reason});
+ }
+}finally{await rm(root,{recursive:true,force:true});}
+console.log("Prompt recovery and pre-send authorization scenarios authored.");

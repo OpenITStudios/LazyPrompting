@@ -2,6 +2,7 @@
 // The caller must persist a pending prompt before sending and reconcile uncertain delivery.
 const ID=/^[A-Za-z0-9:_-]{1,128}$/;
 const validId=value=>typeof value==="string"&&ID.test(value);
+const validConcurrency=value=>Number.isSafeInteger(value)&&value>=1&&value<=10;
 export class PromptDispatchGate {
  constructor({store,sendPrompt,verifySession,policy=null,singleDispatchPerTask=false}={}){
   if(!store||typeof store.reserve!=="function"||typeof store.ack!=="function"||
@@ -19,18 +20,27 @@ export class PromptDispatchGate {
      !Number.isSafeInteger(contextRevision)||contextRevision<0||
      typeof prompt!=="string"||!prompt.trim()||Buffer.byteLength(prompt,"utf8")>12000)
    return {status:"NOT_SENT",reason:"INVALID_PROMPT_PLAN"};
+  if(!validConcurrency(maxConcurrent))
+   return {status:"NOT_SENT",reason:"INVALID_DISPATCH_LIMIT"};
   const policyScope={hostIdentity,workspaceId,sessionId,contextRevision};
   const sessionScope={...policyScope,taskId};
   try{
    if((await this.verifySession(sessionScope))!==true)
     return {status:"NOT_SENT",reason:"SESSION_AUTHENTICATION_FAILED"};
   }catch{return {status:"NOT_SENT",reason:"SESSION_AUTHENTICATION_UNAVAILABLE"};}
+  let policyMaxConcurrent;
   if(this.policy){
    let resolved;
    try{resolved=await this.policy.resolve(policyScope);}
    catch{return {status:"NOT_SENT",reason:"HOST_POLICY_UNAVAILABLE"};}
    if(resolved?.authorized!==true)return {status:"NOT_SENT",reason:resolved?.reason??"HOST_POLICY_DENIED"};
-   promptLimit=resolved.promptLimit;maxConcurrent=resolved.maxConcurrent;
+   if(!validConcurrency(resolved.maxConcurrent)||
+      !Number.isSafeInteger(resolved.promptLimit)||resolved.promptLimit<1||resolved.promptLimit>1000)
+    return {status:"NOT_SENT",reason:"INVALID_HOST_BUDGET"};
+   promptLimit=resolved.promptLimit;
+   policyMaxConcurrent=resolved.maxConcurrent;
+   // The host budget may narrow, never expand, the requested sweep limit.
+   maxConcurrent=Math.min(maxConcurrent,policyMaxConcurrent);
   }
   let reservation;
   try{reservation=await this.store.reserve({
@@ -49,7 +59,7 @@ export class PromptDispatchGate {
    if(this.policy){
     const current=await this.policy.resolve(policyScope);
     if(current?.authorized!==true||
-       current.promptLimit!==promptLimit||current.maxConcurrent!==maxConcurrent)
+       current.promptLimit!==promptLimit||current.maxConcurrent!==policyMaxConcurrent)
      return held("HOST_POLICY_CHANGED_BEFORE_SEND");
    }
    if((await this.verifySession(sessionScope))!==true)
