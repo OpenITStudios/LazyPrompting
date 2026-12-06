@@ -1,7 +1,6 @@
-import {publishStateFile} from "../runtime/publish-state-file.mjs";
-import {mkdir,open,readFile,rm} from "node:fs/promises";
+import {writeStateFile} from "../runtime/publish-state-file.mjs";
+import {mkdir,readFile,rm} from "node:fs/promises";
 import {dirname,resolve} from "node:path";
-import {randomUUID} from "node:crypto";
 const ID=/^[A-Za-z0-9:_-]{1,128}$/;
 const validId=v=>typeof v==="string"&&ID.test(v);
 const unchanged=Symbol("unchanged evaluation queue");
@@ -29,10 +28,7 @@ export class DurableEvaluationQueue {
   try{const x=await this.read(),result=fn(x);
    // Only an internal explicit no-op receipt bypasses publication.
    if(result?.[unchanged])return result[unchanged];
-   const tmp=this.path+"."+randomUUID()+".tmp";let fd;
-   try{fd=await open(tmp,"wx",0o600);await fd.writeFile(JSON.stringify(x)+"\n");await fd.sync();await fd.close();fd=null;
-    await publishStateFile(tmp,this.path);
-   }finally{if(fd)await fd.close();await rm(tmp,{force:true});}
+   await writeStateFile(this.path,JSON.stringify(x)+"\n");
    return result;
   }finally{await rm(this.lock,{recursive:true,force:true});}
  }

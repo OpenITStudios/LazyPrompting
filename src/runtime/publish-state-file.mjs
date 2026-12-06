@@ -1,5 +1,6 @@
 import {execFile} from "node:child_process";
-import {open, rename} from "node:fs/promises";
+import {open, rename, rm} from "node:fs/promises";
+import {randomUUID} from "node:crypto";
 import {dirname, isAbsolute, join, toNamespacedPath} from "node:path";
 import {promisify} from "node:util";
 
@@ -46,5 +47,22 @@ export async function publishStateFile(temporary, destination) {
     await directory.sync();
   } finally {
     await directory.close();
+  }
+}
+
+// Shared durable write mechanics only. Caller owns validation, parent
+// directory, exclusive mutation/lease and any explicit no-op decision.
+export async function writeStateFile(destination, encoded) {
+  const temporary = destination + "." + randomUUID() + ".tmp";
+  let fd, owned = false;
+  try {
+    fd = await open(temporary, "wx", 0o600);
+    owned = true;
+    await fd.writeFile(encoded);
+    await fd.sync(); await fd.close(); fd = null;
+    await publishStateFile(temporary, destination);
+  } finally {
+    if (fd) await fd.close();
+    if (owned) await rm(temporary, {force:true});
   }
 }

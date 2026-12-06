@@ -1,5 +1,5 @@
-import {publishStateFile} from "../runtime/publish-state-file.mjs";
-import {mkdir,open,readFile,rm} from "node:fs/promises";
+import {writeStateFile} from "../runtime/publish-state-file.mjs";
+import {mkdir,readFile,rm} from "node:fs/promises";
 import {dirname,resolve} from "node:path";
 import {randomUUID} from "node:crypto";
 import {handoffEntriesProblem} from "./handoff-recovery.mjs";
@@ -23,12 +23,7 @@ export class HandoffLedger {
    const data=await this.read(),result=fn(data);
    if(data.schemaVersion!==1||handoffEntriesProblem(data.entries))
     throw new Error("INVALID_HANDOFF_LEDGER_TRANSITION");
-   const tmp=this.path+"."+randomUUID()+".tmp";
-   let fd;
-   try{
-    fd=await open(tmp,"wx",0o600);await fd.writeFile(JSON.stringify(data)+"\n");
-    await fd.sync();await fd.close();fd=null;await publishStateFile(tmp,this.path);
-   }finally{if(fd)await fd.close();await rm(tmp,{force:true});}
+   await writeStateFile(this.path,JSON.stringify(data)+"\n");
    return result;
   }finally{await rm(this.lock,{recursive:true,force:true});}
  }

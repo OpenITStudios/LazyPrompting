@@ -1,7 +1,6 @@
-import {publishStateFile} from "../runtime/publish-state-file.mjs";
-import {mkdir,open,readFile,rm} from "node:fs/promises";
+import {writeStateFile} from "../runtime/publish-state-file.mjs";
+import {mkdir,readFile} from "node:fs/promises";
 import {dirname,resolve} from "node:path";
-import {randomUUID} from "node:crypto";
 // Single-host durable cursor. Must be called under exclusive scheduler lease.
 export class DurableSchedulerCursor {
  constructor(path){if(typeof path!=="string"||!path.trim())throw new Error("CURSOR_PATH_REQUIRED");this.path=resolve(path);}
@@ -18,13 +17,7 @@ export class DurableSchedulerCursor {
   const actual=await this.read();
   if(actual!==expectedCursor)throw Error("STALE_SCHEDULER_CURSOR");
   await mkdir(dirname(this.path),{recursive:true,mode:0o700});
-  const tmp=this.path+"."+randomUUID()+".tmp";let fd;
-  try{
-   fd=await open(tmp,"wx",0o600);
-   await fd.writeFile(JSON.stringify({schemaVersion:1,cursor:nextCursor})+"\n");
-   await fd.sync();await fd.close();fd=null;
-   await publishStateFile(tmp,this.path);
-  }finally{if(fd)await fd.close();await rm(tmp,{force:true});}
+  await writeStateFile(this.path,JSON.stringify({schemaVersion:1,cursor:nextCursor})+"\n");
   return nextCursor;
  }
 }

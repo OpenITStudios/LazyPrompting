@@ -2,20 +2,20 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** scope-reduction — RET-03B.3 retain previous chat.
+**Work:** scope-reduction — RET-04 durable publication consolidation.
 **State:** Source hardening at the reviewed scope; runtime acceptance BLOCKED / NOT_EXECUTED.
 
 This is the **single active continuation owner**.
 
-## Scope reduction — RET-03B.3
+## Scope reduction — RET-04
 
-Retire new previous-chat deletion approvals and their automatic supporting-tab opening/closing. Keep previous conversation as the primary local action. Preserve the existing exact old/new candidate, native confirmation and pending-effect checks; recheck both effects and pair under the bookmark lock before settlement. Previously approved legacy deletion reports remain recoverable, read-only until explicit confirmed local report. No remote deletion, automatic settlement, bookmark schema change, new transport, session verification or STOP release. UI uses the existing Work panel and retains a legacy report recovery option. The mounted view dependency remains for exact old/new verification. Source regression assertions retain negative hold/identity checks and cover retired approval and legacy receipt recovery.
+Consolidate the identical temporary-file/open/flush/close/publish sequence used by scheduler cursor, evaluation queue, progress counters and handoff ledger into the existing `src/runtime/publish-state-file.mjs` owner. Each store retains its schema, validation, lock/lease, no-op policy, serialization and recovery semantics. Temporary cleanup is restricted to the file successfully opened by this call. Preserve existing Windows write-through and POSIX rename/directory sync; no new store, package, runtime path or retry. PromptOutbox and other specialized owners are unchanged. Existing cursor suite adds exact persisted bytes and failed-publication cleanup cases; all related tests remain NOT_EXECUTED.
 
-**Proof:** source only; tests/build/install/performance NOT_EXECUTED. True session replacement and embedded retirement still require supported exact session/continuity evidence and atomic admission. Do not integrate a second state store or treat a bookmark as session proof. STOP at reviewed source scope; next decision is compatible session/held-send recovery design or separately authorized PC validation.
+**Proof:** source review only, no runtime or performance claim. Generic response and verified goal settlement remain separate; independent adaptive snapshot revalidation is retained pending coherent host snapshot proof. RET-03C held-send/session recovery and embedded retirement remain BLOCKED by exact identity, atomic admission and live transport/native proof. STOP at scoped source consolidation; no further speculative change or release.
 
-## Scope reduction — RET-01 through RET-03B.2 (previous source closures)
+## Scope reduction — RET-01 through RET-03B.3 (previous source closures)
 
-Legacy entrypoints, redundant compatibility and logical-view dependencies retired; Forget Link protected and closed-workspace saved-link recovery added. See [pinned previous checkpoint](https://github.com/OpenITStudios/LazyPrompting/blob/47c18576c4893483174d877ffd089b9ff6f6909a/docs/operations/current-state.md) for scope and proof. Preserve aliases, CLI, old staging pending external evidence, existing fixtures and all holds.
+See the [pinned prior checkpoint](https://github.com/OpenITStudios/LazyPrompting/blob/687a1efbd6ef7439ee513b52d89df44334b737ac/docs/operations/current-state.md) for retired legacy entrypoints, compatibility, bookmark and old-chat retention changes and evidence limits. All transport, admission and PC-local holds remain. Preserve existing aliases, fixtures and old staging pending external-use evidence.
 
 ## System integration — previous source closure
 
