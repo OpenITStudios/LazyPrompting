@@ -49,5 +49,47 @@ try{
  assert.equal((await historical.pendingEvaluations()).length,1);
  assert.equal((await historical.progressSnapshot())[0].noProgressCycles,2);
  assert.equal((await new DurableProgressReview(join(dir,"progress.json")).read()).items[0].responseId,"r");
+ // Exercise both fresh observation and committed backlog replay. Revoke the
+ // session during the progress-order read, after the lifecycle's admission.
+ for(const recovery of [false,true]){
+  const key=recovery?"replay":"fresh",workspaceId="w-"+key,sessionId="s-"+key;
+  const row={workspaceId,sessionId,promptId:"p",responseHandle:"h",
+   state:recovery?"RESPONSE_VERIFIED":"ACKNOWLEDGED",...(recovery?{responseId:"r"}:{})};
+  const queuePath=join(dir,key+"-queue.json"),progressPath=join(dir,key+"-progress.json");
+  const q=new DurableEvaluationQueue(queuePath);
+  if(recovery)await q.enqueue({workspaceId,sessionId,responseId:"r"});
+  let reads=0,authorized=true,revoke=true,evalCalls=0,observeCalls=0;
+  const hostIdentity={fixture:key};
+  const rt=createDurableResponseRuntime({
+   outbox:{
+    read:async()=>{if(++reads===2&&revoke)authorized=false;return {items:[structuredClone(row)]};},
+    pending:async()=>row.state==="ACKNOWLEDGED"?[structuredClone(row)]:[],
+    reconcile:async({responseId})=>{Object.assign(row,{state:"RESPONSE_VERIFIED",responseId});return {completed:true};}
+   },
+   queuePath,progressPath,leasePath:join(dir,key+"-lease"),
+   verifySession:async scope=>{
+    assert.equal(scope.workspaceId,workspaceId);assert.equal(scope.sessionId,sessionId);
+    assert.equal(scope.hostIdentity,hostIdentity);return authorized;
+   },
+   observeResponse:async()=>{observeCalls++;return {trusted:true,complete:true,sessionId,responseHandle:"h",responseId:"r",text:"done"};},
+   evaluate:async()=>{evalCalls++;return {verified:true,progressMade:false};}
+  });
+  const request={workspaces:[{workspaceId,sessionId}],hostIdentity};
+  const denied=await rt.inspect(request);
+  assert.equal(denied.results[0].status,"EVALUATION_REQUIRED");
+  assert.equal(evalCalls,0,"revoked session must not reach evaluator after progress reads");
+  assert.equal((await rt.pendingEvaluations()).length,1);
+  assert.deepEqual(await rt.progressSnapshot(),[]);
+  assert.equal(row.state,"RESPONSE_VERIFIED");
+  assert.equal(observeCalls,recovery?0:1);
+  authorized=true;revoke=false;
+  const resumed=await rt.inspect(request);
+  assert.equal(resumed.results[0].status,"EVALUATED");
+  assert.equal(resumed.results[0].recovered,true);
+  assert.equal(evalCalls,1);
+  assert.equal((await rt.pendingEvaluations()).length,0);
+  assert.equal((await rt.progressSnapshot())[0].noProgressCycles,1);
+  assert.equal(observeCalls,recovery?0:1,"recovery must not observe or send again");
+ }
 }finally{await rm(dir,{recursive:true,force:true});}
 console.log("Progress response integration source tests authored, NOT_EXECUTED");

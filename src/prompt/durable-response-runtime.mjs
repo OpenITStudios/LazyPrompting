@@ -32,7 +32,12 @@ export function createDurableResponseRuntime({outbox,queuePath,leasePath,progres
    throw Error("PROGRESS_ORDER_REVIEW_REQUIRED");
  };
  const verifiedEvaluate=async (input,hostIdentity)=>{
-  await requireProgressOrder(input);
+  if(progress){
+   await requireProgressOrder(input);
+   // The durable reads above may outlive the lifecycle's session check.
+   if((await verifySession({workspaceId:input.workspaceId,sessionId:input.sessionId,hostIdentity}))!==true)
+    throw Error("EVALUATION_SESSION_UNVERIFIED");
+  }
   const result=await evaluate(input);
   if(progress){
    if(result?.verified!==true||typeof result.progressMade!=="boolean")

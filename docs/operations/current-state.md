@@ -2,10 +2,16 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** extension-mcp-reliability — response recovery identity.
+**Work:** extension-mcp-reliability — evaluation admission after progress reads.
 **State:** Source hardening at the reviewed scope; runtime acceptance BLOCKED / NOT_EXECUTED.
 
 This is the **single active continuation owner**.
+
+## Extension–MCP reliability — evaluation admission after progress reads
+
+The existing durable response runtime now rechecks the authenticated workspace/session/host immediately after asynchronous progress-order reads and before invoking the evaluator. Both fresh observation and committed backlog replay are covered by authored scenarios: revocation prevents evaluator invocation and progress mutation; the existing pending identity remains recoverable after authorization is restored without new observation. No new queue, schema, permission, retry or transport. The no-progress composition retains its existing lifecycle admission check. Tests/build/install NOT_EXECUTED.
+
+STOP at this scoped source correction. This narrows a sequential admission gap; it does not establish atomic admission or exactly-once evaluation. Existing permitted transport, evaluator idempotence and PC-local acceptance holds remain.
 
 ## Extension–MCP reliability — response recovery identity
 
