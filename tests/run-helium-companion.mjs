@@ -566,6 +566,47 @@ for(const mode of ["before-dispatch","after-dispatch","peer-replaced","current",
  if(mode==="current")assert.equal(lifecycle.hasRoute(),true);
 }
 
+// The actual worker handler must not forward a late native acknowledgement
+// or clear a newer binding after a document, revision or peer changes.
+const hintLifecycleSource=`
+ const route={tabId:1,documentId:"doc",attachId:1};
+ let open=true,finishHint;
+ const owner={isOpen:()=>open,uiHint:()=>new Promise(resolve=>{finishHint=resolve;})};
+ let peer=owner;
+ const entry={route,owner,digest:"digest",bindingRevision:1,cancelled:false};
+ const entries=new Map([[1,entry]]);
+ const fromWake=()=>false,fromPopup=()=>false,senderRoute=()=>true;
+ const exact=(v,keys)=>Object.keys(v).sort().join(",")===keys;
+ const chatDigest=async()=>"digest";
+ const queue=fn=>fn(owner);
+ ${worker.slice(worker.indexOf("async function handle("),worker.indexOf("runtime.onMessage.addListener("))}
+ ({start:()=>handle({type:"helium.document.hint",revision:1,hint:"switch"},
+   {tab:{id:1},documentId:"doc",url:"exact"}),
+  finish:accepted=>finishHint(accepted),ready:()=>typeof finishHint==="function",
+  change:mode=>{
+   if(mode==="detached"){entry.cancelled=true;entries.delete(1);}
+   if(mode==="replacement route")entries.set(1,{...entry,bindingRevision:2});
+   if(mode==="replacement peer")peer={isOpen:()=>true};
+   if(mode==="new revision")entry.bindingRevision=2;
+   if(mode==="closed")open=false;
+  },
+  revision:()=>entries.get(1)?.bindingRevision})
+`;
+for(const mode of ["current","detached","replacement route","replacement peer","new revision","closed"]){
+ for(const accepted of [true,false]){
+  const fixture=runInNewContext(hintLifecycleSource);
+  const pending=fixture.start();
+  await flushSelection();
+  assert.equal(fixture.ready(),true);
+  fixture.change(mode);
+  fixture.finish(accepted);
+  assert.equal((await pending).status,mode==="current"&&accepted?"ACKNOWLEDGED":"IGNORED",mode);
+  const expected=mode==="current"&&!accepted?null:
+   mode==="detached"?undefined:["replacement route","new revision"].includes(mode)?2:1;
+  assert.equal(fixture.revision(),expected,mode);
+ }
+}
+
 // Cancellation after permission resolution but before key loading must
 // not start file/crypto work or a native connection.
 let permissionReply,keyReads=0,portsOpened=0;

@@ -2,10 +2,16 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** extension-mcp-reliability — native selection connection lifetime.
+**Work:** extension-mcp-reliability — advisory acknowledgement synchronization.
 **State:** Source hardening at the reviewed scope; runtime acceptance BLOCKED / NOT_EXECUTED.
 
 This is the **single active continuation owner**.
+
+## Extension–MCP reliability — advisory acknowledgement synchronization
+
+The existing worker now checks the exact peer, route entry and binding revision again after the signed advisory exchange before acknowledging the document or clearing a rejected revision. Late replies after detach, replacement route, replacement peer, revision change or closed connection are ignored; they cannot clear a newer revision. Authored worker-handler scenarios cover positive and negative native replies across all six states. No new protocol, polling, state store or permission. Tests/build/install NOT_EXECUTED.
+
+STOP at scoped source correction. The acknowledgement is local metadata only; it does not prove live provider delivery, continuing route liveness or atomic execution admission. Actual runtime wiring, trusted evaluator recovery, permitted provider transport and PC-local acceptance remain held.
 
 ## Extension–MCP reliability — native selection connection lifetime
 

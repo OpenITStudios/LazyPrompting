@@ -308,7 +308,12 @@ async function handle(message,sender){
    if(entry.cancelled||entries.get(route.tabId)!==entry||entry.owner!==owner||
       entry.bindingRevision!==message.revision)return {status:"IGNORED"};
    const accepted=await owner.uiHint(route,message.revision,message.hint);
-   if(!accepted&&entry.bindingRevision===message.revision)entry.bindingRevision=null;
+   // A signed acknowledgement belongs to the original live route, not
+   // a replacement document, binding revision or reconnected peer.
+   if(peer!==owner||!owner.isOpen()||entry.cancelled||
+      entries.get(route.tabId)!==entry||entry.owner!==owner||
+      entry.bindingRevision!==message.revision)return {status:"IGNORED"};
+   if(!accepted)entry.bindingRevision=null;
    return {status:accepted?"ACKNOWLEDGED":"IGNORED"};
   });
  }else if(exact(message,"token,type")&&message.type==="helium.document.attach"&&typeof message.token==="string"){
