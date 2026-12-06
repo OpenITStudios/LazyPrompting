@@ -99,6 +99,25 @@ assert.equal(state.items[0].state,"ACKNOWLEDGED");
 assert.equal((await queue.pending()).length,1);
 assert.deepEqual(evaluated,[]);
 revokeOnEnqueue=false;sessionAuthorized=true;
+// A different response for the acknowledged handle must not create a second
+// queue identity, settle the outbox or reach the evaluator.
+const recoveryReply=reply;
+reply={...reply,responseId:"different"};
+const mismatch=await lifecycle.inspect(scope);
+assert.equal(mismatch.results[0].reason,"RECOVERY_RESPONSE_ID_MISMATCH");
+assert.equal(state.items[0].state,"ACKNOWLEDGED");
+assert.equal(queued.length,1);
+assert.equal(queued[0].responseId,"r");
+assert.deepEqual(evaluated,[]);
+reply=recoveryReply;
+const observationsBeforeOldSession=observations;
+queued[0].sessionId="old-session";
+const oldSession=await lifecycle.inspect(scope);
+assert.equal(oldSession.results[0].reason,"AMBIGUOUS_EVALUATION_HISTORY");
+assert.equal(observations,observationsBeforeOldSession);
+assert.equal(state.items[0].state,"ACKNOWLEDGED");
+assert.deepEqual(evaluated,[]);
+queued[0].sessionId="s";
 unconfirmedCommit=true;
 const unknownCommit=await lifecycle.inspect(scope);
 assert.equal(unknownCommit.results[0].reason,"RESPONSE_COMMIT_UNKNOWN");
@@ -138,4 +157,23 @@ state.items[0].state="ACKNOWLEDGED";
 const reused=await lifecycle.inspect(scope);
 assert.equal(reused.results[0].reason,"RESPONSE_ID_ALREADY_EVALUATED");
 assert.equal(state.items[0].state,"ACKNOWLEDGED");
-console.log("Durable response bridge scenarios passed with an injected host");
+// A held historical evaluation is scoped to its workspace; other workspaces
+// remain eligible. Use an injected observer to exercise the lifecycle boundary.
+const isolatedCalls=[];
+const isolated=new ResponseLifecycle({
+ outbox:{read:async()=>({items:[
+  {workspaceId:"w",sessionId:"s",state:"ACKNOWLEDGED"},
+  {workspaceId:"other",sessionId:"s2",state:"ACKNOWLEDGED"}]})},
+ observer:{inspect:async input=>{
+  isolatedCalls.push(input.workspaceId);
+  return {status:"WAITING",reason:"RESPONSE_NOT_COMPLETE"};
+ }},
+ evaluationQueue:{pending:async()=>[{workspaceId:"w",sessionId:"old",responseId:"r",state:"PENDING"}],
+  complete:async()=>{throw Error("UNEXPECTED_COMPLETE");}},
+ verifySession:async()=>true,evaluate:async()=>{throw Error("UNEXPECTED_EVALUATION");}
+});
+const isolatedResult=await isolated.inspect({workspaces:[...scope.workspaces,{workspaceId:"other",sessionId:"s2"}]});
+assert.equal(isolatedResult.results[0].reason,"AMBIGUOUS_EVALUATION_HISTORY");
+assert.equal(isolatedResult.results[1].status,"WAITING");
+assert.deepEqual(isolatedCalls,["other"]);
+console.log("Durable response bridge scenarios authored for an injected host");

@@ -10,8 +10,9 @@ export class ResponseObserver {
   if(evaluationQueue!==null&&typeof evaluationQueue.enqueue!=="function")throw new Error("INVALID_EVALUATION_QUEUE");
   this.outbox=outbox;this.observeResponse=observeResponse;this.verifySession=verifySession;this.evaluationQueue=evaluationQueue;
  }
- async inspect({workspaceId,sessionId,hostIdentity}={}){
-  if(!validId(workspaceId)||!validId(sessionId))
+ async inspect({workspaceId,sessionId,hostIdentity,expectedResponseId}={}){
+  if(!validId(workspaceId)||!validId(sessionId)||
+     (expectedResponseId!==undefined&&!validId(expectedResponseId)))
    return {status:"BLOCKED",reason:"INVALID_IDENTITY"};
   const scope={hostIdentity,workspaceId,sessionId};
   try{
@@ -41,6 +42,10 @@ export class ResponseObserver {
      result.responseHandle!==responseHandle||
      !validId(result.responseId))
    return {status:"BLOCKED",reason:"UNTRUSTED_RESPONSE_IDENTITY"};
+  // A queue-only response identity is a recovery constraint, not authority.
+  // Never replace it with a different response for the same acknowledged handle.
+  if(expectedResponseId!==undefined&&result.responseId!==expectedResponseId)
+   return {status:"RECONCILE_REQUIRED",reason:"RECOVERY_RESPONSE_ID_MISMATCH"};
   // The controller needs the complete reply, not a misleading prefix.
   // Keep the acknowledged reservation open on missing or oversized text;
   // a later observation must resolve the same handle, never resend.

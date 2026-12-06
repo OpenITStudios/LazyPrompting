@@ -2,10 +2,16 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** extension-mcp-reliability — internal prompt transport contract.
+**Work:** extension-mcp-reliability — response recovery identity.
 **State:** Source hardening at the reviewed scope; runtime acceptance BLOCKED / NOT_EXECUTED.
 
 This is the **single active continuation owner**.
+
+## Extension–MCP reliability — response recovery identity
+
+The existing response lifecycle now holds a workspace with pending evaluation from a different session instead of filtering it away. A single queue-only response identity is passed to the existing observer as a recovery constraint; a differing response ID holds before queue/outbox mutation or evaluation. The lifecycle also validates that identity at the evaluator boundary. Other workspaces remain independent. No new queue, durable schema, retry, plugin or transport. Authored regression scenarios cover mismatch, original identity recovery and cross-session hold/isolation. Tests/build/install NOT_EXECUTED.
+
+STOP at reviewed source scope. Existing provider transport, atomic admission and PC-local holds remain; uncertain evaluation commit still requires an idempotent evaluator. Do not infer runtime readiness or add speculative integration.
 
 ## Extension–MCP reliability — internal prompt transport contract
 
