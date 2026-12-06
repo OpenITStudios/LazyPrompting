@@ -226,3 +226,21 @@ test("on-demand memory probe is read-only, bounded and not a polling control",()
   !memoryProfiler.includes("pub url:"),
   "PIDs and private page URLs never leave native host");
 });
+
+// Approved design foundation, source-only. Legacy operational paths remain
+// reachable until their native/Helium equivalents have been verified.
+function verifyLockedShellFoundation(style){
+ assert.ok(style.includes("--lp-bg:#14161A;--lp-panel:#191C21;--lp-border:#2A2E35"));
+ assert.ok(style.includes(".lp-topbar{height:52px;"));
+ assert.ok(style.includes("grid-template-columns:178px minmax(0,1fr);min-height:calc(100vh - 52px)"));
+ assert.ok(style.includes(".lp-sidebar-heading{height:61px;"));
+ assert.ok(style.includes(".lp-panel-header{min-height:61px;"));
+ assert.ok(style.includes(".lp-workspace{height:36px;"));
+ assert.ok(style.includes(".lp-workspace-list{display:flex;flex-direction:column;gap:6px;"));
+ assert.ok(style.includes(".lp-workspace.selected{background:var(--lp-selected);color:var(--lp-text)}"));
+ assert.ok(!style.includes(".lp-workspace{height:42px;"));
+}
+test("locked desktop foundation geometry is represented in source",()=>{
+ verifyLockedShellFoundation(css);
+ assert.throws(()=>verifyLockedShellFoundation(css.replace(".lp-topbar{height:52px;",".lp-topbar{height:56px;")));
+});

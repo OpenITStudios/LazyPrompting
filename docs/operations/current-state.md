@@ -7,6 +7,10 @@
 
 This is the **single active continuation owner**.
 
+## UI/UX implementation — desktop foundation
+
+User authorized source implementation after the seven-category design lock. Apply the canonical `CONTEXT.md` design without inventing native status. First bounded unit: desktop palette, 52 px top bar, 178 px desktop sidebar, 61 px section header, 36 px workspace row, 6 px row gap, selected/hover/pressed/focus styles. Existing legacy controls, mount geometry owner, confirmation and recovery routes remain available. Narrow legacy fallback layouts are retained. Static source assertions authored; build and native tests NOT_EXECUTED. This is not full category 01–03 implementation: actual Client/Helium activity/status ownership, Helium Open and safe alternative legacy-control routes remain unresolved. Next UI unit: in-chat toolbar presentation where independent of those routes. The prior engineering readiness/transport and PC-local holds below remain unchanged.
+
 ## System readiness review — 6 December 2026
 
 Reviewed source baseline `1122f00e30b0a3beb327e6bcb3142021fb758898` and the active Windows checklist. Source contains the shared response/dispatch/reconciliation composition, native metadata link, bounded manual draft, and Codex V1 path. The generic composition is not an installed native chat workflow; existing provider transport has no approved verified implementation. Native STOP/effect atomicity, trusted evaluator result recovery, settlement-path selection by an admitted host and remaining WebView2 consumer migration are not complete.
