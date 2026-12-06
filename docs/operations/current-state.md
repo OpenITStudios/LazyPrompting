@@ -2,10 +2,16 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** extension-mcp-reliability — native binding receipt publication order.
+**Work:** extension-mcp-reliability — native selection connection lifetime.
 **State:** Source hardening at the reviewed scope; runtime acceptance BLOCKED / NOT_EXECUTED.
 
 This is the **single active continuation owner**.
+
+## Extension–MCP reliability — native selection connection lifetime
+
+Before returning a successful selection receipt, HeliumLink now requires the original connection's existing selection-slot identity, paired status, exact published workspace/revision and live binding owner. This closes the late native receipt gap on natural disconnect/reconnect, even when a new connection reuses the same numeric revision. Authored native regression checks cover exact success, replacement slot, wrong revision, detached snapshot, unpaired state and revoked owner. No new lifetime allocation, protocol, polling, store or permission. Tests/build/install NOT_EXECUTED.
+
+STOP at scoped source correction. This is a final metadata snapshot check, not continued route liveness, provider session verification or atomic execution admission. Native runtime wiring, trusted evaluator recovery, permitted provider transport and PC-local acceptance remain held.
 
 ## Extension–MCP reliability — native binding receipt publication order
 

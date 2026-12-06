@@ -1171,6 +1171,20 @@ impl HeliumLink {
         }))
     }
 
+    // Revisions are connection-scoped. A replacement link may reuse the
+    // same numeric revision; the original selection slot identifies the
+    // exact connection without allocating another lifetime or registry.
+    fn require_selection_current(active: Option<&ActiveLink>, selection: &SelectionSlot,
+        workspace: &str, revision: u64) -> Result<(), &'static str> {
+        let link = active.filter(|link| std::sync::Arc::ptr_eq(&link.selection, selection))
+            .ok_or("HELIUM_LINK_CLOSED")?;
+        let observed = Self::observe_workspace_at(Some(link), workspace)?;
+        if observed["localBindingRevision"].as_u64() != Some(revision) {
+            return Err("HELIUM_STALE_BINDING");
+        }
+        Ok(())
+    }
+
     // Same read-only projection for desktop UI and authenticated MCP clients.
     // No registration, credential, route identity or provider authority.
     pub(crate) fn status(&self) -> Result<&'static str, &'static str> {
@@ -1353,11 +1367,16 @@ impl HeliumLink {
         if let Ok(mut pending) = selection.lock() {
             if pending.as_ref().is_some_and(|demand| demand.id == id) { pending.take(); }
         }
-        // A disconnect after the selection but before returning its receipt
-        // also invalidates this demand. The receipt remains a snapshot.
-        self.state.lock().map_err(|_| "HELIUM_LINK_BUSY")?.require_current(&lifetime)?;
+        // Explicit disconnect and natural link replacement both invalidate
+        // old receipts. Check the exact published revision before returning.
+        // This remains a metadata snapshot, not an execution grant.
+        let state = self.state.lock().map_err(|_| "HELIUM_LINK_BUSY")?;
+        state.require_current(&lifetime)?;
         match result {
-            Ok(Ok(Ok(revision))) => Ok(revision),
+            Ok(Ok(Ok(revision))) => {
+                Self::require_selection_current(state.active.as_ref(), &selection, workspace, revision)?;
+                Ok(revision)
+            }
             Ok(Ok(Err(reason))) => Err(reason),
             Ok(Err(_)) => Err("HELIUM_LINK_CLOSED"),
             Err(_) => Err("HELIUM_SELECTION_TIMEOUT"),
@@ -2071,7 +2090,29 @@ mod tests {
         }));
         assert_eq!(host.workspace_status("workspace-02").unwrap()["bindingStatus"],"UNBOUND");
         assert!(host.workspace_status("workspace-11").is_err());
+        let selection = {
+            let mut state = host.state.lock().unwrap();
+            let link = state.active.as_mut().unwrap();
+            let original = link.selection.clone();
+            assert_eq!(HeliumLink::require_selection_current(Some(link), &original, "workspace-01", 1), Ok(()));
+            assert_eq!(HeliumLink::require_selection_current(Some(link), &original, "workspace-01", 2), Err("HELIUM_STALE_BINDING"));
+            // Reconnect may reuse revision 1, but never the selection slot.
+            link.selection = Default::default();
+            assert_eq!(HeliumLink::require_selection_current(Some(link), &original, "workspace-01", 1), Err("HELIUM_LINK_CLOSED"));
+            let current = link.selection.clone();
+            assert_eq!(HeliumLink::require_selection_current(Some(link), &current, "workspace-01", 1), Ok(()));
+            // Navigation/detach removes the published binding.
+            let binding = link.observations.lock().unwrap().pop().unwrap();
+            assert_eq!(HeliumLink::require_selection_current(Some(link), &current, "workspace-01", 1), Err("HELIUM_ROUTE_UNBOUND"));
+            link.observations.lock().unwrap().push(binding);
+            link.paired.store(false, Ordering::Release);
+            assert_eq!(HeliumLink::require_selection_current(Some(link), &current, "workspace-01", 1), Err("HELIUM_LINK_UNAVAILABLE"));
+            link.paired.store(true, Ordering::Release);
+            current
+        };
         owned.store(false, Ordering::Release);
+        assert_eq!(HeliumLink::require_selection_current(host.state.lock().unwrap().active.as_ref(),
+            &selection, "workspace-01", 1), Err("GOAL_LEASE_REQUIRED"));
         assert_eq!(host.observe_workspace("workspace-01"), Err("GOAL_LEASE_REQUIRED"));
         assert_eq!(host.workspace_status("workspace-01").unwrap()["bindingStatus"],"STALE");
         host.stop().unwrap();
