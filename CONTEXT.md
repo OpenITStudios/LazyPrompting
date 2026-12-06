@@ -29,6 +29,80 @@ The final approved standalone inert HTML prototype is `LazyPrompting_01_Main_Wor
 
 UI design sequence: 01 Main Workspace — **APPROVED / DESIGN LOCKED**; 02 Connections; 03 Work & Recovery; 04 In-chat Toolbar; 05 Extension Popup; 06 Confirmation & Permission; 07 Legacy Interface evaluation. Subsequent design discussion must preserve the locked scope. No release, native testing or source implementation is authorized by this checkpoint.
 
+## Approved UI/UX — Design Foundation (design locked)
+
+User-approved on 6 December 2026 as the common presentation standard across LazyPrompting's seven UI/UX categories. The locked Main Workspace contract above remains unchanged. This is a design standard, not implemented source or permission to redesign, change behavior, release, or run native tests. Apply where relevant; retain OS/browser-owned controls and safety requirements. Any exception affecting an approved design requires explicit user approval.
+
+### Palette — Neutral Dark / Blue Accent
+
+| Role | Hex |
+| --- | --- |
+| Background | `#14161A` |
+| Panel | `#191C21` |
+| Elevated | `#202630` |
+| Border | `#2A2E35` |
+| Hover | `#242830` |
+| Selected | `#26354A` |
+| Primary | `#326FC0` |
+| Accent | `#79A9EF` |
+| Text | `#E7E9EE` |
+| Secondary | `#B5BBC5` |
+| Muted | `#A2A9B4` |
+| Tooltip | `#282D36` |
+| Green — Connected / Working | `#63C49B` |
+| Red — Error | `#E77C80` |
+| Gray — Disconnected / Inactive | `#9298A2` |
+
+### Typography
+
+Use `Inter, "Segoe UI", system-ui, sans-serif` in that order. Do not introduce additional fonts.
+
+| Role | Size | Weight |
+| --- | --- | --- |
+| Brand | 14 px | 600 |
+| Information title | 16 px | 600 |
+| Section heading | 14 px | 500 |
+| Navigation | 13 px | 500 |
+| Standard text | 13 px | 400 |
+| Secondary information, count, status and tooltip | 12 px | 400 |
+
+### Layout and spacing
+
+| Foundation | Standard |
+| --- | --- |
+| Base spacing | 4, 8, 12, 16, 20, 24 px |
+| Control height | 36 px |
+| Control radius | 6 px |
+| Navigation gap | 6 px |
+| Standard icon | 16 px, familiar outline |
+| Status indicator | 6 px, solid |
+| Divider | 1 px |
+| Top Bar | 52 px |
+| Section Header | 20 px vertical and horizontal padding; 20 px line height; 61 px including divider |
+| Desktop sidebar | 178 px, always visible |
+| Tooltip | 12 px / 400, 17 px line height, 6 px radius, 7 px vertical / 10 px horizontal padding |
+| Hover delay | 300 ms |
+
+### Control and interaction states
+
+| Role | Standard |
+| --- | --- |
+| Primary default | #326FC0, white text |
+| Primary hover | #3D7BCE |
+| Primary pressed | #285DA4 |
+| Focus | 2 px #82AEF0 outline |
+| Disabled | #282D36 background, #939BA8 text |
+| Navigation default | Transparent |
+| Navigation hover | #242830 |
+| Navigation selected | #26354A; no decorative outline |
+| Navigation pressed | #303F54 |
+| Selected hover | #2C3D53 |
+| Tooltip border | #3C4654 |
+
+Use familiar consistent icons, preserve the original logo and use semantic colors only for actual states. Status tooltips, accessible labels and keyboard access remain required. Avoid redundant information, decorative controls, extra panels, legends or unneeded UI. Preserve common alignment, hierarchy, contrast and distinct hover/pressed/focus/disabled states. Do not equate connection status with execution readiness. Preserve the native recovery, permission and STOP contracts.
+
+Reference: approved Main Workspace standalone prototype identified above. The user-approved foundation is the cross-category default, while the locked category-specific contract governs its own exact details. The private Drive reference copy is supplemental; this file remains the canonical design owner. Actual implementation, font availability on the target system, real status mapping and native QA remain unverified.
+
 ## Source and evidence boundaries
 
 Source contains legacy desktop browser controls, Rust MCP/IPC host, Node gateway, supervised Codex goal runs, preview integration and tests. The Helium-only migration is tracked in current state; legacy source is not target architecture. The former source-only handoff description is historical: selected native Windows and staged-gateway checks are recorded in the [archived checkpoint](docs/operations/history/2026-11-10-full-checkpoint.md). This statement **does not** certify the current revision or full installed ten-workspace end-to-end acceptance.
