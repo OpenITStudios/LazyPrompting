@@ -103,6 +103,22 @@ Use familiar consistent icons, preserve the original logo and use semantic color
 
 Reference: approved Main Workspace standalone prototype identified above. The user-approved foundation is the cross-category default, while the locked category-specific contract governs its own exact details. The private Drive reference copy is supplemental; this file remains the canonical design owner. Actual implementation, font availability on the target system, real status mapping and native QA remain unverified.
 
+## Approved UI/UX — Universal spacing and alignment (design locked)
+
+Apply the shared spacing scale (4, 8, 12, 16, 20, 24 px; 32 px for major section separation where needed). Exact locked component dimensions take precedence. Use symmetric vertical padding, shared baselines and grids for peer elements, equal gaps for equivalent items, and closer spacing within related groups. Use equal gaps before and after dividers where applicable. Define line heights and consistent control geometry; avoid stacking margins and padding unnecessarily.
+
+For label/value rows use a shared grid: labels align left, values align to the same right edge regardless of text length, with consistent columns and vertical centering. Treat a status dot and its text as one group. Review symmetry, alignment, gaps, clipping, overflow and overlap at relevant widths and states before design acceptance.
+
+## Approved UI/UX — 02 Connections (design locked)
+
+User-approved on 6 December 2026. Preserve the locked Main Workspace and Foundation. One global top-bar indicator: Error takes precedence over Disconnected, then Connected only if both Client and Browser are verified connected. Use the existing semantic colors. Unknown/pending observations must not be reported as verified Connected or Disconnected; neutral dash remains a proposed fallback pending real status mapping. Browser metadata connection does not prove execution readiness.
+
+- Read-only hover/focus detail with heading Connections and exactly two rows, Client and Browser. No Connect, Refresh or Disconnect buttons in the tooltip; no separate Connections page. Hover must not initiate connections or add polling. Preserve existing native connection, recovery, permission and STOP mechanisms.
+- Panel width 220 px; symmetric padding 12 px; heading and row height 24 px; row gap 8 px; 1 px divider with 8 px gaps on both sides. Use shared 110 px right column, 8 px column and dot/text gaps, left-aligned labels, right-aligned status groups, Inter 12 px, 6 px dots and locked tooltip surface, radius and 300 ms delay. Keyboard access retained.
+- Approved inert prototype: `LazyPrompting_02_Connections_Preview.html`, SHA-256 `2538a731079a7696e9d3ade820df6feee838e96ef1cd0526835d3dbbda851670`. Private Drive checkpoint and two rendered examples are supplemental. Prior Chromium preview observations are simulated design evidence; real Client observation, transitional status mapping, implementation and native acceptance remain unverified.
+
+Design progress: 01 and 02 **APPROVED / DESIGN LOCKED**. Next design discussion: 03 Work & Recovery. No application implementation, release or localtest authorization is implied.
+
 ## Source and evidence boundaries
 
 Source contains legacy desktop browser controls, Rust MCP/IPC host, Node gateway, supervised Codex goal runs, preview integration and tests. The Helium-only migration is tracked in current state; legacy source is not target architecture. The former source-only handoff description is historical: selected native Windows and staged-gateway checks are recorded in the [archived checkpoint](docs/operations/history/2026-11-10-full-checkpoint.md). This statement **does not** certify the current revision or full installed ten-workspace end-to-end acceptance.
