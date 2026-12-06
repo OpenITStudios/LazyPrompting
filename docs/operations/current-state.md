@@ -2,10 +2,16 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** scope-reduction — RET-04 durable publication consolidation.
+**Work:** extension-mcp-reliability — advisory acknowledgement.
 **State:** Source hardening at the reviewed scope; runtime acceptance BLOCKED / NOT_EXECUTED.
 
 This is the **single active continuation owner**.
+
+## Extension–MCP reliability — advisory acknowledgement
+
+The Helium document advisory sender now caches a hint only after the worker returns `ACKNOWLEDGED`. Fulfilled `IGNORED`, `ERROR`, unknown/missing receipts and rejected messaging invalidate deduplication; they do not automatically retry, change binding, or establish provider/session/dispatch authority. The existing one-in-flight and latest-pending coalescing, exact document URL and watch revision checks remain. Authored regressions cover failed and unknown receipts, rejection, positive deduplication, ambiguous intermediate delivery with a pending prior value, and late old-watch receipt. No polling, new store, capability or UI. Actual native delivery and failure recovery are not verified; unchanged status without a new observation/watch is not automatically republished.
+
+Next review: exact canonical chat identity across monitoring and native binding, without widening binding admission; then connection lifecycle and supported chat transport feasibility. Existing live transport, atomic admission and PC-local holds remain. Source tests/build/install NOT_EXECUTED.
 
 ## Scope reduction — RET-04
 

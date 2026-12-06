@@ -250,14 +250,14 @@ assert.equal(bad.isOpen(),false);
 
 const worker=await read(canonical+"companion/native-worker.mjs");
 const session=await read(canonical+"companion/native-session.js");
-let watch, finishHint;
+let watch, finishHint, rejectHint;
 const sentHints=[];
 const sessionContext={
  location:{href:"https://chatgpt.com/c/00000000-0000-0000-0000-000000000001"},
  __lpCompanionCurrentHint:()=>"limit",
  chrome:{runtime:{id,onMessage:{addListener:f=>{watch=f;}},sendMessage:message=>{
   sentHints.push(message);
-  return new Promise(resolve=>{finishHint=resolve;});
+  return new Promise((resolve,reject)=>{finishHint=resolve;rejectHint=reject;});
  }}}
 };
 draftVM(session,sessionContext);
@@ -276,6 +276,50 @@ sessionContext.__lpCompanionReportHint("none");
 finishHint({status:"ACKNOWLEDGED"});
 await new Promise(resolve=>setImmediate(resolve));
 assert.equal(sentHints.length,2);
+// A new document watch samples its current advisory. Only a positive native
+// receipt may suppress a repeated value, and failure alone must not resend.
+const flushHints=()=>new Promise(resolve=>setImmediate(resolve));
+watch({type:"helium.document.watch",revision:5},{id},()=>{});
+assert.equal(sentHints.at(-1).revision,5);
+for(const receipt of [{status:"IGNORED"},{status:"ERROR"},undefined,{status:"UNKNOWN"}]){
+ const count=sentHints.length;
+ finishHint(receipt);
+ await flushHints();
+ assert.equal(sentHints.length,count);
+ sessionContext.__lpCompanionReportHint("limit");
+ assert.equal(sentHints.length,count+1);
+}
+const beforeReject=sentHints.length;
+rejectHint(Error("port lost"));
+await flushHints();
+assert.equal(sentHints.length,beforeReject);
+sessionContext.__lpCompanionReportHint("limit");
+assert.equal(sentHints.length,beforeReject+1);
+finishHint({status:"ACKNOWLEDGED"});
+await flushHints();
+const acknowledged=sentHints.length;
+sessionContext.__lpCompanionReportHint("limit");
+assert.equal(sentHints.length,acknowledged);
+// If B may have reached the host, the earlier acknowledged A is no
+// longer reliable. Publish a pending A from the same watch.
+sessionContext.__lpCompanionReportHint("error");
+sessionContext.__lpCompanionReportHint("limit");
+finishHint({status:"ERROR"});
+await flushHints();
+assert.deepEqual(sentHints.slice(-2).map(x=>[x.hint,x.revision]),[["error",5],["limit",5]]);
+// An old watch's delayed receipt must not drain its pending advisory
+// into a replacement watch.
+sessionContext.__lpCompanionReportHint("switch");
+const finishOld=finishHint;
+watch({type:"helium.document.watch",revision:6},{id},()=>{});
+const beforeOldReceipt=sentHints.length;
+finishOld({status:"ACKNOWLEDGED"});
+await flushHints();
+assert.equal(sentHints.length,beforeOldReceipt);
+finishHint({status:"ACKNOWLEDGED"});
+await flushHints();
+sessionContext.__lpCompanionReportHint("limit");
+assert.equal(sentHints.length,beforeOldReceipt);
 assert.equal((worker.match(/runtime\.connectNative\(/g)??[]).length,1);
 assert.ok(worker.includes('senderRoute(sender)'));
 assert.ok(worker.includes('s.documentLifecycle==="active"'));

@@ -7,10 +7,12 @@ globalThis.__lpCompanionReportHint=hint=>{
  const watch=hintWatch;
  if(watch.sending){watch.pending=hint;return;}
  if(hint===watch.last)return;
- watch.last=hint;
  watch.sending=true;
  chrome.runtime.sendMessage({type:"helium.document.hint",revision:watch.revision,hint})
-  .catch(()=>{watch.last=null;})
+  // A fulfilled message is not necessarily a native acknowledgement.
+  // Unknown delivery invalidates the deduplication cache, not the route.
+  .then(reply=>{watch.last=reply?.status==="ACKNOWLEDGED"?hint:null;},
+   ()=>{watch.last=null;})
   .finally(()=>{
    watch.sending=false;
    const pending=watch.pending;
