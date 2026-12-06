@@ -93,6 +93,27 @@ yes(bookmark.includes("fn cleanup_candidate_at(")&&
  bookmark.includes("fn settle_cleanup_at("),"previous/current URL CAS and local resolution");
 yes(bookmark.includes("BOOKMARK_PREVIOUS_CLEANUP_PENDING"),
  "pending cleanup cannot silently be overwritten or forgotten");
+const forget=bookmark.slice(bookmark.indexOf("pub async fn forget_chat_bookmark("),
+ bookmark.indexOf("pub async fn chat_rollover_status("));
+const deleteGuard=bookmark.slice(bookmark.indexOf("fn delete_at("),bookmark.indexOf("fn main_only("));
+const goalOwner=read("apps/desktop/src-tauri/src/workspace_goal_native.rs");
+const forgetGoal=goalOwner.slice(goalOwner.indexOf("pub(crate) fn ensure_bookmark_forget_goal_clear("),
+ goalOwner.indexOf("fn helium_binding_phase("));
+yes(deleteGuard.includes("BOOKMARK_ROLLOVER_HISTORY_PROTECTED")&&
+ deleteGuard.includes("record.rollover_prepared")&&deleteGuard.includes("!record.full_chat_digests.is_empty()")&&
+ deleteGuard.includes("n >= CHAT_ESTIMATE_CAP_TOKENS")&&
+ deleteGuard.indexOf("preflight()?;")<deleteGuard.indexOf("fs::remove_file("),
+ "forget cannot erase protected local history or skip recovery preflight");
+yes(forget.includes("LOCK.lock()")&&forget.includes("cleanup_effects_clear(&app, &id)?;")&&
+ forget.includes("ensure_bookmark_forget_goal_clear(&app, &id)?;")&&
+ forget.includes(".cleanup_has_pending(&id)?"),
+ "native forget checks canonical outbox, goal and draft owner under bookmark lock");
+yes(forgetGoal.includes("verify_status(workspace, status)?")&&
+ forgetGoal.includes('status["phase"] != "UNINITIALIZED"')&&
+ forgetGoal.includes("BOOKMARK_GOAL_PROTECTED"),
+ "forget requires verified uninitialized native goal, not an assumed idle state");
+yes(bookmark.includes("fn forget_preserves_rollover_and_recovery_holds()"),
+ "Rust negative fixture preserves bytes on denied forget");
 yes(bookmark.includes("fn cleanup_effects_clear(")&&
  host.includes("fn cleanup_pending_effects(")&&
  gateway.includes('"lazyprompting/workspaceCleanupPending"'),

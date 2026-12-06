@@ -560,11 +560,24 @@ fn settle_cleanup_at(
         "serverDeletionVerified":false,"nextPromptAllowed":false,"chatTurnVerified":false}))
 }
 
-fn delete_at(root: &Path, id: &str) -> Result<(), String> {
-    // Forgetting a URL must not silently discard a pending old-chat target.
-    if read_record_at(root,id)?.is_some_and(|record| record.cleanup_candidate.is_some()) {
+// Caller holds the canonical bookmark lock. The callback checks the
+// existing recovery owners; it is not an atomic cross-store admission.
+fn delete_at(
+    root: &Path, id: &str, preflight: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
+    let Some(record) = read_record_at(root, id)? else { return Ok(()); };
+    if record.cleanup_candidate.is_some() {
         return Err("BOOKMARK_PREVIOUS_CLEANUP_PENDING".into());
     }
+    // Do not turn Forget + Save into a bypass of a prepared rollover,
+    // an estimate cap, or any retained confirmed-full conversation.
+    if record.rollover_prepared
+        || record.estimated_tokens.is_some_and(|n| n >= CHAT_ESTIMATE_CAP_TOKENS)
+        || !record.full_chat_digests.is_empty()
+    {
+        return Err("BOOKMARK_ROLLOVER_HISTORY_PROTECTED".into());
+    }
+    preflight()?;
     let path = path_at(root, id)?;
     match fs::symlink_metadata(&path) {
         Ok(meta) if meta.file_type().is_file() && !meta.file_type().is_symlink() => {
@@ -753,9 +766,19 @@ pub async fn forget_chat_bookmark(
     let root = main_only(&webview)?;
     crate::workspace_id::validate(&workspace_id)?;
     let id = workspace_id.clone();
+    let app = webview.app_handle().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _lock = LOCK.lock().map_err(|_| "BOOKMARK_BUSY")?;
-        delete_at(&root, &id)
+        delete_at(&root, &id, || {
+            cleanup_effects_clear(&app, &id)?;
+            crate::workspace_goal_native::ensure_bookmark_forget_goal_clear(&app, &id)?;
+            // The draft owner can change during the gateway status read.
+            if app.state::<crate::chat_manual_handoff::PendingManualHandoffs>()
+                .cleanup_has_pending(&id)? {
+                return Err("CHAT_CLEANUP_MANUAL_DRAFT_PENDING".into());
+            }
+            Ok(())
+        })
     })
     .await
     .map_err(|_| "BOOKMARK_DELETE_FAILED")??;
@@ -1063,10 +1086,15 @@ mod tests {
             "PENDING_REVIEW");
         assert_eq!(save_at(&root, "workspace-01", chat_a).unwrap_err(),
             "BOOKMARK_PREVIOUS_CLEANUP_PENDING");
-        assert_eq!(delete_at(&root,"workspace-01").unwrap_err(),
+        assert_eq!(delete_at(&root,"workspace-01", || panic!("held bookmark must not run preflight")).unwrap_err(),
             "BOOKMARK_PREVIOUS_CLEANUP_PENDING");
         assert_eq!(settle_cleanup_at(&root,"workspace-01",&b,chat_a,"KEEP")
             .unwrap()["status"],"OPERATOR_KEPT_CHAT");
+        // Retaining Chat A must not let Forget erase its confirmed-full history.
+        let before_forget = fs::read(path_at(&root, "workspace-01").unwrap()).unwrap();
+        assert_eq!(delete_at(&root, "workspace-01", || panic!("history protected")).unwrap_err(),
+            "BOOKMARK_ROLLOVER_HISTORY_PROTECTED");
+        assert_eq!(fs::read(path_at(&root, "workspace-01").unwrap()).unwrap(), before_forget);
         // A later deliberate rebind of the old chat still sees its durable full digest.
         update_rollover_at(&root, "workspace-01", &b, "PREPARE_ROLLOVER", None).unwrap();
         save_at(&root, "workspace-01", chat_a).unwrap();
@@ -1118,7 +1146,7 @@ mod tests {
         save_at(&root,"workspace-01",b).unwrap();
         assert_eq!(save_at(&root,"workspace-01",c).unwrap_err(),
             "BOOKMARK_PREVIOUS_CLEANUP_PENDING");
-        assert_eq!(delete_at(&root,"workspace-01").unwrap_err(),
+        assert_eq!(delete_at(&root,"workspace-01", || panic!("held bookmark must not run preflight")).unwrap_err(),
             "BOOKMARK_PREVIOUS_CLEANUP_PENDING");
         assert!(cleanup_candidate_at(&root,"workspace-02",&active).is_err());
         assert!(cleanup_candidate_at(&root,"workspace-01",&Url::parse(a).unwrap()).is_err());
@@ -1156,9 +1184,52 @@ mod tests {
             .unwrap()["status"],"OPERATOR_KEPT_CHAT");
         assert!(read_record_at(&root,"workspace-01").unwrap()
             .unwrap().cleanup_candidate.is_none());
-        delete_at(&root,"workspace-01").unwrap();
+        delete_at(&root,"workspace-01", || Ok(())).unwrap();
         assert!(read_at(&root,"workspace-01").unwrap().is_none());
         let _=fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn forget_preserves_rollover_and_recovery_holds() {
+        let mut nonce = [0u8; 16];
+        getrandom::getrandom(&mut nonce).unwrap();
+        let tag: String = nonce.iter().map(|b| format!("{b:02x}")).collect();
+        let root = std::env::temp_dir().join(format!("lp-forget-{}-{tag}", std::process::id()));
+        let id = "workspace-01";
+        let url = "https://chatgpt.com/c/12345678-abcd-4def-9012-123456789abc";
+        let actual = Url::parse(url).unwrap();
+
+        // Missing bookmark remains an idempotent no-op.
+        delete_at(&root, id, || panic!("missing bookmark has no effect")).unwrap();
+        save_at(&root, id, url).unwrap();
+        let path = path_at(&root, id).unwrap();
+        let original = fs::read(&path).unwrap();
+        for reason in ["CHAT_CLEANUP_OUTBOX_PENDING", "CHAT_CLEANUP_MANUAL_DRAFT_PENDING",
+            "BOOKMARK_GOAL_PROTECTED", "GOAL_STATUS_REPLY_INVALID"] {
+            assert_eq!(delete_at(&root, id, || Err(reason.into())).unwrap_err(), reason);
+            assert_eq!(fs::read(&path).unwrap(), original);
+        }
+        update_rollover_at(&root, id, &actual, "PREPARE_ROLLOVER", None).unwrap();
+        let prepared = fs::read(&path).unwrap();
+        assert_eq!(delete_at(&root, id, || panic!("prepared rollover")).unwrap_err(),
+            "BOOKMARK_ROLLOVER_HISTORY_PROTECTED");
+        assert_eq!(fs::read(&path).unwrap(), prepared);
+        update_rollover_at(&root, id, &actual, "CANCEL_ROLLOVER", None).unwrap();
+
+        // A legacy cap record without the prepared flag remains protected.
+        let mut record = read_record_at(&root, id).unwrap().unwrap();
+        record.estimated_tokens = Some(CHAT_ESTIMATE_CAP_TOKENS);
+        write_record_at(&root, id, &record).unwrap();
+        let capped = fs::read(&path).unwrap();
+        assert_eq!(delete_at(&root, id, || panic!("estimate cap")).unwrap_err(),
+            "BOOKMARK_ROLLOVER_HISTORY_PROTECTED");
+        assert_eq!(fs::read(&path).unwrap(), capped);
+
+        // Explicit estimate correction and no other holds permit local removal.
+        update_rollover_at(&root, id, &actual, "RECORD_ESTIMATE", Some(0)).unwrap();
+        delete_at(&root, id, || Ok(())).unwrap();
+        assert!(read_at(&root, id).unwrap().is_none());
+        let _ = fs::remove_dir_all(root);
     }
 
     #[test]
@@ -1213,7 +1284,7 @@ mod tests {
         fs::write(root.join("workspace-01.json"), b"{}").unwrap();
         assert!(read_at(&root, "workspace-01").is_err());
         // Corrupt local metadata must not be silently forgotten.
-        assert!(delete_at(&root, "workspace-01").is_err());
+        assert!(delete_at(&root, "workspace-01", || panic!("corrupt bookmark must not run preflight")).is_err());
         fs::remove_file(root.join("workspace-01.json")).unwrap();
         assert!(read_at(&root, "workspace-01").unwrap().is_none());
         let _ = fs::remove_dir_all(root);

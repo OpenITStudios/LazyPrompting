@@ -1678,9 +1678,16 @@
    embeddedErrors[id]="";
    chatNotices[id]="Local bookmark forgotten. conversation remains in your account.";
     delete rolloverStatuses[id];delete rolloverNotices[id];
-  }catch{
+  }catch(error){
+   const reason=String(error);
    chatNotices[id]="";
-   embeddedErrors[id]="Could not forget the local bookmark.";
+   embeddedErrors[id]=reason.includes("BOOKMARK_ROLLOVER_HISTORY_PROTECTED")||
+    reason.includes("BOOKMARK_PREVIOUS_CLEANUP_PENDING")||reason.includes("BOOKMARK_GOAL_PROTECTED")
+    ?"Bookmark protected. Keep the link and use the existing rollover or goal recovery."
+    :reason.includes("CHAT_CLEANUP_")
+    ?"Recovery is not clear. Review pending work before forgetting the link."
+    :"Bookmark removal not confirmed. Refresh its status before retrying.";
+   await refreshBookmark(id);
   }finally{bookmarkBusy=false;}
  }
  function act(action:UIAction){

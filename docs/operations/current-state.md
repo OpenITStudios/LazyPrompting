@@ -2,14 +2,20 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** scope-reduction — RET-03A logical workspace validation.
-**State:** Source retirement at the reviewed scope; runtime acceptance BLOCKED / NOT_EXECUTED.
+**Work:** scope-reduction — RET-03B.1 local bookmark protection.
+**State:** Source hardening at the reviewed scope; runtime acceptance BLOCKED / NOT_EXECUTED.
 
-## Scope reduction — RET-03A
+This is the **single active continuation owner**.
 
-Remove four validation-only dependencies on embedded WebView labels in native plugin preflight/pending status and Codex review. Use the existing `workspace_id` owner directly; retain exact ten-slot validation, error mapping, main-window checks, live bookmark/digest verification, untrusted review constraints and gateway read-only status. Existing UI, native commands, public MCP catalogs, state and permissions remain unchanged. Source-wiring regression asserts independent validation; native review negatives include invalid workspace IDs. See [migration owner](../architecture/browser-and-mcp-implementation.md).
+## Scope reduction — RET-03B.1
 
-**Proof:** pinned source review; tests/build/install/performance NOT_EXECUTED. No embedded runtime deletion or live transport admission. Next: RET-03B requires a separately reviewed bookmark/rollover/restore contract, exact old/new identity, pending effects and STOP guards, and preservation of the old chat. A saved URL or metadata binding is not live session proof. Held-send settlement and browser-control retirement remain blocked. No PC/cloud/CI test substitution.
+Protect `Forget Link` from discarding a pending cleanup, prepared rollover, capped estimate or retained confirmed-full digest. Require the canonical unresolved-outbox/draft checks and a schema-verified UNINITIALIZED native goal; stopped/initialized goals and unknown status block. Recheck native draft after the goal read. Missing bookmark is a no-op; local denial preserves bytes. Keep existing API and layout; UI reports holds and refreshes local status. No remote deletion or session rebind. Source tests guard local history and denied preflight; existing locks serialize the bookmark only, not a cross-owner transaction. Concurrent goal/outbox/lease admission and actual runtime behavior remain unproven.
+
+**Proof:** source review only; tests/build/install/performance NOT_EXECUTED. Next: separate RET-03B restore/replacement design using exact approved session identity, existing handoff ledger and previous-chat retention. Do not weaken pending/STOP or live transport holds, retire embedded consumers, or substitute PC validation. Existing legacy cleanup actions remain until compatible migration and acceptance.
+
+## Scope reduction — RET-03A (previous source closure)
+
+Four logical workspace checks were decoupled from embedded labels; see [prior checkpoint](https://github.com/OpenITStudios/LazyPrompting/blob/60468cc7f2aabbb235cea9b86e8b0d90c2597e49/docs/operations/current-state.md#scope-reduction--ret-03a). Live digest and authorization gates remain.
 
 ## Scope reduction — RET-01/02 (previous source closures)
 

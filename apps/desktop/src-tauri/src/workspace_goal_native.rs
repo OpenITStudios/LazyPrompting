@@ -296,6 +296,20 @@ fn do_request(
     Ok(result)
 }
 
+// Forget is only local bookmark removal, not goal cancellation or rollover.
+// The caller has already probed the existing gateway and checked pending effects.
+pub(crate) fn ensure_bookmark_forget_goal_clear(
+    app: &tauri::AppHandle, workspace: &str,
+) -> Result<(), String> {
+    let gateway = app.state::<crate::gateway_session::GatewaySession>();
+    let status = gateway.workspace_goal(app, "status", json!({"workspaceId":workspace}))?;
+    let status = verify_status(workspace, status)?;
+    if status["phase"] != "UNINITIALIZED" {
+        return Err("BOOKMARK_GOAL_PROTECTED".into());
+    }
+    Ok(())
+}
+
 // A local metadata route can be associated only after these existing
 // recovery owners report a clear snapshot. This is not a transaction
 // spanning the outbox/checkpoint and the browser, nor send admission.
