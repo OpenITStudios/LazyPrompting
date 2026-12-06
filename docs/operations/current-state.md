@@ -2,16 +2,24 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** extension-mcp-reliability — document watch recovery.
+**Work:** extension-mcp-reliability — internal prompt transport contract.
 **State:** Source hardening at the reviewed scope; runtime acceptance BLOCKED / NOT_EXECUTED.
 
 This is the **single active continuation owner**.
+
+## Extension–MCP reliability — internal prompt transport contract
+
+Operator correction: continue only the existing local MCP / native Rust / Native Messaging / Helium Extension path. No ChatGPT plugin, MCP Apps, Secure MCP Tunnel, external API substitution or plugin connection is in scope. The earlier proposed plugin assessment was not committed; existing historical source is unchanged and not activated.
+
+The existing ChatSessionHost callback boundary now rejects nonprimitive IDs on all six routes and applies the same nonblank 12,000-byte UTF-8 limit to send and bootstrap prompts, matching the dispatch gate. No callback runs for malformed inputs; no new module, protocol, state owner, permission or runtime activation. Authored regression cases include coerced IDs, blank/oversized prompts and exact ASCII/multibyte boundaries. The internal native metadata link and manual draft path remain distinct from provider delivery. Tests/build/install NOT_EXECUTED.
+
+The live ordinary-chat transport remains BLOCKED: no permitted, verified internal provider send/observe integration established. Do not equate metadata with verified final response or bypass the existing transport gate. Continue only concrete internal contract/fixture issues where evidence supports a correction; no speculative provider connection or release.
 
 ## Extension–MCP reliability — document watch recovery
 
 Reuse the existing 10-second attach message deadline for the exact-document watch. Wake selection waits for the existing true acknowledgement; rejection, false/missing reply or timeout retires only the current route through the existing invalidation/detach owner and reports BLOCKED. Navigation reports STALE and peer replacement rejects the result. The route can be attached again on a later explicit host demand. Native binding is acknowledged before the watch; this change does not retroactively cancel its receipt, make native detach atomic, or prove advisory delivery/provider readiness. No new polling, permanent timer, retry, protocol or state store. Authored regression cases cover watch outcomes, route/revision revocation, peer replacement and shared deadline cleanup. Tests/build/install NOT_EXECUTED.
 
-Next: stop speculative connection changes and assess documented transport feasibility against ChatSessionHost; live transport and PC-local holds remain.
+The internal prompt transport scope above supersedes the prior next step. Live transport and PC-local holds remain.
 
 ## Extension–MCP reliability — selection lifecycle
 

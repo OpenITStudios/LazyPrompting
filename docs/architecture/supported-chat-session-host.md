@@ -2,7 +2,7 @@
 
 LazyPrompting must not claim it can control existing consumer chat chats from generic model APIs. A host is eligible only after a documented, approved integration attests that it can create sessions, send prompts, observe completed responses, look up a handoff-created session, and verify session identity. The manifest rejects scraping and undocumented endpoints.
 
-The ChatSessionHost module is an injected callback contract, not a working provider integration. Attestation and manifest must be issued by a trusted operator outside model text. Host callback outputs also require independent correlation checks by the Prompt Outbox and Handoff Reconciler; a callback returning `trusted:true` is not proof by itself.
+The ChatSessionHost module is an injected callback contract, not a working provider integration. All six callback routes require primitive scoped IDs, and both prompt entry paths use the existing 12,000-byte UTF-8 nonblank limit, consistent with the dispatch gate. Invalid input never reaches a callback. This is input validation only, not a new transport. Attestation and manifest must be issued by a trusted operator outside model text. Host callback outputs also require independent correlation checks by the Prompt Outbox and Handoff Reconciler; a callback returning `trusted:true` is not proof by itself.
 
 After an asynchronous response or uncertain-delivery lookup, the host rechecks the workspace session before settling its reservation. Response settlement also compares the session and response handle under the outbox write lock. A late receipt from a revoked binding leaves the pending entry available for reconciliation.
 
