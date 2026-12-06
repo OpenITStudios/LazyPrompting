@@ -27,7 +27,7 @@ User-approved on 6 December 2026. This is the **target presentation contract**, 
 
 The final approved standalone inert HTML prototype is `LazyPrompting_01_Main_Workspace_Locked.html` (SHA-256 `367ea04c94947cd89bdc39bd7526e060cde1baf5b25ee6c2e0e84a2c84483a38`); its design checkpoint and rendered examples are in the user's private Drive workspace. Offline prototype checks covered all 10 simulated Browser states and header alignment at three viewport sizes; this is not installed UI, native/Helium proof or backend status mapping. Repository application source, runtime and engineering readiness holds remain unchanged.
 
-UI design sequence: 01 Main Workspace — **APPROVED / DESIGN LOCKED**; 02 Connections — **APPROVED / DESIGN LOCKED**; 03 Work & Recovery — **APPROVED / DESIGN LOCKED**; 04 In-chat Toolbar — **APPROVED / DESIGN LOCKED**; 05 In-chat Connection Indicator — **APPROVED / DESIGN LOCKED** (supersedes Extension Popup); 06 Confirmation & Permission; 07 Legacy Interface evaluation. Subsequent design discussion must preserve the locked scope. No release, native testing or source implementation is authorized by this checkpoint.
+UI design sequence: 01 Main Workspace — **APPROVED / DESIGN LOCKED**; 02 Connections — **APPROVED / DESIGN LOCKED**; 03 Work & Recovery — **APPROVED / DESIGN LOCKED**; 04 In-chat Toolbar — **APPROVED / DESIGN LOCKED**; 05 In-chat Connection Indicator — **APPROVED / DESIGN LOCKED** (supersedes Extension Popup); 06 Confirmation & Permission — **APPROVED / DESIGN LOCKED**; 07 Legacy Interface evaluation. Subsequent design discussion must preserve the locked scope. No release, native testing or source implementation is authorized by this checkpoint.
 
 ## Approved UI/UX — Design Foundation (design locked)
 
@@ -158,7 +158,17 @@ User-approved on 6 December 2026. Replaces the Extension Popup as the target use
 
 Approved standalone fixture: `LazyPrompting_05_In_Chat_Connection_Indicator_Locked.html` (SHA-256 `95165f186a36e0744a09af889be7c2cfde3e56eb16b71c1034ca89e96cb8c0d1`) and PNG in the private Drive folder. Chromium design preview measured 144 x 60 px panels, aligned title/status centers, no clipping of dots or horizontal page overflow at 1100, 760, 520 and 375 px; equal composer/panel vertical centers at the two desktop widths. Narrow placement below the composer is illustrative, not an approved new responsive product contract; verify real provider layout without interfering with controls. Simulated connection data only. Application source, installed Extension and native tests unchanged/NOT_EXECUTED.
 
-Design progress: 01–05 **APPROVED / DESIGN LOCKED**. Next design discussion: 06 Confirmation & Permission. No application implementation, release or localtest authorization is implied.
+Categories 01–05 are **APPROVED / DESIGN LOCKED**. See category 06 for design continuation. No application implementation, release or localtest authorization is implied.
+
+## Approved UI/UX — 06 Confirmation & Permission (design locked)
+
+User-approved on 6 December 2026. No additional LazyPrompting goal approval dialog, permission dashboard, custom popup or repeated routine confirmation in the target workflow. Codex is the current intended controller through MCP/Code Mode; preserve the client-neutral MCP contract and host-owned authority. Authorized work must not require redundant manual interaction.
+
+Native admission must independently enforce authenticated identity, explicit user-authorized scope, workspace ownership, grants, expiry/revocation, replay protection, recovery holds and STOP. A client-generated goal is not itself authorization. Missing authorization, scope expansion or unresolved effects must remain blocked until appropriately authorized or reconciled. Preserve mandatory OS/browser permission prompts and initial provisioning. No silent consent or bypass.
+
+Existing native Windows confirmation, optional Native Messaging provisioning, manual review and recovery paths are current source dependencies. Remove redundant UI only after safe equivalent authorization/recovery routes exist and are verified; this design checkpoint does not authorize deletion, bypass or safety policy changes. No new UI fixture is needed. Supplemental private Drive checkpoint: `LazyPrompting_06_Confirmation_Permission_LOCKED.md` (SHA-256 `405ca7ca35326d21dee3e9260fb836a12956999b9a4bf422a9617f156bc3558c`). Source inspection only; application build, installed Extension and native tests NOT_EXECUTED.
+
+Design progress: 01–06 **APPROVED / DESIGN LOCKED**. Next: 07 Legacy Interface Evaluation. No application implementation, release or localtest authorization is implied.
 
 ## Source and evidence boundaries
 
