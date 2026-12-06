@@ -2,16 +2,22 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** extension-mcp-reliability — exact metadata identity.
+**Work:** extension-mcp-reliability — selection lifecycle.
 **State:** Source hardening at the reviewed scope; runtime acceptance BLOCKED / NOT_EXECUTED.
 
 This is the **single active continuation owner**.
+
+## Extension–MCP reliability — selection lifecycle
+
+The worker rechecks its selected route, current peer and entry cancellation inside the existing signed queue before publishing workspace selection. A revoked route reports ATTACHMENT_UNAVAILABLE instead of offering the stale route. A binding receipt arriving after route invalidation reports local STALE; a replaced/closed peer rejects the result. Only a current route receives the existing document watch request. The native detach owner and native receipt protocol remain unchanged; this does not make browser navigation and native binding atomic or prove document watch delivery. Authored deferred queue/receipt regression cases for pre-dispatch invalidation, late receipt, replaced peer and current success. No new timer, queue, permission or capability. Tests/build/install NOT_EXECUTED.
+
+Next: assess remaining connection/recovery gaps and documented transport feasibility; live transport and PC-local holds remain.
 
 ## Extension–MCP reliability — exact metadata identity
 
 The worker's existing eligibility check now matches the native bookmark's serialized ordinary HTTPS chat URL, including rejection of empty query/fragment delimiters. Case in the chat UUID and the existing exact URL digest remain unchanged. Local monitoring deliberately retains its broader advisory chat ID; it does not establish binding authority. No shared runtime module, new permission, provider session verification, or change to the native bookmark validator. Authored parallel worker and native bookmark regression cases for URL boundaries and digest preservation; tests/build/install NOT_EXECUTED.
 
-Next review: connection lifecycle and supported chat transport feasibility. Live transport, atomic admission and PC-local holds remain.
+The selection lifecycle review above supersedes the prior next step. Live transport, atomic admission and PC-local holds remain.
 
 ## Extension–MCP reliability — advisory acknowledgement
 

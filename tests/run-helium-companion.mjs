@@ -478,6 +478,68 @@ assert.equal((await matchingTabFixture("target")).failure,"ATTACHMENT_UNAVAILABL
 selectionTabs=[{...tab(2),incognito:true}];
 assert.equal((await matchingTabFixture("target")).failure,"NO_MATCHING_TAB");
 
+// Exercise the actual selection owner with a deferred signed queue and
+// receipt. Simulated invalidation represents the existing tab-event path;
+// native detach and browser event delivery still need runtime acceptance.
+const selectionLifecycleSource=`
+ const route={tabId:1,documentId:"doc",attachId:1};
+ const calls=[],watches=[];
+ let finishQueue,finishReceipt;
+ const owner={isOpen:()=>true,workspaceTarget:async()=>({requestId:1,chatDigest:"digest"}),
+  workspaceResult:(id,route,failure)=>{
+   calls.push({id,route,failure});
+   return new Promise(resolve=>{finishReceipt=resolve;});
+  }};
+ let peer=owner;
+ const entry={route,owner,digest:"digest",cancelled:false};
+ const entries=new Map([[1,entry]]);
+ const queue=fn=>finishQueue===undefined?
+  (finishQueue=null,fn(owner)):new Promise((resolve,reject)=>{
+   finishQueue=()=>{Promise.resolve().then(()=>fn(owner)).then(resolve,reject);};
+  });
+ const matchingTab=async()=>({tab:{id:1}});
+ const requestAttach=()=>{throw Error("UNEXPECTED_ATTACH");};
+ const invalidate=id=>{entry.cancelled=true;entries.delete(id);};
+ const status=()=>({status:"PAIRED_METADATA_ONLY"});
+ const chrome={tabs:{sendMessage:async (...args)=>{watches.push(args);return true;}}};
+ ${worker.slice(worker.indexOf("async function selectWorkspace("),worker.indexOf("function selectForDemand()"))}
+ ({start:()=>selectWorkspace(owner),invalidate:()=>invalidate(1),replace:()=>{peer={isOpen:()=>true};},
+  queued:()=>typeof finishQueue==="function",dispatch:()=>finishQueue(),
+  received:()=>typeof finishReceipt==="function",finish:result=>finishReceipt(result),
+  calls:()=>calls,watches:()=>watches})
+
+`;
+const flushSelection=()=>new Promise(resolve=>setImmediate(resolve));
+for(const mode of ["before-dispatch","after-dispatch","peer-replaced","current"]){
+ const lifecycle=runInNewContext(selectionLifecycleSource);
+ const pending=lifecycle.start();
+ const outcome=Promise.allSettled([pending]);
+ await flushSelection();
+ assert.equal(lifecycle.queued(),true);
+ if(mode==="before-dispatch")lifecycle.invalidate();
+ lifecycle.dispatch();
+ await flushSelection();
+ assert.equal(lifecycle.received(),true);
+ assert.equal(lifecycle.calls().length,1);
+ if(mode==="before-dispatch"){
+  assert.equal(lifecycle.calls()[0].route,null);
+  assert.equal(lifecycle.calls()[0].failure,"ATTACHMENT_UNAVAILABLE");
+  lifecycle.finish({status:"BLOCKED",bindingRevision:null});
+ }else{
+  assert.equal(lifecycle.calls()[0].route.documentId,"doc");
+  if(mode==="after-dispatch")lifecycle.invalidate();
+  if(mode==="peer-replaced")lifecycle.replace();
+  lifecycle.finish({status:"BOUND_METADATA_ONLY",bindingRevision:2});
+ }
+ const [settled]=await outcome;
+ if(mode==="peer-replaced")assert.equal(settled.status,"rejected");
+ else{
+  assert.equal(settled.status,"fulfilled");
+  assert.equal(settled.value.selection,mode==="before-dispatch"?"BLOCKED":mode==="after-dispatch"?"STALE":"BOUND_METADATA_ONLY");
+ }
+ assert.equal(lifecycle.watches().length,mode==="current"?1:0);
+}
+
 // Cancellation after permission resolution but before key loading must
 // not start file/crypto work or a native connection.
 let permissionReply,keyReads=0,portsOpened=0;

@@ -209,14 +209,26 @@ async function selectWorkspace(owner){
   }
  }catch{failure="ATTACHMENT_UNAVAILABLE";}
  if(peer!==owner||!owner.isOpen())throw Error("HELIUM_LINK_CLOSED");
- const result=await queue(p=>p.workspaceResult(target.requestId,route,failure));
- if(result.status==="BOUND_METADATA_ONLY"&&route){
-  const entry=entries.get(route.tabId);
-  if(entry?.route===route&&entry.owner===owner&&peer===owner){
-   entry.bindingRevision=result.bindingRevision;
-   void chrome.tabs.sendMessage(route.tabId,{type:"helium.document.watch",revision:result.bindingRevision},
-    {documentId:route.documentId}).catch(()=>{});
+ // Navigation can invalidate the route while this result waits in the
+ // signed queue. Never offer a revoked route or report its late receipt
+ // as a current binding. Invalidation owns the existing detach path.
+ const currentRoute=()=>{
+  const entry=route&&entries.get(route.tabId);
+  return entry?.route===route&&entry?.owner===owner&&!entry.cancelled&&peer===owner&&owner.isOpen();
+ };
+ const result=await queue(p=>{
+  if(route&&!currentRoute()){
+   route=null;failure="ATTACHMENT_UNAVAILABLE";
   }
+  return p.workspaceResult(target.requestId,route,failure);
+ });
+ if(peer!==owner||!owner.isOpen())throw Error("HELIUM_LINK_CLOSED");
+ if(result.status==="BOUND_METADATA_ONLY"){
+  if(!route||!currentRoute())return {...status(),selection:"STALE"};
+  const entry=entries.get(route.tabId);
+  entry.bindingRevision=result.bindingRevision;
+  void chrome.tabs.sendMessage(route.tabId,{type:"helium.document.watch",revision:result.bindingRevision},
+   {documentId:route.documentId}).catch(()=>{});
  }
  if(result.status!=="BOUND_METADATA_ONLY"&&created?.route&&
     entries.get(created.route.tabId)===created)invalidate(created.route.tabId);
