@@ -2,16 +2,22 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** extension-mcp-reliability — selection lifecycle.
+**Work:** extension-mcp-reliability — document watch recovery.
 **State:** Source hardening at the reviewed scope; runtime acceptance BLOCKED / NOT_EXECUTED.
 
 This is the **single active continuation owner**.
+
+## Extension–MCP reliability — document watch recovery
+
+Reuse the existing 10-second attach message deadline for the exact-document watch. Wake selection waits for the existing true acknowledgement; rejection, false/missing reply or timeout retires only the current route through the existing invalidation/detach owner and reports BLOCKED. Navigation reports STALE and peer replacement rejects the result. The route can be attached again on a later explicit host demand. Native binding is acknowledged before the watch; this change does not retroactively cancel its receipt, make native detach atomic, or prove advisory delivery/provider readiness. No new polling, permanent timer, retry, protocol or state store. Authored regression cases cover watch outcomes, route/revision revocation, peer replacement and shared deadline cleanup. Tests/build/install NOT_EXECUTED.
+
+Next: stop speculative connection changes and assess documented transport feasibility against ChatSessionHost; live transport and PC-local holds remain.
 
 ## Extension–MCP reliability — selection lifecycle
 
 The worker rechecks its selected route, current peer and entry cancellation inside the existing signed queue before publishing workspace selection. A revoked route reports ATTACHMENT_UNAVAILABLE instead of offering the stale route. A binding receipt arriving after route invalidation reports local STALE; a replaced/closed peer rejects the result. Only a current route receives the existing document watch request. The native detach owner and native receipt protocol remain unchanged; this does not make browser navigation and native binding atomic or prove document watch delivery. Authored deferred queue/receipt regression cases for pre-dispatch invalidation, late receipt, replaced peer and current success. No new timer, queue, permission or capability. Tests/build/install NOT_EXECUTED.
 
-Next: assess remaining connection/recovery gaps and documented transport feasibility; live transport and PC-local holds remain.
+The document watch recovery review above supersedes the previous next step; live transport and PC-local holds remain.
 
 ## Extension–MCP reliability — exact metadata identity
 

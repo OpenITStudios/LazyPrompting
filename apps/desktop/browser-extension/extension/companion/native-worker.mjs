@@ -85,6 +85,16 @@ async function attachFromDocument(message,sender){
   return {status:"PAIRED_METADATA_ONLY",workspaceCandidate:reply.value.workspaceCandidate};
  });
 }
+// Both document requests are bounded by the same existing attach deadline.
+async function requestDocument(tabId,message,options,timeoutCode){
+ let timer;
+ try{
+  return await Promise.race([
+   chrome.tabs.sendMessage(tabId,message,options),
+   new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(timeoutCode)),10000);})
+  ]);
+ }finally{clearTimeout(timer);}
+}
 async function requestAttach(tabId,expectedDigest=null){
  const owner=peer;
  if(!owner?.isOpen()||!Number.isInteger(tabId)||tabId<0)throw Error("HELIUM_LINK_UNAVAILABLE");
@@ -99,12 +109,9 @@ async function requestAttach(tabId,expectedDigest=null){
  if(peer!==owner||!owner.isOpen()||entries.has(tabId)||entries.size>=MAX)throw Error("HELIUM_STALE_DOCUMENT");
  const entry={owner,token:crypto.randomUUID(),route:null,digest:null,expectedDigest:digest,attaching:false,cancelled:false};
  entries.set(tabId,entry);
- let timer;
  try{
-  const result=await Promise.race([
-   chrome.tabs.sendMessage(tabId,{type:"helium.document.request",token:entry.token},{frameId:0}),
-   new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("HELIUM_ATTACH_TIMEOUT")),10000);})
-  ]);
+  const result=await requestDocument(tabId,{type:"helium.document.request",token:entry.token},
+   {frameId:0},"HELIUM_ATTACH_TIMEOUT");
   if(result?.status!=="PAIRED_METADATA_ONLY"||entries.get(tabId)!==entry||!entry.route)
    throw Error("HELIUM_ATTACH_FAILED");
   return {...status(),workspaceCandidate:result.workspaceCandidate??null};
@@ -112,7 +119,7 @@ async function requestAttach(tabId,expectedDigest=null){
   if(entries.get(tabId)===entry)invalidate(tabId);
   if(peer===owner&&entries.size===0&&!selecting)close();
   throw error;
- }finally{clearTimeout(timer);}
+ }
 }
 // Authenticate the single profile link independently of any chat tab.
 // A route is requested separately; pairing never chooses a workspace.
@@ -227,8 +234,17 @@ async function selectWorkspace(owner){
   if(!route||!currentRoute())return {...status(),selection:"STALE"};
   const entry=entries.get(route.tabId);
   entry.bindingRevision=result.bindingRevision;
-  void chrome.tabs.sendMessage(route.tabId,{type:"helium.document.watch",revision:result.bindingRevision},
-   {documentId:route.documentId}).catch(()=>{});
+  // A native binding receipt precedes document monitoring. Require the
+  // exact document's watch acknowledgement before returning wake success.
+  const watched=await requestDocument(route.tabId,{type:"helium.document.watch",revision:result.bindingRevision},
+   {documentId:route.documentId},"HELIUM_WATCH_TIMEOUT").catch(()=>false);
+  if(peer!==owner||!owner.isOpen())throw Error("HELIUM_LINK_CLOSED");
+  if(!currentRoute())return {...status(),selection:"STALE"};
+  if(entry.bindingRevision!==result.bindingRevision||watched!==true){
+   // Retire only this current route; a later host demand can attach again.
+   invalidate(route.tabId);
+   return {...status(),selection:"BLOCKED"};
+  }
  }
  if(result.status!=="BOUND_METADATA_ONLY"&&created?.route&&
     entries.get(created.route.tabId)===created)invalidate(created.route.tabId);

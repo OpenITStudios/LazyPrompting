@@ -484,7 +484,7 @@ assert.equal((await matchingTabFixture("target")).failure,"NO_MATCHING_TAB");
 const selectionLifecycleSource=`
  const route={tabId:1,documentId:"doc",attachId:1};
  const calls=[],watches=[];
- let finishQueue,finishReceipt;
+ let finishQueue,finishReceipt,finishWatch,rejectWatch;
  const owner={isOpen:()=>true,workspaceTarget:async()=>({requestId:1,chatDigest:"digest"}),
   workspaceResult:(id,route,failure)=>{
    calls.push({id,route,failure});
@@ -501,16 +501,22 @@ const selectionLifecycleSource=`
  const requestAttach=()=>{throw Error("UNEXPECTED_ATTACH");};
  const invalidate=id=>{entry.cancelled=true;entries.delete(id);};
  const status=()=>({status:"PAIRED_METADATA_ONLY"});
- const chrome={tabs:{sendMessage:async (...args)=>{watches.push(args);return true;}}};
+ const requestDocument=(...args)=>{
+  watches.push(args);
+  return new Promise((resolve,reject)=>{finishWatch=resolve;rejectWatch=reject;});
+ };
  ${worker.slice(worker.indexOf("async function selectWorkspace("),worker.indexOf("function selectForDemand()"))}
  ({start:()=>selectWorkspace(owner),invalidate:()=>invalidate(1),replace:()=>{peer={isOpen:()=>true};},
   queued:()=>typeof finishQueue==="function",dispatch:()=>finishQueue(),
   received:()=>typeof finishReceipt==="function",finish:result=>finishReceipt(result),
-  calls:()=>calls,watches:()=>watches})
+  calls:()=>calls,watches:()=>watches,finishWatch:value=>finishWatch(value),
+  rejectWatch:()=>rejectWatch(Error("document missing")),hasRoute:()=>entries.has(1),
+  revokeRevision:()=>{entry.bindingRevision=null;}})
 
 `;
 const flushSelection=()=>new Promise(resolve=>setImmediate(resolve));
-for(const mode of ["before-dispatch","after-dispatch","peer-replaced","current"]){
+for(const mode of ["before-dispatch","after-dispatch","peer-replaced","current",
+ "watch-rejected","watch-false","watch-revision-revoked","watch-route-revoked","watch-peer-replaced"]){
  const lifecycle=runInNewContext(selectionLifecycleSource);
  const pending=lifecycle.start();
  const outcome=Promise.allSettled([pending]);
@@ -531,13 +537,33 @@ for(const mode of ["before-dispatch","after-dispatch","peer-replaced","current"]
   if(mode==="peer-replaced")lifecycle.replace();
   lifecycle.finish({status:"BOUND_METADATA_ONLY",bindingRevision:2});
  }
+ const watchExpected=mode==="current"||mode.startsWith("watch-");
+ await flushSelection();
+ assert.equal(lifecycle.watches().length,watchExpected?1:0);
+ if(watchExpected){
+  const [tabId,message,options,timeoutCode]=lifecycle.watches()[0];
+  assert.equal(tabId,1);
+  assert.equal(message.type,"helium.document.watch");
+  assert.equal(message.revision,2);
+  assert.equal(options.documentId,"doc");
+  assert.equal(timeoutCode,"HELIUM_WATCH_TIMEOUT");
+  if(mode==="watch-route-revoked")lifecycle.invalidate();
+  if(mode==="watch-peer-replaced")lifecycle.replace();
+  if(mode==="watch-revision-revoked")lifecycle.revokeRevision();
+  if(mode==="watch-rejected")lifecycle.rejectWatch();
+  else lifecycle.finishWatch(mode!=="watch-false");
+ }
  const [settled]=await outcome;
- if(mode==="peer-replaced")assert.equal(settled.status,"rejected");
+ if(mode==="peer-replaced"||mode==="watch-peer-replaced")assert.equal(settled.status,"rejected");
  else{
   assert.equal(settled.status,"fulfilled");
-  assert.equal(settled.value.selection,mode==="before-dispatch"?"BLOCKED":mode==="after-dispatch"?"STALE":"BOUND_METADATA_ONLY");
+  const expected=mode==="current"?"BOUND_METADATA_ONLY":
+   ["after-dispatch","watch-route-revoked"].includes(mode)?"STALE":"BLOCKED";
+  assert.equal(settled.value.selection,expected);
  }
- assert.equal(lifecycle.watches().length,mode==="current"?1:0);
+ if(["watch-rejected","watch-false","watch-revision-revoked","watch-route-revoked"].includes(mode))
+  assert.equal(lifecycle.hasRoute(),false);
+ if(mode==="current")assert.equal(lifecycle.hasRoute(),true);
 }
 
 // Cancellation after permission resolution but before key loading must
@@ -682,8 +708,28 @@ for(const selection of ["BLOCKED","STALE","BOUND_METADATA_ONLY"]){
  assert.match(output.textContent,selection==="STALE"?/expired/:selection==="BLOCKED"?/blocked/:/bound/);
 }
 
+// The shared document request deadline must cover both attach and watch,
+// including a missing response. Use fake timers, no real wait.
+const documentRequestSource=worker.slice(worker.indexOf("async function requestDocument("),worker.indexOf("async function requestAttach("));
+let expireDocument,documentTimerClears=0,documentReply;
+const documentRequest=draftVM(documentRequestSource+"\nrequestDocument",{
+ chrome:{tabs:{sendMessage:()=>new Promise(resolve=>{documentReply=resolve;})}},
+ setTimeout:(fn,delay)=>{assert.equal(delay,10000);expireDocument=fn;return 1;},
+ clearTimeout:timer=>{assert.equal(timer,1);documentTimerClears++;}
+});
+for(const code of ["HELIUM_ATTACH_TIMEOUT","HELIUM_WATCH_TIMEOUT"]){
+ const pending=documentRequest(1,{}, {},code);
+ const rejected=assert.rejects(pending,new RegExp(code));
+ expireDocument();
+ await rejected;
+}
+const successfulDocument=documentRequest(1,{},{},"HELIUM_WATCH_TIMEOUT");
+documentReply(true);
+assert.equal(await successfulDocument,true);
+assert.equal(documentTimerClears,3);
+
 // Manual attachment pins the observed URL and rejects an unsettled tab.
-const attachSource=worker.slice(worker.indexOf("async function requestAttach("),worker.indexOf("// Authenticate the single profile link"));
+const attachSource=worker.slice(worker.indexOf("async function requestDocument("),worker.indexOf("// Authenticate the single profile link"));
 const manualAttach=runInNewContext(`
  const entries=new Map(),peer={isOpen:()=>true},MAX=10;
  const eligible=()=>true,chatDigest=async url=>url,crypto={randomUUID:()=>"token"};
