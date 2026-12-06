@@ -22,12 +22,12 @@ User-approved on 6 December 2026. This is the **target presentation contract**, 
 - Inter first, Segoe UI/system fallback. Shared section heading row: 14 px/500, 20 px line height, 20 px vertical and horizontal spacing (61 px including separator). Workspaces and selected Browser headings share the same baseline and divider. Workspace count is 12 px/400 and aligned to the status-dot center column.
 - Browser rows: 36 px height, 6 px gap, 12 px horizontal padding, 10 px icon/text gap, 13 px/500 navigation; familiar neutral outline Browser icon, subtle selected background without outline. Solid 6 px dots: green Working (#63c49b), red Error (#e77c80), gray Inactive (#9298a2). Status tooltip on hover (300 ms) and keyboard access; accessible name includes status. No additional status symbols or permanent legend.
 - Top bar: one global connection indicator, green Connected, red Error, gray Disconnected. Hover detail uses only the user-facing names **Client** and **Browser** with their statuses. No duplicate status indicator in the selected Browser header. Do not confuse connection with execution readiness or display stale/unknown activity as verified inactive.
-- Information panel: Inactive shows a neutral 48 px browser icon tile, title **Browser inactive**, description **Open the browser to start a session.**, and solid blue text-only **Open**. Working has no central icon, title, description or Open; only the sidebar indicates Working. Error has no Open and retains contextual issue information (no invented cause; detailed recovery design remains separate).
+- Information panel: Inactive shows a neutral 48 px browser icon tile, title **Browser inactive**, description **Open the browser to start a session.**, and solid blue text-only **Open**. Working has no central icon, title, description or Open; only the sidebar indicates Working. Error also has no central content or Open; its red sidebar indicator and tooltip remain. This explicit user-approved correction supersedes the earlier contextual Error panel proposal.
 - Preserve neutral dark visual identity, original product logo, consistent tooltip surface and timing, readable contrast and distinct hover/pressed/focus/disabled states. No extra decorative elements or arbitrary changes to approved geometry or typography.
 
 The final approved standalone inert HTML prototype is `LazyPrompting_01_Main_Workspace_Locked.html` (SHA-256 `367ea04c94947cd89bdc39bd7526e060cde1baf5b25ee6c2e0e84a2c84483a38`); its design checkpoint and rendered examples are in the user's private Drive workspace. Offline prototype checks covered all 10 simulated Browser states and header alignment at three viewport sizes; this is not installed UI, native/Helium proof or backend status mapping. Repository application source, runtime and engineering readiness holds remain unchanged.
 
-UI design sequence: 01 Main Workspace — **APPROVED / DESIGN LOCKED**; 02 Connections; 03 Work & Recovery; 04 In-chat Toolbar; 05 Extension Popup; 06 Confirmation & Permission; 07 Legacy Interface evaluation. Subsequent design discussion must preserve the locked scope. No release, native testing or source implementation is authorized by this checkpoint.
+UI design sequence: 01 Main Workspace — **APPROVED / DESIGN LOCKED**; 02 Connections — **APPROVED / DESIGN LOCKED**; 03 Work & Recovery — **APPROVED / DESIGN LOCKED**; 04 In-chat Toolbar; 05 Extension Popup; 06 Confirmation & Permission; 07 Legacy Interface evaluation. Subsequent design discussion must preserve the locked scope. No release, native testing or source implementation is authorized by this checkpoint.
 
 ## Approved UI/UX — Design Foundation (design locked)
 
@@ -117,18 +117,20 @@ User-approved on 6 December 2026. Preserve the locked Main Workspace and Foundat
 - Panel width 220 px; symmetric padding 12 px; heading and row height 24 px; row gap 8 px; 1 px divider with 8 px gaps on both sides. Use shared 110 px right column, 8 px column and dot/text gaps, left-aligned labels, right-aligned status groups, Inter 12 px, 6 px dots and locked tooltip surface, radius and 300 ms delay. Keyboard access retained.
 - Approved inert prototype: `LazyPrompting_02_Connections_Preview.html`, SHA-256 `2538a731079a7696e9d3ade820df6feee838e96ef1cd0526835d3dbbda851670`. Private Drive checkpoint and two rendered examples are supplemental. Prior Chromium preview observations are simulated design evidence; real Client observation, transitional status mapping, implementation and native acceptance remain unverified.
 
-Design progress: 01 and 02 **APPROVED / DESIGN LOCKED**. Next design discussion: 03 Work & Recovery. No application implementation, release or localtest authorization is implied.
+Category 02 is **APPROVED / DESIGN LOCKED**. See the following category 03 contract for the current design continuation. No application implementation, release or localtest authorization is implied.
 
-## Approved UI/UX — 03 Work & Recovery (partial design checkpoint)
+## Approved UI/UX — 03 Work & Recovery (design locked)
 
-User approved the contextual status direction and corrected alignment specimen on 6 December 2026. Preserve 01 Main Workspace, 02 Connections and the shared Design Foundation unchanged.
+Final user-approved decision on 6 December 2026 supersedes the earlier contextual Error panel proposal. No extra Work & Recovery surface is needed in the desktop Main Workspace.
 
-- Inactive retains the locked empty state and Open action. Working retains the empty central area and sidebar indicator. Error shows the verified issue and relevant recovery action, without an invented cause.
-- No persistent Work & Recovery dashboard, duplicate work summary, separate GitHub progress panel or normal-use diagnostics. Draft review is contextual; continuity remains system-owned subject to existing holds. Preserve native recovery, review, permission and STOP mechanisms. Never retry uncertain delivery.
-- The three-row specimen is explanatory guidance, not an extra product panel or permanent legend. Use the existing Foundation: a shared 6 px indicator column and flexible text column; center the indicator on the 20 px title row, not the full group. Title and description share their left edge. Symmetric 20 px container padding, 12 px indicator/text gap, 4 px title/description gap and 16 px group gap. Inter title 14 px/500 and description 13 px/400, both 20 px line height; existing semantic colors. Apply the universal alignment rules to previews as well as product surfaces.
-- Private Drive reference: `LazyPrompting_03_Work_Recovery_Alignment.html` (SHA-256 `06200ab23aabd865a4e93fd3ad46f3ac69e9588c7887b7a47c1b586d281a2196`) and `LazyPrompting_03_Work_Recovery_Checkpoint.md`. Standalone explanatory HTML, not implemented UI or runtime evidence.
+- Inactive: retain the approved empty state and text-only Open.
+- Working and Error: blank central Information Panel, with activity indicated only by the existing sidebar status dot and tooltip. An Error does not necessarily mean that the browser is damaged.
+- No extra dashboard, Review, Recovery or Stop buttons on Main Workspace. Preserve native review, permission, recovery, STOP and uncertain-delivery holds. Required safety interactions outside Main Workspace remain subject to their own authorized design and must not be removed or bypassed.
+- The earlier three-row alignment specimen remains explanatory guidance only, not product UI or a permanent legend. Preserve the Foundation and all approved alignment rules; center status dots on the associated text row.
 
-Design progress: 01 and 02 fully locked; 03 contextual direction and alignment approved, detailed recovery interactions pending. Exact error presentation, safe action mapping, uncertain-send recovery, draft review and reachable STOP control remain to be resolved before full category acceptance. No application source implementation, release or localtest authorization is implied.
+Combined approved design prototype: `LazyPrompting_03_Work_Recovery_Locked.html` (SHA-256 `07233b704708e07601b4500c5c555e6d4df33e76309547c36d21f9c84d5e6948`), derived from the approved 02 Connections prototype by changing only central content visibility and the document title. Private Drive checkpoint supplements this contract. Static inspection only; new Chromium file navigation blocked by administrator. No application implementation, build, native tests or release.
+
+Design progress: 01, 02 and 03 **APPROVED / DESIGN LOCKED**. Next: 04 In-chat Toolbar design discussion. Preserve all prior locked visual contracts except the explicitly approved Error correction above.
 
 ## Source and evidence boundaries
 
