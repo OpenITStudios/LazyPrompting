@@ -2,10 +2,16 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** extension-mcp-reliability — preserve dispatch capacity at reservation.
+**Work:** extension-mcp-reliability — host authorization at late receipt.
 **State:** Source hardening at the reviewed scope; runtime acceptance BLOCKED / NOT_EXECUTED.
 
 This is the **single active continuation owner**.
+
+## Extension–MCP reliability — host authorization at late receipt
+
+The existing dispatch gate rechecks configured host policy authorization after receiving an accepted transport receipt and before the existing session check/ACK. STOP, pause, rebinding, context revision change or unavailable policy retains the original RESERVED row for authoritative delivery reconciliation. Valid budget-only changes do not invalidate a send that already happened. Authored real-outbox and trusted-policy fixtures cover these cases, including revocation during the final policy read, unchanged success and no repeat send. No new lock, state, callback, permission or transport. Tests/build/install NOT_EXECUTED.
+
+STOP at scoped source correction. This protects receipt admission, not cancellation or reversal of an accepted send; the independent delivery reconciler retains its existing exact identity and trusted lookup contract. Full atomic native STOP/session/effect admission, trusted evaluator result recovery, permitted provider transport and PC-local acceptance remain held.
 
 ## Extension–MCP reliability — preserve dispatch capacity at reservation
 

@@ -129,5 +129,50 @@ try{
   });
   assert.deepEqual(await denied.send(originalPlan,{maxConcurrent:requested}),{status:"NOT_SENT",reason});
  }
+ // A completed provider callback does not mean the original workspace
+ // is still authorized. Exercise the actual policy and persisted outbox.
+ for(const mode of ["STOPPED","PAUSED","rebound","revision","policy unavailable","session revoked during policy","budget only","unchanged"]){
+  const store=new PromptOutbox(join(root,"late-"+mode+".json"));
+  let status="READY",sessionId="s1",contextRevision=3,promptLimit=4;
+  let sent=0,authorized=true;
+  const policy=new TrustedPromptPolicy({
+   verifyIdentity:async()=>true,
+   readWorkspace:async()=>{
+    if(sent&&mode==="policy unavailable")throw Error("POLICY_UNAVAILABLE");
+    if(sent&&mode==="session revoked during policy")authorized=false;
+    return {workspaceId:"w1",sessionId,contextRevision,status,promptLimit};
+   }
+  });
+  const gate=new PromptDispatchGate({store,policy,verifySession:async()=>authorized,
+   sendPrompt:async()=>{
+    sent++;
+    if(mode==="STOPPED"||mode==="PAUSED")status=mode;
+    if(mode==="rebound")sessionId="other";
+    if(mode==="revision")contextRevision++;
+    if(mode==="budget only")promptLimit=3;
+    return {accepted:true,receipt:{responseHandle:"h1"}};
+   }
+  });
+  const result=await gate.send(originalPlan,{hostIdentity:"trusted",maxConcurrent:1});
+  const pending=(await store.pending("w1"))[0];
+  assert.equal(sent,1);
+  assert.equal(pending.promptId,result.promptId);
+  assert.equal(pending.sessionId,"s1");
+  if(mode==="budget only"||mode==="unchanged"){
+   assert.equal(result.status,"SENT",mode);
+   assert.equal(pending.state,"ACKNOWLEDGED");
+   assert.equal(pending.responseHandle,"h1");
+  }else{
+   assert.equal(result.status,"RECONCILE_REQUIRED",mode);
+   assert.equal(result.reason,mode==="policy unavailable"?"ACK_ADMISSION_UNAVAILABLE":
+    mode==="session revoked during policy"?"SESSION_CHANGED_AFTER_SEND":"HOST_POLICY_DENIED_AFTER_SEND",mode);
+   assert.equal(pending.state,"RESERVED");
+   assert.equal(pending.responseHandle,undefined);
+   // A hold cannot lead to another send of the reserved prompt.
+   const again=await gate.send(originalPlan,{hostIdentity:"trusted",maxConcurrent:1});
+   assert.equal(again.status,"NOT_SENT");
+   assert.equal(sent,1);
+  }
+ }
 }finally{await rm(root,{recursive:true,force:true});}
 console.log("Prompt recovery and pre-send authorization scenarios authored.");

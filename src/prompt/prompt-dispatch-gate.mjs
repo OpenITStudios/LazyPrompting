@@ -70,6 +70,15 @@ export class PromptDispatchGate {
    if(result?.accepted!==true||!validId(result.receipt?.responseHandle))
     return held("PROMPT_DELIVERY_UNKNOWN");
    const responseHandle=result.receipt.responseHandle;
+   // A receipt may arrive after the workspace was stopped or rebound.
+   // Recheck authority, not the old budget: the send has already happened.
+   // Preserve the reservation for authoritative delivery reconciliation.
+   if(this.policy){
+    let current;
+    try{current=await this.policy.resolve(policyScope);}
+    catch{return held("ACK_ADMISSION_UNAVAILABLE");}
+    if(current?.authorized!==true)return held("HOST_POLICY_DENIED_AFTER_SEND");
+   }
    // A late receipt from a revoked session must not settle a reservation.
    if((await this.verifySession(sessionScope))!==true)
     return held("SESSION_CHANGED_AFTER_SEND");
