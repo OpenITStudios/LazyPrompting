@@ -2,10 +2,18 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** extension-mcp-reliability — advisory acknowledgement synchronization.
-**State:** Source hardening at the reviewed scope; runtime acceptance BLOCKED / NOT_EXECUTED.
+**Work:** extension-mcp-reliability — system readiness review.
+**State:** CANDIDATE_FOR_CONTROLLED_LOCALTEST; runtime acceptance BLOCKED / NOT_EXECUTED.
 
 This is the **single active continuation owner**.
+
+## System readiness review — 6 December 2026
+
+Reviewed source baseline `1122f00e30b0a3beb327e6bcb3142021fb758898` and the active Windows checklist. Source contains the shared response/dispatch/reconciliation composition, native metadata link, bounded manual draft, and Codex V1 path. The generic composition is not an installed native chat workflow; existing provider transport has no approved verified implementation. Native STOP/effect atomicity, trusted evaluator result recovery, settlement-path selection by an admitted host and remaining WebView2 consumer migration are not complete.
+
+The full preflight previously contained 84 unique npm suite names (documentation said 85); the four existing dedicated scheduler lease, durable cursor, response lifecycle and progress replay suites were not included. Include them now, require their presence in the existing entrypoint regression, and reconcile the active counts (88 npm suites; 108 permission cases). Keep the 14-suite targeted lane unchanged. Extend existing D04/D06 acceptance for immediate observation and stale reconnect receipts; no new test framework, workflow or runtime change. Lockfiles, installer overlay, extension manifest and staging scripts exist in the pinned tree; actual package closure, build, installation and performance remain NOT_EXECUTED.
+
+**Decision:** STOP source iteration at this reviewed readiness scope. The next independent evidence gate is the existing [controlled PC-local checklist A–E](../validation/windows-localtest-scenarios-2026-11-19.md#checklist-aktif--5-desember-2026), only after a separately authorized phase transition on the selected PC. It validates the currently admitted metadata/manual features, not unattended provider operation. Full unattended same-chat use remains BLOCKED by the [transport feasibility gate](../architecture/transport-feasibility-gate.md) and the missing trusted native/evaluator integration. No release, CI/cloud substitute, daily installation replacement or speculative provider activation. Fix only demonstrated material failures.
 
 ## Extension–MCP reliability — advisory acknowledgement synchronization
 

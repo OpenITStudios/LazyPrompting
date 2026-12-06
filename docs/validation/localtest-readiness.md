@@ -64,11 +64,12 @@ verified-goal continuation, prompt construction/context quality,
 operator manual-continuation contract, stdio handshake
 and packaged-gateway import closure. It starts no browser, Codex worker,
 Rust build or Windows installer. It cannot replace
-`npm run preflight:localtest` (all 85 listed npm suites plus desktop
+`npm run preflight:localtest` (all 88 listed npm suites plus desktop
 build and Rust checks/tests) or the installed Windows safety gates.
 The full lane now also includes the permission, workspace registry and
 retained scheduler/evaluation integration regressions affected by the
-December optimization. These are synthetic/source tests, not live transport
+December optimization and reliability changes, including the dedicated lease,
+durable cursor, response lifecycle and progress replay suites. These are synthetic/source tests, not live transport
 authorization. The full lane is a curated set, not every npm test alias.
 The focused lane was authored in GitHub source and has **not** been
 executed on the current revision; compare elapsed time only after

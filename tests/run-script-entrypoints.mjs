@@ -48,7 +48,8 @@ for(const suite of [
  'test:workspace-health-scheduler','test:trusted-health-snapshot',
  'test:nonblocking-dispatch-planner','test:nonblocking-dispatch-coordinator',
  'test:adaptive-event-supervisor','test:trusted-adaptive-snapshot','test:adaptive-dispatch-integration',
+ 'test:scheduler-file-lease','test:durable-scheduler-cursor','test:response-lifecycle',
  'test:durable-evaluation-queue','test:durable-response-bridge','test:durable-response-runtime',
- 'test:progress-response-integration','test:prompt-outbox','test:desktop-source','test:gateway-stage-verify'
+ 'test:durable-progress-review','test:progress-response-integration','test:prompt-outbox','test:desktop-source','test:gateway-stage-verify'
 ]){assert.ok(suites.includes(suite),suite+' missing from full preflight');checks++;}
 console.log('Script entrypoint parser: PASS ('+checks+' assertions; synthetic commands)');

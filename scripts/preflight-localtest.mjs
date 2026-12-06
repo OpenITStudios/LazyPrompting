@@ -13,8 +13,9 @@ const checks=[
  ["scheduler",["test:workspace-health-scheduler","test:trusted-health-snapshot",
   "test:nonblocking-dispatch-planner","test:nonblocking-dispatch-coordinator",
   "test:adaptive-event-supervisor","test:trusted-adaptive-snapshot","test:adaptive-dispatch-integration",
-  "test:durable-evaluation-queue","test:durable-response-bridge",
-  "test:durable-response-runtime","test:progress-response-integration"]],
+  "test:scheduler-file-lease","test:durable-scheduler-cursor",
+  "test:response-lifecycle","test:durable-evaluation-queue","test:durable-response-bridge",
+  "test:durable-response-runtime","test:durable-progress-review","test:progress-response-integration"]],
  ["desktop",["test:work-admission","test:browser-address","test:browser-shortcuts","test:webview-status","test:view-coordinator","test:embedded-view-bridge","test:viewer-queue"]]
 ];
 // A focused source-regression lane for normal development. Full validation
