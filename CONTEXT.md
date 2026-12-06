@@ -27,7 +27,7 @@ User-approved on 6 December 2026. This is the **target presentation contract**, 
 
 The final approved standalone inert HTML prototype is `LazyPrompting_01_Main_Workspace_Locked.html` (SHA-256 `367ea04c94947cd89bdc39bd7526e060cde1baf5b25ee6c2e0e84a2c84483a38`); its design checkpoint and rendered examples are in the user's private Drive workspace. Offline prototype checks covered all 10 simulated Browser states and header alignment at three viewport sizes; this is not installed UI, native/Helium proof or backend status mapping. Repository application source, runtime and engineering readiness holds remain unchanged.
 
-UI design sequence: 01 Main Workspace — **APPROVED / DESIGN LOCKED**; 02 Connections — **APPROVED / DESIGN LOCKED**; 03 Work & Recovery — **APPROVED / DESIGN LOCKED**; 04 In-chat Toolbar — **APPROVED / DESIGN LOCKED**; 05 Extension Popup; 06 Confirmation & Permission; 07 Legacy Interface evaluation. Subsequent design discussion must preserve the locked scope. No release, native testing or source implementation is authorized by this checkpoint.
+UI design sequence: 01 Main Workspace — **APPROVED / DESIGN LOCKED**; 02 Connections — **APPROVED / DESIGN LOCKED**; 03 Work & Recovery — **APPROVED / DESIGN LOCKED**; 04 In-chat Toolbar — **APPROVED / DESIGN LOCKED**; 05 In-chat Connection Indicator — **APPROVED / DESIGN LOCKED** (supersedes Extension Popup); 06 Confirmation & Permission; 07 Legacy Interface evaluation. Subsequent design discussion must preserve the locked scope. No release, native testing or source implementation is authorized by this checkpoint.
 
 ## Approved UI/UX — Design Foundation (design locked)
 
@@ -145,7 +145,20 @@ User approved the final visual design on 6 December 2026. Preserve categories 01
 
 Approved reference consolidated into `LazyPrompting_04_In_Chat_Toolbar_Locked.html` (SHA-256 `0f36104bbc0749c1e5438d3fd5892c938ae414f3bef39f3583f5df1649e350e9`) and rendered PNG in the private Drive folder. Inert design fixture with synthetic values; Chromium preview checks at 900, 820, 650, 470, 375 px observed equal bar geometry across five scenarios, no page horizontal overflow, status text fitting and exactly one visible timer. Narrow wrapping and sample values are illustrative. No actual Extension, browser consumer, application build or native tests executed.
 
-Design progress: 01–04 **APPROVED / DESIGN LOCKED**. Next design discussion: 05 Extension Popup. No application implementation, release or localtest authorization is implied.
+Categories 01–04 are **APPROVED / DESIGN LOCKED**. See category 05 for the current design continuation. No application implementation, release or localtest authorization is implied.
+
+## Approved UI/UX — 05 In-chat Connection Indicator (design locked)
+
+User-approved on 6 December 2026. Replaces the Extension Popup as the target user-facing design. Preserve categories 01–04 and the shared Design Foundation.
+
+- A read-only status panel in the chat page, outside the composer, aligned vertically with the input and right-aligned at the page edge. Do not place it inside Ask anything, attach it to the toolbar, cover provider controls or alter the locked toolbar. No routine connection buttons, toggles, dropdowns or popup.
+- Panel: fixed 144 x 60 px, 8 px radius; dark reference surface #212121, border #363636, adapted to the provider theme. Title **Status** at 12 px/400, 16 px line height, #B5BBC5 in the dark reference. Status at 13 px/500, 20 px line height. Center both text lines independently on the same horizontal axis; 4 px vertical gap. Center the two-row block vertically. Use a 6 px dot placed 4 px to the left of the status text, vertically centered on its line, without shifting the text center. Inter first, existing fallback stack.
+- Connected: #63C49B; Disconnected: #9298A2; Error: #E77C80. Apply semantic color to the dot and status text. Keep the same panel geometry in all states. Report only observed connection state; unknown or pending must not masquerade as verified Connected or Disconnected. Connection metadata does not imply execution readiness or workspace binding.
+- Host-owned connection and workspace management remain automatic as the target. The current packaged Helium manifest uses companion/pairing.html as its default popup, including optional nativeMessaging permission provisioning and manual draft review/attach/detach. Removing the routine popup is a design decision, not authorization to remove current capabilities before safe equivalent provisioning, required permission/review and STOP routes exist. The actual status projection and safe consumer integration must be verified before implementation. No new polling, duplicate state owner, or permission expansion.
+
+Approved standalone fixture: `LazyPrompting_05_In_Chat_Connection_Indicator_Locked.html` (SHA-256 `95165f186a36e0744a09af889be7c2cfde3e56eb16b71c1034ca89e96cb8c0d1`) and PNG in the private Drive folder. Chromium design preview measured 144 x 60 px panels, aligned title/status centers, no clipping of dots or horizontal page overflow at 1100, 760, 520 and 375 px; equal composer/panel vertical centers at the two desktop widths. Narrow placement below the composer is illustrative, not an approved new responsive product contract; verify real provider layout without interfering with controls. Simulated connection data only. Application source, installed Extension and native tests unchanged/NOT_EXECUTED.
+
+Design progress: 01–05 **APPROVED / DESIGN LOCKED**. Next design discussion: 06 Confirmation & Permission. No application implementation, release or localtest authorization is implied.
 
 ## Source and evidence boundaries
 
