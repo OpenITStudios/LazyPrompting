@@ -119,6 +119,17 @@ User-approved on 6 December 2026. Preserve the locked Main Workspace and Foundat
 
 Design progress: 01 and 02 **APPROVED / DESIGN LOCKED**. Next design discussion: 03 Work & Recovery. No application implementation, release or localtest authorization is implied.
 
+## Approved UI/UX — 03 Work & Recovery (partial design checkpoint)
+
+User approved the contextual status direction and corrected alignment specimen on 6 December 2026. Preserve 01 Main Workspace, 02 Connections and the shared Design Foundation unchanged.
+
+- Inactive retains the locked empty state and Open action. Working retains the empty central area and sidebar indicator. Error shows the verified issue and relevant recovery action, without an invented cause.
+- No persistent Work & Recovery dashboard, duplicate work summary, separate GitHub progress panel or normal-use diagnostics. Draft review is contextual; continuity remains system-owned subject to existing holds. Preserve native recovery, review, permission and STOP mechanisms. Never retry uncertain delivery.
+- The three-row specimen is explanatory guidance, not an extra product panel or permanent legend. Use the existing Foundation: a shared 6 px indicator column and flexible text column; center the indicator on the 20 px title row, not the full group. Title and description share their left edge. Symmetric 20 px container padding, 12 px indicator/text gap, 4 px title/description gap and 16 px group gap. Inter title 14 px/500 and description 13 px/400, both 20 px line height; existing semantic colors. Apply the universal alignment rules to previews as well as product surfaces.
+- Private Drive reference: `LazyPrompting_03_Work_Recovery_Alignment.html` (SHA-256 `06200ab23aabd865a4e93fd3ad46f3ac69e9588c7887b7a47c1b586d281a2196`) and `LazyPrompting_03_Work_Recovery_Checkpoint.md`. Standalone explanatory HTML, not implemented UI or runtime evidence.
+
+Design progress: 01 and 02 fully locked; 03 contextual direction and alignment approved, detailed recovery interactions pending. Exact error presentation, safe action mapping, uncertain-send recovery, draft review and reachable STOP control remain to be resolved before full category acceptance. No application source implementation, release or localtest authorization is implied.
+
 ## Source and evidence boundaries
 
 Source contains legacy desktop browser controls, Rust MCP/IPC host, Node gateway, supervised Codex goal runs, preview integration and tests. The Helium-only migration is tracked in current state; legacy source is not target architecture. The former source-only handoff description is historical: selected native Windows and staged-gateway checks are recorded in the [archived checkpoint](docs/operations/history/2026-11-10-full-checkpoint.md). This statement **does not** certify the current revision or full installed ten-workspace end-to-end acceptance.
