@@ -2,10 +2,16 @@
 
 **Repository:** OpenITStudios/LazyPrompting, branch `Local`.
 **Surface:** CHATGPT_GITHUB — source development only.
-**Work:** extension-mcp-reliability — host authorization at late receipt.
+**Work:** extension-mcp-reliability — dispatch/evaluation coordination.
 **State:** Source hardening at the reviewed scope; runtime acceptance BLOCKED / NOT_EXECUTED.
 
 This is the **single active continuation owner**.
+
+## Extension–MCP reliability — dispatch/evaluation coordination
+
+The existing dispatch coordinator can now consume the generic durable response runtime's pendingEvaluations reader under their required shared scheduler lease. The same backlog is passed to ordinary planning, adaptive planning and its independent membership guard. Pending evaluation (including old-session identity) excludes its workspace from next dispatch without consuming an in-flight prompt slot. Unavailable or malformed backlog blocks the sweep. Authored real-outbox/runtime/coordinator scenarios exercise ordinary and adaptive modes, missing evaluation, independent workspace dispatch, recovery, and queue failure. No new store, lease owner, public MCP tool, provider transport or runtime activation. Existing no-queue callers remain compatible. Tests/build/install NOT_EXECUTED.
+
+STOP at scoped source integration. The host must actually wire the same lease and queue reader for the generic response path; this does not connect native provider transport or make all native STOP/effects atomic. Trusted evaluator result recovery, permitted transport and PC-local acceptance remain held. The goal-specific settlement path remains separate.
 
 ## Extension–MCP reliability — host authorization at late receipt
 

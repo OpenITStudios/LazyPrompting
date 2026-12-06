@@ -22,4 +22,15 @@ const full=planNonblockingDispatch({workspaces,signals,maxInFlight:1,
 assert.equal(full.inFlight,1);
 assert.deepEqual(full.dispatch,[]);
 assert.equal(full.observe[0].workspaceId,"w0");
+// Pending evaluation holds only its workspace, even across session changes.
+const backlog=[{workspaceId:"w0",sessionId:"old",responseId:"r0",state:"PENDING"}];
+const waiting=planNonblockingDispatch({workspaces,signals,pendingEvaluations:backlog,maxDispatches:1,maxInFlight:1});
+assert.equal(waiting.inFlight,0);
+assert.deepEqual(waiting.dispatch,[{workspaceId:"w1",sessionId:"s1"}]);
+assert.equal(waiting.actions[0].reason,"PENDING_EVALUATION_EXISTS");
+for(const pendingEvaluations of [null,Array(1),[...backlog,...backlog],[{...backlog[0],responseId:["r0"]}]]){
+ const denied=planNonblockingDispatch({workspaces,signals,pendingEvaluations});
+ assert.equal(denied.reason,"INVALID_EVALUATION_BACKLOG");
+ assert.deepEqual(denied.dispatch,[]);
+}
 console.log("Nonblocking dispatch source scenarios authored, NOT_EXECUTED");

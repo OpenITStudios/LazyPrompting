@@ -1,7 +1,7 @@
 import {planNonblockingDispatch} from "./nonblocking-dispatch-planner.mjs";
 const ID=/^[A-Za-z0-9:_-]{1,128}$/;
 // Host-authenticated events are hints for priority, never substitutes for current session/outbox checks.
-export function planAdaptiveEventSweep({workspaces=[],signals=[],pending=[],events=[],progress=[],cursor=0,maxDispatches=2,maxInFlight=2}={}){
+export function planAdaptiveEventSweep({workspaces=[],signals=[],pending=[],pendingEvaluations=[],events=[],progress=[],cursor=0,maxDispatches=2,maxInFlight=2}={}){
  const fail=reason=>({ready:false,reason,dispatch:[]});
  if(!Number.isSafeInteger(maxDispatches)||maxDispatches<1||maxDispatches>10||
     !Number.isSafeInteger(maxInFlight)||maxInFlight<1||maxInFlight>10||
@@ -22,7 +22,7 @@ export function planAdaptiveEventSweep({workspaces=[],signals=[],pending=[],even
    return fail("UNVERIFIED_EVENT_IDENTITY");
   if(e.type==="RESPONSE_COMPLETED"||e.type==="SESSION_READY")priority.add(e.workspaceId);
  }
- const base=planNonblockingDispatch({workspaces,signals,pending,cursor,maxDispatches:10,maxInFlight:10});
+ const base=planNonblockingDispatch({workspaces,signals,pending,pendingEvaluations,cursor,maxDispatches:10,maxInFlight:10});
  if(!base.ready)return base;
  const progressById=new Map();
  for(const p of progress){

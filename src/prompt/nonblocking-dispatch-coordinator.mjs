@@ -2,14 +2,15 @@ import {planNonblockingDispatch} from "./nonblocking-dispatch-planner.mjs";
 // One sweep, sequential acceptance receipts; response completion is NOT awaited.
 // Single scheduler owner required; host must persist cursor and serialize sweeps.
 export class NonblockingDispatchCoordinator {
- constructor({readSnapshot,readCursor,saveCursor,makePlan,dispatchGate,withSchedulerLease,adaptiveSnapshot=null}={}){
+ constructor({readSnapshot,readCursor,saveCursor,makePlan,dispatchGate,withSchedulerLease,adaptiveSnapshot=null,readPendingEvaluations=null}={}){
   if(typeof readSnapshot!=="function"||typeof readCursor!=="function"||
      typeof saveCursor!=="function"||typeof makePlan!=="function"||
      !dispatchGate||typeof dispatchGate.send!=="function"||
      typeof withSchedulerLease!=="function"||
-     (adaptiveSnapshot!==null&&typeof adaptiveSnapshot.inspect!=="function"))
+     (adaptiveSnapshot!==null&&typeof adaptiveSnapshot.inspect!=="function")||
+     (readPendingEvaluations!==null&&typeof readPendingEvaluations!=="function"))
    throw new Error("DISPATCH_COORDINATOR_DEPENDENCIES_REQUIRED");
-  Object.assign(this,{readSnapshot,readCursor,saveCursor,makePlan,dispatchGate,withSchedulerLease,adaptiveSnapshot});
+  Object.assign(this,{readSnapshot,readCursor,saveCursor,makePlan,dispatchGate,withSchedulerLease,adaptiveSnapshot,readPendingEvaluations});
  }
  async sweep(options={}){
   try{return await this.withSchedulerLease(()=>this.runSweep(options));}
@@ -19,9 +20,18 @@ export class NonblockingDispatchCoordinator {
   let snapshot,cursor;
   try{cursor=await this.readCursor();snapshot=await this.readSnapshot();}
   catch{return {status:"BLOCKED",reason:"SCHEDULER_STATE_UNAVAILABLE"};}
+  // The durable response composition must use this same exclusive lease
+  // and queue reader. A backlog read failure is not an empty backlog.
+  let pendingEvaluations=[];
+  if(this.readPendingEvaluations!==null){
+   try{pendingEvaluations=await this.readPendingEvaluations();}
+   catch{return {status:"BLOCKED",reason:"EVALUATION_QUEUE_UNAVAILABLE"};}
+   if(!Array.isArray(pendingEvaluations))
+    return {status:"BLOCKED",reason:"INVALID_EVALUATION_BACKLOG"};
+  }
   const decision=this.adaptiveSnapshot
-   ?await this.adaptiveSnapshot.inspect({maxDispatches,maxInFlight})
-   :planNonblockingDispatch({...snapshot,cursor,maxDispatches,maxInFlight});
+   ?await this.adaptiveSnapshot.inspect({maxDispatches,maxInFlight,pendingEvaluations})
+   :planNonblockingDispatch({...snapshot,cursor,maxDispatches,maxInFlight,pendingEvaluations});
   if(this.adaptiveSnapshot&&decision.ready===true){
    // Revalidate membership independently of priority order. The guard's
    // full ten-slot plan enumerates all eligible candidates, not just the
@@ -29,7 +39,7 @@ export class NonblockingDispatchCoordinator {
    if(!Number.isSafeInteger(maxDispatches)||maxDispatches<1||maxDispatches>10||
       !Number.isSafeInteger(maxInFlight)||maxInFlight<1||maxInFlight>10)
     return {status:"BLOCKED",reason:"INVALID_DISPATCH_LIMITS"};
-   const guard=planNonblockingDispatch({...snapshot,cursor,maxDispatches:10,maxInFlight:10});
+   const guard=planNonblockingDispatch({...snapshot,cursor,maxDispatches:10,maxInFlight:10,pendingEvaluations});
    if(!guard.ready)return {status:"BLOCKED",reason:guard.reason};
    const eligible=new Map(guard.dispatch.map(x=>[x.workspaceId,x.sessionId]));
    const limit=Math.min(maxDispatches,Math.max(0,maxInFlight-guard.inFlight),eligible.size);
